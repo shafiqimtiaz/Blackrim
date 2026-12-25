@@ -1,6 +1,6 @@
 import { behaviourColor, palette } from '../palette.ts'
 import type { Motion } from '../rig.ts'
-import { assemble, ball, band, gem, hull, pair, part, plate, type Spot, type Station } from '../shape.ts'
+import { assemble, ball, band, gem, hull, loft, pair, part, plate, type Spot, type Station } from '../shape.ts'
 import type { tuning } from '../tuning.ts'
 import type { Model } from './model.ts'
 import { stone } from './rocks.ts'
@@ -137,55 +137,59 @@ function turret(): Model {
   }
 }
 
-/** A dark stone split in two, full of gold crystal. */
+/** A dark stone split unevenly, gold crystal bursting from the crack. */
 function geode(): Model {
   // [turn from the nose, tilt up, length, thickness, colour]
   const crystals = [
-    [0.3, 0.85, 0.3, 0.13, gold], [2.8, 0.65, 0.25, 0.12, gold], [-0.5, 1.2, 0.22, 0.1, amber],
-    [1.2, 0.5, 0.17, 0.08, amber], [-2.3, 1, 0.18, 0.09, gold],
+    [0.2, 0.7, 0.34, 0.12, gold], [2.75, 0.55, 0.28, 0.11, gold], [1.15, 0.85, 0.28, 0.11, gold],
+    [1.9, 0.35, 0.24, 0.08, amber], [0.75, 0.3, 0.22, 0.07, amber], [-0.4, 1.3, 0.2, 0.09, amber],
   ]
   return {
     geometry: assemble([
-      // Each half is a stone with the side towards the crack sheared flat.
-      ...pair((side) => stone([0.17, 0.17, 0.28], [[-side, 0.25, 0, 0.3], [side, 1, 0.3, 0.75], [side, -0.2, -1, 0.8]], [], 1,
-        { slide: [side * 0.025, 0, 0], rate: 0.8 }, [side * 0.115, 0, 0])).flat(),
+      // Each part is a stone with the side towards the crack sheared flat.
+      ...stone([0.21, 0.19, 0.29], [[1, 0.25, 0, 0.25], [-1, 1, 0.3, 0.75], [-1, -0.2, -1, 0.8]], [], 1,
+        { slide: [-0.02, 0, 0], rate: 0.8 }, [-0.035, 0, 0.02]),
+      ...stone([0.12, 0.11, 0.18], [[-1, 0.3, 0, 0.3], [1, 0.8, -0.5, 0.7]], [], 1,
+        { slide: [0.02, 0, 0], rate: 0.8 }, [0.14, 0, -0.08]),
       ...crystals.map(([turn, tilt, length, thick, color]) => {
         const point = hull([{ z: 0, width: thick * 0.6, up: thick * 0.35 }, { z: length * 0.6, width: thick, up: thick * 0.55 },
           { z: length, width: 0, up: 0 }])
-        return part(point.rotateX(-tilt).rotateY(turn), color, {}, 0.25)
+        return part(point.rotateX(-tilt).rotateY(turn).translate(0.07, 0, 0), color, {}, 0.25)
       }),
-      // The seam of gold down the crack.
-      spar([{ z: -0.28, width: 0, up: 0 }, { z: -0.08, width: 0.09, up: 0.05 }, { z: 0.12, width: 0.11, up: 0.05 },
-        { z: 0.3, width: 0, up: 0 }], gold, {}, 0.6),
-    ]),
+    ].map((piece) => piece.rotateY(0.3))),
     gait: 'glide',
-    lights: [{ at: [0, 0.2, 0], size: 0.45, color: gold }],
+    lights: [{ at: [0.07, 0.2, 0], size: 0.45, color: gold }],
   }
 }
 
-/** A pale round pod with orange bands, a weapon on show and a lamp behind: something to catch. */
+/** A slender pale pod with its weapon core in an open cradle and a lamp trailing: something worth catching. */
 function courier(): Model {
-  const [round, long] = [0.17, 0.33]
-  // A hoop round the pod where it is this far from the middle.
-  const hoop = (z: number, thick: number) =>
-    band(round * Math.sqrt(1 - (z / long) ** 2), thick, 14).rotateX(Math.PI / 2).scale(1, 0.85, 1).translate(0, 0, z)
+  // [z, width] along the hull, which is a little flatter than it is wide.
+  const body = [[-0.4, 0.07], [-0.24, 0.17], [-0.02, 0.23], [0.2, 0.17], [0.52, 0]]
+  const seam = (z: number, width: number) =>
+    part(band(width / 2 + 0.004, 0.012, 16).rotateX(Math.PI / 2).scale(1, 0.8, 1).translate(0, 0, z), orange, {}, 0.9)
   return {
     geometry: assemble([
-      part(ball(round, 6).scale(1, 0.85, long / round), bone, {}, 0.12),
-      part(hoop(0.15, 0.028), orange, {}, 0.7),
-      part(hoop(-0.13, 0.028), orange, {}, 0.7),
-      // The cargo turns in its open cradle.
-      part(ball(0.095, 3).scale(1, 0.5, 1).translate(0, 0.12, 0.01), glass),
-      part(gem(0.075).scale(0.7, 0.8, 1.3).translate(0, 0.21, 0.01), orange,
-        { joint: [0, 0.21, 0.01], turn: [0, 1, 0], rate: 0.5, spin: true }, 0.9),
-      // Two slim arcs that ring it without touching.
-      ...pair((side) => spar([-2, -1, 0, 1, 2].map((i) => ({
-        z: i * 0.14, x: side * (0.29 - i * i * 0.02), width: 0.045 - Math.abs(i) * 0.02, up: 0.025 - Math.abs(i) * 0.012,
-      })), silver, { slide: [side * 0.025, 0, 0], rate: 1.5 }, 0.3)),
-      part(gem(0.06).scale(0.8, 0.8, 1.3).translate(0, 0, -0.37), orange, {}, 1.4),
+      part(loft(16, body.map(([z, width]) => ({ at: [0, 0, z], width, height: width * 0.8 }))), bone, {}, 0.1),
+      seam(0.2, 0.17), seam(-0.24, 0.17),
+      // The cradle: a dark bed between two raised lips, the core turning in it.
+      spar([{ z: -0.17, width: 0, up: 0, y: 0.08 }, { z: -0.01, width: 0.14, up: 0.04, y: 0.09 }, { z: 0.17, width: 0, up: 0, y: 0.08 }],
+        glass),
+      ...pair((side) => [
+        spar([{ z: -0.19, width: 0, up: 0, x: side * 0.03, y: 0.1 }, { z: -0.01, width: 0.026, up: 0.03, x: side * 0.085, y: 0.12 },
+          { z: 0.19, width: 0, up: 0, x: side * 0.03, y: 0.1 }], silver, {}, 0.25),
+        // Long slim fins held close along the stern.
+        wing(side, [[0.08, 0.02], [0.2, -0.3], [0.21, -0.44], [0.13, -0.33], [0.05, -0.3]], 0.03, silver,
+          { joint: [0, 0, -0.1], turn: [0, 0, side * 0.18], rate: 0.7 }, 0.15),
+      ]).flat(),
+      part(gem(0.065).scale(0.8, 0.8, 1.6).translate(0, 0.17, -0.01), orange,
+        { joint: [0, 0.17, -0.01], turn: [0, 0, 1], rate: 0.5, spin: true }, 1),
+      // The trailing light.
+      spar([{ z: -0.62, width: 0, up: 0 }, { z: -0.45, width: 0.05, up: 0.025 }, { z: -0.39, width: 0.02, up: 0.01 }],
+        orange, { slide: [0.012, 0, 0], rate: 1.6 }, 1.4),
     ]),
     gait: 'glide',
-    lights: [{ at: [0, 0, -0.39], size: 0.45, color: orange }, { at: [0, 0.22, 0], size: 0.4, color: orange }],
+    lights: [{ at: [0, 0, -0.47], size: 0.4, color: orange }, { at: [0, 0.18, 0], size: 0.36, color: orange }],
   }
 }
 
