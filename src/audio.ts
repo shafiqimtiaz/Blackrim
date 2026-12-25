@@ -35,29 +35,30 @@ export const moodOf = (world: World): Mood => ({
 /** 0 at `from` and below, 1 at `to` and above. */
 const ramp = (value: number, from: number, to: number) => Math.max(0, Math.min(1, (value - from) / (to - from)))
 
-/** The speed of the tape when time stands still, and the pace at which it runs true. */
-const SLOWEST = 0.35
-const FULL_PACE = 0.3
+/** The speed of the tape when time stands still: an octave down, so that it stays in key. */
+const SLOWEST = 0.5
+/** The pace at which the tape runs true. Any real movement is enough, or its pitch would bend with every stroke. */
+const FULL_PACE = 0.08
 
 /** How the music should sound for a mood: the speed of the tape, the muffling, and each layer's loudness. */
 export function mixOf({ place, pace, danger, multiplier, boss, stopped }: Mood) {
   const running = ramp(pace, 0, FULL_PACE)
   if (place === 'lobby') {
-    const layers = { bed: 1, lead: 0.6, pulse: 0, drive: 0, boss: 0, dark: 0 }
-    return { rate: 0.85 + 0.15 * running, cutoff: 3000 * 6 ** running, volume: 1, layers }
+    const layers = { bed: 1, lead: 0.5, pulse: 0, drive: 0, boss: 0, dark: 0 }
+    return { rate: 1, cutoff: 3000 * 6 ** running, volume: 1, layers }
   }
-  const combo = [ramp(pace, 0.05, 0.3) * 0.5, 0.75, 1][multiplier - 1]
   return {
     rate: place === 'dead' ? 0.08 : SLOWEST + (1 - SLOWEST) * running,
-    cutoff: 400 * 45 ** (place === 'dead' ? 0 : running),
+    cutoff: 600 * 30 ** (place === 'dead' ? 0 : running),
     // A full stop hushes the tape, and death lets it die away.
     volume: place === 'dead' || stopped ? 0 : 1,
+    // A boss takes the place of the melody, not a place on top of it.
     layers: {
-      bed: 1,
-      pulse: ramp(pace, 0.01, 0.15),
-      drive: Math.min(1, Math.max(ramp(pace, 0.3, 0.8) * 0.6, (multiplier - 1) * 0.6)) * (boss ? 0.5 : 1),
-      lead: combo * (boss ? 0.4 : 1),
-      boss: boss ? 1 : 0,
+      bed: boss ? 0.6 : 1,
+      pulse: boss ? 0 : 0.7 * running,
+      drive: boss ? 0 : (multiplier - 1) * 0.3,
+      lead: boss ? 0 : 0.6,
+      boss: boss ? 0.8 : 0,
       dark: danger,
     },
   }
@@ -105,6 +106,8 @@ class Music {
   private asked: WorldKind | null = null
   private cutoff = 0
   private loudness = 1
+  /** The pace, held a moment, so that putting the finger down again doesn't bend the tune. */
+  private pace = 0
   private frozen: { gain: GainNode; sources: AudioBufferSourceNode[] } | null = null
 
   constructor(context: AudioContext, output: AudioNode) {
@@ -146,7 +149,8 @@ class Music {
   }
 
   update(mood: Mood, seconds: number) {
-    const mix = mixOf(mood)
+    this.pace = Math.max(Math.min(mood.pace, FULL_PACE * 2), this.pace - seconds * 0.3)
+    const mix = mixOf({ ...mood, pace: this.pace })
     this.turn(mood.place, mix.rate, seconds)
 
     if (mood.world !== this.asked) {
@@ -192,7 +196,7 @@ class Music {
   /** Moves the tape towards its speed. Every loop gets the same change at the same moment, so none drifts. */
   private turn(place: Mood['place'], target: number, seconds: number) {
     const slowing = target < this.tape.rate
-    const settle = place === 'dead' ? 0.5 : slowing ? 0.18 : 0.12
+    const settle = place === 'dead' ? 0.5 : slowing ? 0.4 : 0.2
     let rate = this.tape.rate + (target - this.tape.rate) * (1 - Math.exp(-seconds / settle))
     if (Math.abs(target - rate) < 0.003) rate = target
     if (rate === this.tape.rate) return
@@ -303,12 +307,12 @@ const shots: Partial<Record<string, SoundName>> = {
 /** The least time between two of a sound, so a big fight stays clean. */
 const GAPS: Partial<Record<SoundName, number>> = {
   gun: 0.07, bolt: 0.07, beam: 0.08, ice: 0.09, ring: 0.1, arc: 0.08, slash: 0.12, launch: 0.12, heavy: 0.1, well: 0.3,
-  enemyShot: 0.1, hit: 0.05, tick: 0.12, knock: 0.15, kill: 0.04, swallow: 0.2, crystal: 0.06, rock: 0.1, small: 0.05,
+  enemyShot: 0.1, hit: 0.12, tick: 0.12, knock: 0.2, kill: 0.12, swallow: 0.2, crystal: 0.06, rock: 0.1, small: 0.05,
   mid: 0.08, big: 0.12, burst: 0.12, boom: 0.25, close: 0.09, coin: 0.05,
 }
 const VOICES = 20
 /** Small sounds give way first. */
-const SMALL_VOICES = 12
+const SMALL_VOICES = 7
 
 /** Bodies of crystal ring like glass when they go. */
 const CRYSTAL = new Set<BodyKind>(['shard', 'hauler', 'mote', 'geode'])
@@ -388,27 +392,27 @@ export class SoundEngine {
   private playOne(event: GameEvent) {
     switch (event.type) {
       case 'shoot':
-        return this.sound(shots[event.bullet] ?? 'gun', event.bullet in shots ? 0.16 : 0.11)
+        return this.sound(shots[event.bullet] ?? 'gun', event.bullet in shots ? 0.08 : 0.05)
       case 'enemyShoot':
         return this.sound('enemyShot', 0.12)
       case 'hit':
-        return this.sound('hit', 0.14)
+        return this.sound('hit', 0.06)
       case 'spark':
         if (event.from === 'shot' || event.from === 'player') this.sound('tick', 0.08)
         return
       case 'break': {
         const name = bodySound(event.kind)
         if (name === 'huge') this.duck()
-        return this.sound(name, name === 'huge' ? 0.8 : name === 'small' || name === 'crystal' ? 0.16 : 0.24)
+        return this.sound(name, name === 'huge' ? 0.8 : name === 'small' || name === 'crystal' ? 0.1 : 0.16)
       }
       case 'blast':
-        if (event.radius < 1.5) return this.sound('burst', 0.28)
+        if (event.radius < 1.5) return this.sound('burst', 0.15)
         this.duck()
         return this.sound('boom', 0.6)
       case 'kill':
         if (isBoss(event.kind)) return this.sound('fanfare', 0.5)
         this.lastKill = this.context!.currentTime
-        return this.sound('kill', 0.3, killPitch(this.kills++))
+        return this.sound('kill', 0.14, killPitch(this.kills++))
       case 'boss':
         this.duck()
         return this.sound('horn', 0.5)
@@ -423,13 +427,13 @@ export class SoundEngine {
       case 'character':
         return this.sound('fanfare', 0.4)
       case 'knock':
-        return this.sound('knock', 0.16)
+        return this.sound('knock', 0.1)
       case 'swallow':
-        return this.sound('swallow', 0.16)
+        return this.sound('swallow', 0.09)
       case 'captain':
         return this.sound('horn', 0.12)
       case 'close':
-        return this.sound('close', 0.22)
+        return this.sound('close', 0.16)
       case 'hard':
         return this.sound(event.locked ? 'poor' : 'horn', 0.4)
       default:

@@ -176,7 +176,7 @@ const textures: Record<Texture, (out: Stereo) => void> = {
     }
   },
   // Many small things, awake.
-  chitter: (out) => gusts(out, 0.09, 4, (t) => 2300 + 1500 * tide(t, 5), (t) => Math.max(0, Math.sin(2 * Math.PI * 11 * t)) ** 3 * tide(t, 9)),
+  chitter: (out) => gusts(out, 0.05, 4, (t) => 2300 + 1500 * tide(t, 5), (t) => Math.max(0, Math.sin(2 * Math.PI * 11 * t)) ** 3 * tide(t, 9)),
   // Burning gas going round.
   fire: (out) => {
     gusts(out, 0.35, 0.9, (t) => 160 + 260 * tide(t, 4))
@@ -241,16 +241,16 @@ function pulse(): Stereo {
   return out
 }
 
-/** A soft run of plucked notes over the chords, brighter and duller again like a slow orbit. */
+/** A few soft plucked notes over the chords, brighter and duller again like a slow orbit. */
 function drive(): Stereo {
   const out = stereo(LOOP)
   const order = [0, 2, 1, 3, 2, 4, 3, 1]
   for (let bar = 0; bar < BARS; bar++) {
     const { notes } = chords[bar]
     const reach = [...notes, notes[0] + 12]
-    for (let step = 0; step < 16; step++) {
-      const at = bar * BAR + step * STEP
-      const string = stack(hz(reach[order[step % 8]] + (step < 8 ? 0 : 12)), [-0.07, 0.08])
+    for (let step = 0; step < 8; step++) {
+      const at = bar * BAR + step * STEP * 2
+      const string = stack(hz(reach[order[step]]), [-0.07, 0.08])
       const close = filter('low', 1.6)
       const open = 350 + 1700 * tide(at, 2)
       place(out, at, 0.8, force(step % 4 ? 0.14 : 0.22), step % 2 ? 0.6 : -0.6, (t) => close(string(), 200 + open * struck(t, 0.5)) * struck(t, 0.8, 0.01))
@@ -264,13 +264,13 @@ function boss(): Stereo {
   const out = stereo(LOOP)
   for (let bar = 0; bar < BARS; bar++) {
     const root = chords[bar].bass
-    for (let step = 0; step < 16; step += 2) {
+    for (let step = 0; step < 16; step += 4) {
       const [growl, deep] = [stack(hz(root), [-0.14, 0.15, 12]), sine()]
       const jaw = filter('low', 2.5)
-      place(out, bar * BAR + step * STEP, 0.55, step % 8 ? 0.15 : 0.22, 0, (t) =>
-        (Math.tanh(jaw(growl(), 180 + 900 * struck(t, 0.5)) * 2.5) * 0.5 + deep(hz(root)) * 0.6) * wave(t, 0.55, 0.03, 0.2))
+      place(out, bar * BAR + step * STEP, 0.95, step ? 0.13 : 0.2, 0, (t) =>
+        (Math.tanh(jaw(growl(), 180 + 900 * struck(t, 0.5)) * 2.5) * 0.5 + deep(hz(root)) * 0.6) * wave(t, 0.95, 0.06, 0.5))
     }
-    hits(bar % 2 ? 'x.....x...x.o.oo' : 'x.....x...x.....').forEach(([step, strength]) => {
+    hits(bar % 2 ? 'x.......x...o...' : 'x.......x.......').forEach(([step, strength]) => {
       const skin = sine()
       const slap = filter('low')
       const grain = noise(bar * 16 + step + 71)
