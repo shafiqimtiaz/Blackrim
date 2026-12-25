@@ -1,6 +1,6 @@
 import { appName } from '../capacitor.config.json'
 import { moodOf, SoundEngine } from './audio.ts'
-import { joins, Tally } from './dares.ts'
+import { Tally } from './dares.ts'
 import { enemyStats } from './enemies.ts'
 import { Fingers } from './fingers.ts'
 import { Flight } from './flight.ts'
@@ -48,14 +48,7 @@ function copyByHand(text: string) {
 let flight = new Flight(save)
 let tally = new Tally()
 const view = new View(element('game') as HTMLCanvasElement, flight.world)
-/** Other twists for the open pick. Paid for here, so that the replay doesn't pay again. */
-function swap() {
-  if (!flight.world.canSwap || save.coins < tuning.twist.swap) return
-  save.coins -= tuning.twist.swap
-  store(save)
-  flight.do((world) => world.swap())
-}
-const hud = new Hud(save, view, (index) => flight.do((world) => world.choose(index)), swap)
+const hud = new Hud(save, view)
 
 const resize = () => view.resize(innerWidth, innerHeight)
 resize()
@@ -145,9 +138,14 @@ function handle(event: GameEvent) {
       store(save)
       break
     case 'weapon':
+      // The coins it may have cost.
       store(save)
-      hud.announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
       break
+    case 'twist': {
+      const { name, text } = tuning.twists[event.twist]
+      hud.announce(name, event.more.length ? event.more.map((twist) => tuning.twists[twist].name).join(' and ') : text)
+      break
+    }
     case 'combo': {
       const { name, text } = tuning.combos[event.combo]
       const fresh = !save.found.includes(event.combo)
@@ -183,15 +181,6 @@ function handle(event: GameEvent) {
       if (save.regions.includes(event.kind)) break
       save.regions.push(event.kind)
       store(save)
-      break
-    case 'shield':
-      hud.announce('Shield', 'Takes one hit')
-      break
-    case 'shieldBreak':
-      hud.announce('Shield broken')
-      break
-    case 'hourglass':
-      hud.announce('Echo', 'Your past self fights along')
       break
     case 'passed':
       save.coins += tuning.wreck.coins
@@ -233,14 +222,8 @@ function frame(now: number) {
     if (world.started && !world.lobby && !world.death) lived += seconds
     world.events.forEach(handle)
     if (!world.death && (world.velocity.x || world.velocity.z)) hud.hush()
-    // Dares count on the real world only, and are saved at once.
-    for (const ship of tally.update(save, world, world.events, seconds)) {
-      store(save)
-      const { name, attack } = tuning.characters[ship]
-      const twist = joins(ship)
-      // What won it often has words of its own, such as a combo's name. They come first.
-      setTimeout(() => hud.announce(`${name} is yours`, twist ? `${attack}, and ${twist}` : attack), 1500)
-    }
+    // Dares count on the real world only, and are saved at once. The results tell of a ship won.
+    if (tally.update(save, world, world.events, seconds).length) store(save)
     buzz(world.events)
     // The crash as it happened, then the end of the run once more. That is where the picture stays.
     const again = deadFor > tuning.restartDelaySeconds

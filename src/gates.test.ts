@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { seeded } from './random.ts'
 import { tuning } from './tuning.ts'
+import { offerTwists } from './twists.ts'
 import { World } from './world.ts'
 
 const FRAME = 1 / 60
@@ -55,22 +56,21 @@ test('a lifted finger stops the world outside a gate, and not inside one', () =>
   assert.ok(stride < world.stride)
 })
 
-test('coming out alive pays one pick, at once and only once', () => {
+test('coming out alive brings one pair of twists, at once and only once', () => {
   const world = running()
   enter(world)
   wait(world, seconds - 0.5)
   assert.equal(count(world, 'prize'), 0)
-  assert.equal(world.choice, null)
+  assert.equal(world.pickups.count, 0)
   wait(world, 1)
   assert.equal(count(world, 'prize'), 1)
-  assert.equal(world.choice!.length, tuning.twist.offered)
+  assert.equal(world.pickups.count, 2)
   assert.equal(world.rush, 0)
-  world.choose(0)
   const { travel } = world
   wait(world, 2)
   assert.equal(world.travel, travel)
   assert.equal(count(world, 'prize'), 1)
-  assert.equal(world.picks, 0)
+  assert.equal(world.pickups.count, 2)
 })
 
 test('dying inside loses the prize, and a rewind does not go on with it', () => {
@@ -83,16 +83,16 @@ test('dying inside loses the prize, and a rewind does not go on with it', () => 
   drive(world, 0, -1, 1)
   wait(world, seconds + 1)
   assert.equal(count(world, 'prize'), 0)
-  assert.equal(world.choice, null)
+  assert.equal(world.pickups.count, 0)
 })
 
-test('a Full Stop holds the clock, no other pick opens and no breath ends inside', () => {
+test('a Full Stop holds the clock, no other twists come and no breath ends inside', () => {
   const world = running()
   world.safeTravel = Infinity
   enter(world)
-  world.picks = 1
+  world.owed = true
   drive(world, 0.3, 0, 1)
-  assert.equal(world.choice, null)
+  assert.equal(world.pickups.count, 0)
   world.damage(world.addEnemy('shard', world.player.x + 3, world.player.z - 3, 0), Infinity)
   wait(world, 1)
   assert.equal(world.breath, 1)
@@ -135,10 +135,15 @@ test('a gate comes off to one side, not early, never by a boss or a fork, and co
   world.waves.coming = null
   // A border still ahead, with its ways on.
   world.borders = [world.player.z - 6]
-  world.fork = { mid: 0, ways: [{ x: 0, region: 'belt', prize: 'shield', weapon: null }] }
+  world.fork = { mid: 0, ways: [{ x: 0, region: 'belt', prize: 'shield', weapon: null, twist: null }] }
   none()
   world.fork = null
   world.borders = []
+  offerTwists(world)
+  none()
+  world.pickups.count = 0
+  none()
+  world.offeredAt = Infinity
   world.borders.push(world.player.z + pastBorder - 1)
   none()
   world.borders = Array(6).fill(world.player.z + 20)

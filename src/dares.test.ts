@@ -76,10 +76,9 @@ test('the Frostbite wants five still seconds at a stretch', () => {
   assert.ok(won.includes('frost'))
 })
 
-test('time does not count in the start area, at a pick, stopped or lost', () => {
+test('time does not count in the start area, stopped or lost', () => {
   for (const change of [
     (world: World) => (world.lobby = {} as World['lobby']),
-    (world: World) => (world.choice = ['pup']),
     (world: World) => (world.stopTravel = 1),
     (world: World) => (world.death = 'enemy'),
     (world: World) => (world.started = false),
@@ -146,12 +145,12 @@ test('the Caliper wants the old weapon, not just a pass', () => {
   }
 })
 
-test('five twists at once win the Helix', () => {
+test('three twists at once win the Helix', () => {
   const { world, won, see } = run()
-  twistKinds.slice(0, 4).forEach((twist) => world.twists.add(twist))
+  twistKinds.slice(0, 2).forEach((twist) => world.twists.add(twist))
   see()
   assert.ok(!won.includes('helix'))
-  world.twists.add(twistKinds[4])
+  world.twists.add(twistKinds[2])
   see()
   assert.ok(won.includes('helix'))
 })

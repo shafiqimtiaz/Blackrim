@@ -135,9 +135,8 @@ function play(kind: CharacterKind, seed: number) {
   const world = new World(random)
   world['die'] = () => {}
   world.character = kind
-  // Every twist is open, and the first pick waits as at the line.
+  // Every twist is open.
   world.won = [...characterKinds]
-  world.picks = 1
   // Arm about half the weapons, so the bullets of every kind get fired over a group of runs.
   for (const weapon of weaponKinds) if (random() < 0.5) world.arm(weapon)
 
@@ -161,7 +160,6 @@ function play(kind: CharacterKind, seed: number) {
     // Flown in strokes, with a rest long enough to let each breath out.
     if (frames % (4 * FRAMES_PER_SECOND) < 3 * FRAMES_PER_SECOND) world.drag(move.x * FRAME, move.z * FRAME)
     if (world.charge >= 1) world.stopTime()
-    if (world.choice) world.choose(Math.floor(random() * world.choice.length))
     world.update(FRAME)
     frames++
 

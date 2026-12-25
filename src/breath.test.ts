@@ -40,23 +40,23 @@ test('a breath lives through a short lift and not a long one, and pays once', ()
   kill(world, 2)
   wait(world, 0.3)
   move(world)
-  kill(world, 1)
-  assert.equal(world.breath, 3)
+  kill(world, 3)
+  assert.equal(world.breath, 5)
   const before = world.score
   wait(world, 0.5)
-  assert.deepEqual(breaths(world).map(({ count, points }) => [count, points]), [[3, square(3)]])
-  assert.equal(world.score, before + square(3))
+  assert.deepEqual(breaths(world).map(({ count, points }) => [count, points]), [[5, square(5)]])
+  assert.equal(world.score, before + square(5))
   wait(world, 2)
   move(world)
   wait(world, 2)
   assert.equal(breaths(world).length, 1)
-  assert.equal(world.bestBreath, 3)
+  assert.equal(world.bestBreath, 5)
 })
 
-test('fewer than three pay nothing, and a long breath pays no more than the cap', () => {
+test('fewer than five pay nothing, and a long breath pays no more than the cap', () => {
   const world = running()
   move(world)
-  kill(world, 2)
+  kill(world, 4)
   wait(world, 0.5)
   assert.equal(breaths(world).length, 0)
   move(world)
@@ -69,12 +69,12 @@ test('fewer than three pay nothing, and a long breath pays no more than the cap'
 test('near misses count, and the multiplier counts for the pay', () => {
   const world = running()
   move(world)
-  for (let i = 0; i < 3; i++) world['nearMiss'](world.player)
+  for (let i = 0; i < 5; i++) world['nearMiss'](world.player)
   world.horizonZ = world.player.z + 1
   const before = world.score
   world['endBreath']()
   assert.equal(world.multiplier, 5)
-  assert.equal(world.score, before + square(3) * 5)
+  assert.equal(world.score, before + square(5) * 5)
 })
 
 test('kills climb within a breath and start over with the next, and one let out counts no more', () => {
@@ -90,19 +90,6 @@ test('kills climb within a breath and start over with the next, and one let out 
   assert.deepEqual(chains(), [0, 1, 0, 0, 1])
 })
 
-test('a pick holds the breath, and leaves time to put the finger down again', () => {
-  const world = running()
-  move(world)
-  kill(world, 3)
-  world.choice = ['pup']
-  wait(world, 2)
-  world.choose(0)
-  wait(world, 0.3)
-  assert.equal(world.breath, 3)
-  wait(world, 0.2)
-  assert.equal(breaths(world)[0].count, 3)
-})
-
 test('a full stop holds the breath, and death lets it out', () => {
   const world = running()
   move(world)
@@ -112,12 +99,12 @@ test('a full stop holds the breath, and death lets it out', () => {
   wait(world, 3)
   assert.equal(world.breath, 2)
   move(world, 2)
-  kill(world, 1)
+  kill(world, 3)
   world['die']('enemy')
-  assert.equal(breaths(world)[0].count, 3)
+  assert.equal(breaths(world)[0].count, 5)
   assert.ok(world.events.findIndex((event) => event.type === 'breath') < world.events.findIndex((event) => event.type === 'death'))
-  // Three shards at a point each, and the breath.
-  assert.equal(world.score, 3 + square(3))
+  // Five shards at a point each, and the breath.
+  assert.equal(world.score, 5 + square(5))
 })
 
 test('the run log keeps the last runs only, reads as plain lines, and old saves start an empty one', () => {

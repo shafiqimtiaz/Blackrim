@@ -19,7 +19,6 @@ function fly(world: World, to: number) {
 /** With `random` at 1 the wreck lies well off the player's line, so flying straight misses it. */
 function withWreck(z: number, random = 0.5) {
   const world = new World(() => random)
-  world['openPick'] = () => {}
   world.waves.update = () => {}
   world.wreck = { z, character: 'lance', weapon: 'rocket' }
   return world
@@ -40,7 +39,6 @@ test('a save from before wrecks loads, and unknown ships and weapons do no harm'
 test('a death leaves a weapon the ship carried, and a second death replaces the wreck', () => {
   const save = newSave()
   const world = new World()
-  world['openPick'] = () => {}
   leaveWreck(save, world, () => 0)
   assert.equal(save.wreck!.weapon, weaponKinds[0])
   world.arm('ice')
@@ -52,7 +50,6 @@ test('a death leaves a weapon the ship carried, and a second death replaces the 
 test('the run takes the wreck over at the line, and leaves the save alone', () => {
   const save = { ...newSave(), wreck: { z: 0, character: 'needle' as const, weapon: 'ice' as const } }
   const world = new World(() => 0.5, new Lobby(save, () => 0.5))
-  world['openPick'] = () => {}
   world.waves.update = () => {}
   fly(world, world.waves.lineZ - 0.2)
   const [wreck] = wrecks(world)
@@ -101,9 +98,9 @@ test('a full ship gets coins from it', () => {
 test('a carrier pair and a wreck do not take each other away', () => {
   for (const taken of ['weapon', 'wreck'] as const) {
     const world = withWreck(-8)
-    world.drop('weapon', { x: -tuning.arms.apart, z: -3 }, 0, 'twin')
-    world.drop('weapon', { x: tuning.arms.apart, z: -3 }, 0, 'ice')
-    world.drop('wreck', { x: 0, z: -3 }, 0, 'rocket')
+    world.drop('weapon', { x: -tuning.arms.apart, z: -3 }, 0, { weapon: 'twin' })
+    world.drop('weapon', { x: tuning.arms.apart, z: -3 }, 0, { weapon: 'ice' })
+    world.drop('wreck', { x: 0, z: -3 }, 0, { weapon: 'rocket' })
     const target = world.pickups.items[taken === 'weapon' ? 0 : 2]
     Object.assign(world.player, { x: target.x, z: target.z })
     world.wreck = null

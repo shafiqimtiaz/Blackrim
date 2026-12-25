@@ -311,12 +311,11 @@ export const tuning = {
   // Shield, bomb and hourglass, adrift ahead.
   crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
-  // Rule-benders, see twists.ts. One is picked as a run starts, one for each boss but the last, and one each time the
-  // score reaches the next of `at`, which doubles past its end. All by feel.
-  // `finisher` is how often a card that would complete a combo is dealt in.
-  // A boss's pick opens `after` cells past its fall, so that it is seen to go up, and no two within `apart` cells.
-  // Its cards are dead at first, and `swap` is the coins it takes to draw others.
-  twist: { at: [20, 80, 200, 500], after: 1, apart: 6, offered: 3, finisher: 0.5, swap: 10, safeTravel: 0.5, deadSeconds: 0.4 },
+  // Rule-benders, see twists.ts. Two drift in side by side when the score reaches the next of `at`, which doubles past
+  // its end, and after a gate. A way on brings one too. All by feel.
+  // Two such occasions are `apart` cells from each other. They come in `ahead`, each `aside` of the player's line, which
+  // leaves room to fly between them.
+  twist: { at: [100, 500], apart: 30, ahead: 5.2, aside: 0.75 },
   twists: {
     // The rim throws rocks up, no nearer the player's line than `aside` radians round the hole.
     overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [5, 7], aside: 0.3, apart: 0.075 },
@@ -339,7 +338,7 @@ export const tuning = {
     moon: { name: 'Wrecking moon', text: 'A rock swings behind you and grows with every kill', size: 0.3, line: 1, pull: 14, drag: 1.2, damage: 3, every: 0.3, grow: 0.03, most: 2, ship: 'graviton' },
     bait: { name: 'Bait', text: 'What the hole swallows pays you like a kill' },
     // The share of its usual lead the hole is left.
-    loan: { name: 'Loan', text: 'Two more picks now, but the hole stays closer', picks: 2, lead: 0.75 },
+    loan: { name: 'Loan', text: 'Two more twists at once, but the hole stays closer', more: 2, lead: 0.75 },
     // Slow frames top out near 3.8 cells/s, so no higher than that.
     ram: { name: 'Battering ram', text: 'Fly fast to break small enemies with your nose', speed: 3.5, mass: 2.5, ship: 'corsair' },
     looseCannon: { name: 'Loose cannon', text: 'You fire the way you fly', ship: 'helix' },
@@ -368,7 +367,7 @@ export const tuning = {
   // One breath: what is done in one stroke. It is let out after `still` seconds without a drag, and from `from` kills
   // and near misses it pays their number squared, up to `most`, times `pays`. So two long ones beat one endless one.
   // `tick` is the seconds between two steps of its count, and `shown` how long it stays. All by feel.
-  breath: { still: 0.4, from: 3, most: 12, pays: 0.5, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
+  breath: { still: 0.4, from: 5, most: 12, pays: 0.5, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
   close: { gap: 0.2, charge: 0.25, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long

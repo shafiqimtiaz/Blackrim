@@ -53,6 +53,15 @@ const hourglass = (s: number) => [
   part(gem(s * 0.16), white, { slide: [0, 0, s * 0.8], rate: 1.5 }, 1.6),
 ]
 
+/** Three small cards going round: a twist to be had. A gate holds the same hand. */
+const hand = (s: number) => around(3, (a) =>
+  part(plate([[0, s * 1.35], [s, 0], [0, -s * 1.35], [-s, 0]], 0.04).translate(0, 0, s * 1.75).rotateY(a), a ? cream : accent, spin(0.5), 0.8))
+const twist = (): Model => hover([
+  ...hand(0.085),
+  part(annulus(0.27, 0.288, 32), rim, {}, 0.7),
+  part(ball(0.035, 4), rim, {}, 1),
+], halo(0.6, rim))
+
 export const pickupModels: Record<Pickup['kind'], () => Model> = {
   // Flips over as well as turning, to catch the light.
   coin: () => hover(coin(0.12, { turn: [0.6, 0, 0], rate: 1.5 }), halo(0.4, gold)),
@@ -71,12 +80,14 @@ export const pickupModels: Record<Pickup['kind'], () => Model> = {
     part(ball(0.035, 4).translate(0, 0.11, 0), white, {}, 1.5),
   ], halo(0.55, accent)),
   hourglass: () => hover(hourglass(0.17), halo(0.55, rim)),
+  twist,
   // What the last ship still holds: a smaller cell with a faint light. The ship itself is drawn under it.
   wreck: () => hover(core(0.13), halo(0.3, accent)),
 }
 
 /** What waits at a pad in the start area. The ships wait at theirs in person. */
-export const padModels: Record<'weapon' | 'gift' | 'hard', () => Model> = {
+export const padModels: Record<'weapon' | 'gift' | 'twist' | 'hard', () => Model> = {
+  twist,
   // The weapon cell, held between four prongs.
   weapon: () => hover([
     ...core(0.19),

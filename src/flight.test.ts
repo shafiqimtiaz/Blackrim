@@ -23,14 +23,7 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   let after = 0
   for (let frame = 0; !flight.world.death; frame++) {
     const { world } = flight
-    const { boss, choice, borders, twists } = world
-    if (choice) {
-      if (world.canSwap && (seed + borders.length) % 3 === 0) flight.do((world) => world.swap())
-      // One it has not yet seen at work, if there is one.
-      const open = flight.world.choice!
-      const index = Math.max(0, open.findIndex((twist) => !met.has(twist)))
-      flight.do((world) => world.choose(index))
-    }
+    const { boss, borders, twists } = world
     if (safe) {
       if (boss) flight.do((world) => world.boss && world.damage(world.boss, Infinity))
       if (frame % 100 === 0) {
@@ -50,14 +43,16 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
           world.addEnemy('shard', at.x, at.z, 0)
         })
       }
-      if (borders.length === 5 && !choice) after++
+      if (borders.length === 5) after++
       if (after > 1500 || frame > 20_000) {
         safe = false
         flight.do((world) => Reflect.deleteProperty(world, 'die'))
       }
     }
-    // Through any gate while it can't be lost, or the rush would be left to luck.
-    const gate = safe ? world.gate : null
+    // Through any gate or twist while it can't be lost, or they would be left to luck. First what has not been seen at work.
+    const twist = (fresh: boolean) =>
+      world.pickups.find(({ twist, z }) => twist !== null && z < world.player.z && fresh !== met.has(twist))
+    const gate = safe ? world.gate ?? twist(true) ?? twist(false) : null
     const circling = safe && !gate && frame % 500 < 80
     const resting = !circling && !gate && frame % 200 > 150
     const turn = (frame / 60) * Math.PI * 2
@@ -111,10 +106,10 @@ function fuse(flight: Flight, kinds: ComboKind[]) {
 
 const stateOf = (world: World) => {
   const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
-  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, choice, picks, marks, rested, aim, trail, moon, combos, meals } = world
+  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, owed, offeredAt, marks, rested, aim, trail, moon, combos, meals } = world
   return structuredClone({
     route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath,
-    bestBreath, choice, picks, marks, rested, aim, trail, moon, gate, gateDue, rush, combos, meals,
+    bestBreath, owed, offeredAt, marks, rested, aim, trail, moon, gate, gateDue, rush, combos, meals,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })

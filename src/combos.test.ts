@@ -22,7 +22,7 @@ function run(world: World, seconds: number, x = 0, z = -1) {
 function emptyWorld(random = () => 0.5) {
   const world = new World(random)
   world.waves.update = () => {}
-  // Past every mark, so that no score opens a pick.
+  // Past every mark, so that no score brings twists.
   world.marks = 100
   run(world, 0.1)
   return world
@@ -30,11 +30,10 @@ function emptyWorld(random = () => 0.5) {
 
 const isWeapon = (half: string): half is WeaponKind => (weaponKinds as string[]).includes(half)
 
-/** The half as the game gives it: a card taken or a weapon picked up. */
+/** The half as the game gives it: a twist or a weapon flown through. */
 function gain(world: World, half: string) {
   if (isWeapon(half)) return world.arm(half)
-  world.choice = [half as TwistKind]
-  world.choose(0)
+  world.gain(half as TwistKind)
 }
 
 /** A world holding these, with no volleys, so that only what the test sends flies. */
@@ -81,17 +80,17 @@ test('a player with no ship won can make at least three', () => {
   assert.ok(open.length >= 3, `${open}`)
 })
 
-test('half the time a pick offers the twist that completes a pair', () => {
-  const offered = (roll: number) => {
-    // Three draws from the far end of the pool, then the roll that says whether the pair's other half is dealt in.
-    const rolls = [0.99, 0.99, 0.99, roll, 0, 0]
-    const world = new World(() => rolls.shift()!)
-    world.arm('mine')
+test('a pair of twists or of weapons holds one that completes a combo, if there is any', () => {
+  const offered = (gained: string) => {
+    const world = new World(() => 0.99)
+    gain(world, gained)
     offerTwists(world)
-    return world.choice!.includes('pup')
+    world['offerArms']({ x: 0, z: 0 })
+    return world.pickups.items.slice(0, world.pickups.count).flatMap(({ twist, weapon }) => twist ?? weapon ?? [])
   }
-  assert.ok(offered(tuning.twist.finisher - 0.01))
-  assert.ok(!offered(tuning.twist.finisher + 0.01))
+  assert.ok(offered('mine').includes('pup'))
+  assert.ok(offered('pup').includes('mine'))
+  assert.equal(new Set(offered('pup')).size, 4)
 })
 
 test('messy eater: the little one drops a mine after every meal', () => {

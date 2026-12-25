@@ -32,7 +32,7 @@ function mark(kind: ComboKind, className: string) {
   return svg
 }
 
-/** The line under a card or a weapon that would make a combo, or nothing. Its name is told once it has been found. */
+/** The line under a twist or a weapon that would make a combo, or nothing. Its name is told once it has been found. */
 export function makes(world: World, half: string, save: Save): HTMLElement | null {
   const kind = completes(world, half)
   if (!kind) return null

@@ -57,7 +57,7 @@ export const dares: Record<Exclude<CharacterKind, 'needle'>, Dare> = {
   caliper: { say: "Rob your own wreck's weapon", goal: 1, count: (_, { world }) => +world.wreckTaken },
   tether: { say: 'Charge a long way back at the hole in one go', goal: 3, count: (_, { live, back }) => (live ? back : 0) },
   corsair: tally('Hoard 40 coins', 40, ({ type }) => type === 'coin'),
-  helix: { say: 'Juggle 5 twists at once', goal: 5, count: (_, { world }) => world.twists.size },
+  helix: { say: 'Juggle 3 twists at once', goal: 3, count: (_, { world }) => world.twists.size },
   breaker: tally('Bonk 5 enemies with rocks', 5, (event) => event.type === 'knock' && event.rock === true),
   mortar: tally('Stop time 3 times', 3, ({ type }) => type === 'stop'),
   trident: { say: 'Find 2 combos', goal: 2, count: (_, { found }) => found },
@@ -65,10 +65,10 @@ export const dares: Record<Exclude<CharacterKind, 'needle'>, Dare> = {
 }
 const dareKinds = Object.keys(dares) as (keyof typeof dares)[]
 
-/** The twist a ship brings into the picks, if it brings one. */
+/** The twist a ship opens, if it opens one. */
 export function joins(kind: CharacterKind): string {
   const twist = Object.values(tuning.twists).find((twist) => 'ship' in twist && twist.ship === kind)
-  return twist ? `the ${twist.name} joins the picks` : ''
+  return twist ? `the ${twist.name} joins the twists` : ''
 }
 
 /** How one run is doing on every dare. It only ever looks at the real world, never at the replay's. */
@@ -83,11 +83,11 @@ export class Tally {
   /** Returns the ships this frame has won, already put in the save. */
   update(save: Save, world: World, events: GameEvent[], seconds: number): CharacterKind[] {
     if (world.lobby) return []
-    const { player, velocity, started, choice, death } = world
+    const { player, velocity, started, death } = world
     // A ship at rest starts the next go from where it is.
     this.from = velocity.x || velocity.z ? Math.min(this.from, player.z) : player.z
     this.paid ||= events.some(({ type }) => type === 'coin')
-    const live = started && !choice && !death
+    const live = started && !death
     const frame = { world, events, seconds, live, back: player.z - this.from, paid: this.paid, found: save.found.length }
     const fresh = dareKinds.filter((kind) => {
       const { count, goal } = dares[kind]

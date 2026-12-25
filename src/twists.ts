@@ -12,31 +12,48 @@ export const twistKinds = Object.keys(tuning.twists) as TwistKind[]
 /** One of a pack that has changed sides. It is no enemy, so nothing that looks at those sees it. */
 export type Ally = Point & { kind: CrowdKind; dx: number; dz: number; life: number; untilHit: number }
 
-/** The score at which the pick of this number opens, from 0. */
-export function pickAt(number: number) {
+/** The score that brings the pair of this number, from 0. */
+export function markAt(number: number) {
   const { at } = tuning.twist
   return number < at.length ? at[number] : at[at.length - 1] * 2 ** (number - at.length + 1)
 }
 
-/** What can still be drawn: not held, and open to this run. */
-export const twistPool = (world: World) =>
+/** Those that need no ship, or one that has been won. */
+export const twistsOpen = (won: CharacterKind[]) =>
   twistKinds.filter((kind) => {
     const { ship } = tuning.twists[kind] as { ship?: CharacterKind }
-    return !world.twists.has(kind) && (!ship || world.won.includes(ship))
+    return !ship || won.includes(ship)
   })
 
-/** Opens a pick among those not yet held, and none of `except`. */
-export function offerTwists(world: World, except: TwistKind[] = []) {
-  const left = twistPool(world).filter((kind) => !except.includes(kind))
-  if (!left.length) return
-  const finishers = left.filter((kind) => completes(world, kind))
-  const choice = Array.from({ length: Math.min(tuning.twist.offered, left.length) }, () =>
-    left.splice(Math.floor(world.random() * left.length), 1)[0])
-  if (finishers.length && !choice.some((kind) => finishers.includes(kind)) && world.random() < tuning.twist.finisher) {
-    choice[Math.floor(world.random() * choice.length)] = finishers[Math.floor(world.random() * finishers.length)]
+/** What can still be drawn: not held, and open to this run. */
+export const twistPool = ({ twists, won }: World) => twistsOpen(won).filter((kind) => !twists.has(kind))
+
+/** So many of a list, in any order. */
+export const draw = <T>({ random }: World, from: T[], count: number) => {
+  const left = [...from]
+  return Array.from({ length: Math.min(count, left.length) }, () => left.splice(Math.floor(random() * left.length), 1)[0])
+}
+
+/** So many of a pool of twists or weapons, with one that would complete a combo among them if there is any. */
+export function deal<T extends string>(world: World, pool: T[], count: number) {
+  const dealt = draw(world, pool, count)
+  const finishers = pool.filter((kind) => completes(world, kind))
+  if (finishers.length && !dealt.some((kind) => finishers.includes(kind))) {
+    dealt[Math.floor(world.random() * dealt.length)] = draw(world, finishers, 1)[0]
   }
-  world.choice = choice
-  world.events.push({ type: 'choice' })
+  return dealt
+}
+
+/** Two twists drift in side by side. Flown through, one is taken and the other goes. */
+export function offerTwists(world: World) {
+  const { ahead, aside } = tuning.twist
+  const { x, z } = world.player
+  const pair = deal(world, twistPool(world), 2)
+  pair.forEach((twist, i) => {
+    const at = { x: pair.length > 1 ? x + (i * 2 - 1) * aside : x, z: z - ahead }
+    world.drop('twist', at, 0, { twist })
+  })
+  world.offeredAt = z
 }
 
 /** The hole gives rocks back: from its rim, up the screen on both sides of the player. */
