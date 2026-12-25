@@ -1,60 +1,66 @@
-// Every sound effect, made of tin, springs, cogs and a music box, in the key of the music (D minor).
-import { add, filter, fm, hz, modal, noise, pluck, RATE, samples, saw, sine, struck, swell } from './synth.ts'
+// Every sound effect, made of energy, glass, metal and deep space, in the key of the music (D minor).
+import { add, filter, fm, hz, modal, noise, RATE, samples, saw, sine, square, struck, swell } from './synth.ts'
 
 type Out = Float32Array
 type Recipe = [seconds: number, build: (out: Out) => void]
 
-/** A note of the music box. */
-const box = (out: Out, at: number, note: number, gain = 0.5) =>
-  add(out, at, 0.8, gain, modal(hz(note), [[1, 1, 0.7], [2, 0.15, 0.25], [5.43, 0.3, 0.07]]))
+/** A sine that drops (or climbs) in pitch: ticks, thumps and subs. */
+function drop(out: Out, at: number, seconds: number, from: number, to: number, gain: number) {
+  const tone = sine()
+  add(out, at, seconds, gain, (t) => tone(to + (from - to) * struck(t, seconds * 0.6)) * struck(t, seconds, 0.002))
+}
 
-/** A knock on thin tin: partials that don't line up. */
-const tin = (out: Out, at: number, pitch: number, gain: number, ring = 0.12) =>
-  add(out, at, ring * 1.5, gain, modal(pitch, [[1, 1, ring], [1.53, 0.7, ring * 0.7], [2.31, 0.5, ring * 0.5], [3.89, 0.3, ring * 0.3]]))
+/** Noise through a filter that sweeps from one pitch to another, loudest at `peak` of the way. */
+function sweep(out: Out, at: number, seconds: number, from: number, to: number, gain: number, q = 2, peak = 0.5, seed = 1) {
+  const band = filter('band', q)
+  const grain = noise(seed)
+  add(out, at, seconds, gain, (t) =>
+    band(grain(), from * (to / from) ** (t / seconds)) * Math.min(t / (seconds * peak), (seconds - t) / (seconds * (1 - peak))) ** 2)
+}
 
-/** A coil spring set going: a tone whose pitch wobbles ever faster as it settles. */
-function boing(out: Out, at: number, note: number, seconds: number, gain: number, fall = 0) {
-  const [tone, twice, wobble] = [sine(), sine(), sine()]
+/** A synth note whose filter and pitch move from start to end. */
+function synth(out: Out, at: number, seconds: number, from: number, to: number, gain: number, open = 4000) {
+  const [one, two, root] = [sine(), sine(), filter('low', 3)]
   add(out, at, seconds, gain, (t) => {
-    const pitch = hz(note) * (1 - (fall * t) / seconds) * (1 + 0.22 * struck(t, seconds) * wobble(14 + t * 30))
-    return (tone(pitch) + twice(pitch * 2.76) * 0.25) * struck(t, seconds)
+    const pitch = from * (to / from) ** (t / seconds)
+    // Folded sines give an edge that follows the glide.
+    return root(Math.tanh((one(pitch) + two(pitch * 1.008)) * 3), 200 + open * struck(t, seconds)) * struck(t, seconds, 0.004)
   })
 }
 
-/** Noise through a filter that sweeps from one pitch to another. */
-function sweep(out: Out, at: number, seconds: number, from: number, to: number, gain: number, q = 2, seed = 1) {
-  const band = filter('band', q)
-  const grain = noise(seed)
-  add(out, at, seconds, gain, (t) => band(grain(), from * (to / from) ** (t / seconds)) * Math.sin((Math.PI * t) / seconds) ** 2)
-}
+/** Clean glass: a note and its high, thin partials. */
+const glass = (out: Out, at: number, note: number, gain: number, ring = 0.4) =>
+  add(out, at, ring, gain, modal(hz(note), [[1, 1, ring], [2.76, 0.3, ring * 0.5], [5.4, 0.15, ring * 0.25]]))
 
-/** A sine that drops (or climbs) in pitch: thumps, pops and blips. */
-function drop(out: Out, at: number, seconds: number, from: number, to: number, gain: number) {
-  const tone = sine()
-  add(out, at, seconds, gain, (t) => tone(to + (from - to) * struck(t, seconds * 0.6)) * struck(t, seconds))
-}
+/** Struck hull plate: partials that don't line up. */
+const metal = (out: Out, at: number, pitch: number, gain: number, ring = 0.12) =>
+  add(out, at, ring * 1.3, gain, modal(pitch, [[1, 1, ring], [1.53, 0.7, ring * 0.7], [2.31, 0.5, ring * 0.5], [3.89, 0.3, ring * 0.3]]))
 
-/** Cogs and bits of tin scattering: smaller, fainter and further apart as they settle. */
-function scatter(out: Out, seed: number, count: number, over: number, low: number, gain: number) {
+/** Splinters and sparks: tiny cracks, thinner and further apart as they settle. */
+function crackle(out: Out, seed: number, count: number, over: number, low: number, gain: number) {
   const random = noise(seed)
   for (let i = 0; i < count; i++) {
-    const late = (i / count) ** 1.5 * over
-    tin(out, late + Math.abs(random()) * 0.03, low * (1 + Math.abs(random()) * 3), gain * (1 - (i / count) * 0.8), 0.05 + Math.abs(random()) * 0.1)
+    const at = (i / count) ** 1.5 * over + Math.abs(random()) * 0.025
+    const loud = gain * (1 - (i / count) * 0.8)
+    sweep(out, at, 0.012 + Math.abs(random()) * 0.03, low * (1 + Math.abs(random()) * 3), low, loud * 3, 1.5, 0.1, seed + i)
   }
 }
 
-/** A key turning a ratchet, the teeth getting quicker or slower. */
-function ratchet(out: Out, at: number, teeth: number, gap: number, faster: number, gain: number) {
-  for (let i = 0; i < teeth; i++, gap *= faster) {
-    tin(out, at, 1500 + i * 40, gain, 0.025)
-    at += gap
+/** A hard chord of detuned saws that swells and dies: horns, alarms and triumphs. */
+function chord(out: Out, at: number, seconds: number, notes: number[], gain: number, attack = 0.03) {
+  for (const note of notes) {
+    const [one, two] = [saw(hz(note - 0.09)), saw(hz(note + 0.09))]
+    const bell = filter('low', 1.5)
+    add(out, at, seconds, gain, (t) => Math.tanh(bell(one() + two(), 300 + 2800 * swell(t, seconds, 0.15, 0.5)) * 1.5) * swell(t, seconds, attack, seconds * 0.5))
   }
 }
 
-const brass = (out: Out, at: number, note: number, seconds: number, gain: number) => {
-  const [one, two] = [saw(hz(note - 0.08)), saw(hz(note + 0.08))]
-  const bell = filter('low', 1.5)
-  add(out, at, seconds, gain, (t) => Math.tanh(bell(one() + two(), 300 + 2000 * swell(t, seconds, 0.12, 0.4)) * 1.5) * swell(t, seconds, 0.04, 0.2))
+/** A wreck of a given weight: a blow, a crack and what flies off. */
+function wreck(out: Out, weight: number, seed: number) {
+  drop(out, 0, 0.15 + weight * 0.25, 220 - weight * 60, 45, 0.8 * weight + 0.2)
+  sweep(out, 0, 0.1 + weight * 0.2, 3500 - weight * 1500, 250, 1.4, 0.8, 0.05, seed)
+  metal(out, 0, 620 - weight * 250, 0.3, 0.1 + weight * 0.2)
+  crackle(out, seed, 5 + Math.round(weight * 14), 0.2 + weight * 0.5, 2200 - weight * 1200, 0.3)
 }
 
 const backwards = (seconds: number, build: (out: Out) => void): Recipe => [seconds, (out) => {
@@ -63,167 +69,220 @@ const backwards = (seconds: number, build: (out: Out) => void): Recipe => [secon
 }]
 
 export const recipes = {
-  // Shots. The gun is a cork leaving a pop-gun.
-  pop: [0.12, (out) => {
-    drop(out, 0, 0.09, 620, 190, 1)
-    sweep(out, 0, 0.03, 2600, 900, 0.8)
+  // Shots. The gun is heard all run long, so it is only a soft short tick of energy.
+  gun: [0.07, (out) => {
+    drop(out, 0, 0.06, 1500, 330, 1)
+    sweep(out, 0, 0.02, 3000, 1800, 0.25, 1.5, 0.2)
   }],
-  zip: [0.1, (out) => {
-    sweep(out, 0, 0.07, 2400, 6000, 0.7)
-    tin(out, 0, hz(93), 0.35, 0.05)
+  bolt: [0.12, (out) => {
+    synth(out, 0, 0.1, 2400, 900, 0.7)
+    sweep(out, 0, 0.08, 3000, 6000, 0.4)
   }],
-  zap: [0.16, (out) => {
-    const tone = fm(hz(81), 0.5, 3, 0.12)
-    add(out, 0, 0.14, 1, (t) => tone(t) * struck(t, 0.14))
+  beam: [0.22, (out) => {
+    const tone = fm(hz(86), 0.5, 4, 0.2)
+    add(out, 0, 0.2, 1, (t) => tone(t) * swell(t, 0.2, 0.004, 0.14))
+    synth(out, 0, 0.18, 1800, 300, 0.5)
   }],
-  glint: [0.3, (out) => {
-    box(out, 0, 93, 0.6)
-    box(out, 0.025, 98, 0.35)
+  ice: [0.22, (out) => {
+    glass(out, 0, 98, 0.5, 0.18)
+    glass(out, 0.012, 105, 0.3, 0.12)
+    crackle(out, 3, 4, 0.08, 4000, 0.15)
   }],
-  twang: [0.25, (out) => {
-    add(out, 0, 0.22, 1, pluck(hz(62), 0.25, 0.9, 5))
-    sweep(out, 0, 0.1, 800, 2000, 0.4)
+  ring: [0.22, (out) => {
+    const [tone, shimmer] = [sine(), sine()]
+    add(out, 0, 0.2, 1, (t) => tone(880 + 90 * shimmer(38)) * struck(t, 0.2, 0.008))
   }],
-  whoosh: [0.3, (out) => sweep(out, 0, 0.28, 400, 2400, 1, 3)],
-  thump: [0.22, (out) => {
-    drop(out, 0, 0.2, 190, 55, 1)
-    sweep(out, 0, 0.06, 900, 300, 0.7, 1)
+  arc: [0.16, (out) => {
+    const [wave, jitter] = [square(hz(62), 0.1), noise(17)]
+    const band = filter('band', 1.5)
+    add(out, 0, 0.14, 1, (t) => band(wave() * (0.5 + jitter()), 2600 - 9000 * t) * struck(t, 0.14))
   }],
-  enemyShot: [0.14, (out) => drop(out, 0, 0.12, 330, 220, 0.8)],
+  slash: [0.25, (out) => sweep(out, 0, 0.23, 900, 4200, 1, 3, 0.3)],
+  launch: [0.3, (out) => {
+    drop(out, 0, 0.14, 180, 60, 0.7)
+    sweep(out, 0, 0.28, 500, 2600, 0.9, 1.5, 0.25)
+  }],
+  heavy: [0.3, (out) => {
+    drop(out, 0, 0.26, 260, 48, 1)
+    synth(out, 0, 0.16, 500, 90, 0.5, 2500)
+    sweep(out, 0, 0.05, 1800, 500, 0.6, 1, 0.1)
+  }],
+  // A well is thrown: space falls away into it.
+  well: [0.7, (out) => {
+    synth(out, 0, 0.65, 1300, 55, 0.8, 3000)
+    sweep(out, 0, 0.65, 3500, 120, 1.2, 4, 0.7)
+  }],
+  enemyShot: [0.14, (out) => synth(out, 0, 0.12, 520, 210, 0.9, 1600)],
 
-  // Knocks.
-  hit: [0.12, (out) => {
-    tin(out, 0, hz(69), 0.7, 0.06)
-    sweep(out, 0, 0.02, 3000, 1500, 0.5)
+  // Hits.
+  hit: [0.09, (out) => {
+    metal(out, 0, 430, 0.7, 0.05)
+    sweep(out, 0, 0.02, 2800, 1400, 0.8, 1.5, 0.1)
   }],
-  tick: [0.04, (out) => tin(out, 0, 2900, 0.7, 0.02)],
+  tick: [0.04, (out) => metal(out, 0, 2900, 0.7, 0.02)],
+  // Two rocks: a dry clack and its weight.
+  knock: [0.18, (out) => {
+    sweep(out, 0, 0.03, 1400, 700, 1.5, 2, 0.1)
+    sweep(out, 0.045, 0.04, 900, 500, 1, 2, 0.1, 4)
+    drop(out, 0, 0.12, 230, 110, 0.6)
+  }],
   // Played at other speeds to climb the scale: it is a D.
-  kill: [0.45, (out) => {
-    tin(out, 0, hz(74), 0.7, 0.14)
-    box(out, 0, 86, 0.45)
-    boing(out, 0.015, 62, 0.2, 0.3)
-    sweep(out, 0, 0.04, 5000, 2000, 0.4)
+  kill: [0.35, (out) => {
+    glass(out, 0, 86, 0.55, 0.3)
+    glass(out, 0, 74, 0.4, 0.22)
+    drop(out, 0, 0.12, hz(62), hz(38), 0.6)
+    sweep(out, 0, 0.07, 5000, 1500, 0.7, 1, 0.1)
+  }],
+  // Gone over the rim: a short gulp, downwards.
+  swallow: [0.32, (out) => {
+    drop(out, 0, 0.3, 320, 38, 1)
+    sweep(out, 0, 0.26, 1600, 110, 1.2, 4, 0.7)
   }],
 
-  // Bodies coming apart, by size.
-  small: [0.45, (out) => scatter(out, 11, 6, 0.3, 1400, 0.6)],
-  mid: [0.7, (out) => {
-    scatter(out, 23, 10, 0.5, 900, 0.6)
-    boing(out, 0.02, 57, 0.3, 0.3)
+  // Bodies coming apart, by make and size.
+  crystal: [0.45, (out) => {
+    for (const [at, note] of [[0, 93], [0.025, 100], [0.06, 89], [0.11, 96]]) glass(out, at, note, 0.3, 0.2)
+    crackle(out, 7, 6, 0.2, 3500, 0.25)
   }],
-  big: [1, (out) => {
-    drop(out, 0, 0.3, 160, 50, 0.8)
-    scatter(out, 37, 18, 0.75, 520, 0.6)
-    boing(out, 0.04, 50, 0.5, 0.4)
+  rock: [0.45, (out) => {
+    sweep(out, 0, 0.14, 900, 200, 2, 0.8, 0.05, 6)
+    drop(out, 0, 0.18, 170, 60, 0.7)
+    crackle(out, 19, 8, 0.3, 500, 0.3)
   }],
-  huge: [2.2, (out) => {
-    drop(out, 0, 0.9, 120, 30, 1)
-    sweep(out, 0, 0.6, 1800, 200, 0.9, 0.8)
-    scatter(out, 41, 46, 1.8, 300, 0.55)
-    for (const [at, note] of [[0.05, 50], [0.3, 57], [0.65, 45]]) boing(out, at, note, 0.9, 0.35)
+  small: [0.4, (out) => wreck(out, 0.15, 11)],
+  mid: [0.65, (out) => wreck(out, 0.45, 23)],
+  big: [1, (out) => wreck(out, 1, 37)],
+  huge: [2.4, (out) => {
+    wreck(out, 1.2, 41)
+    drop(out, 0, 1.8, 130, 28, 1)
+    sweep(out, 0, 1.4, 2000, 80, 1.6, 0.7, 0.05, 43)
+    crackle(out, 47, 50, 1.9, 500, 0.35)
   }],
-  // Toy blocks tumbling.
-  wood: [0.6, (out) => {
-    for (const [at, note, gain] of [[0, 62, 1], [0.07, 69, 0.6], [0.16, 57, 0.7], [0.27, 65, 0.35], [0.4, 60, 0.2]]) {
-      add(out, at, 0.15, gain, modal(hz(note), [[1, 1, 0.09], [2.57, 0.4, 0.04], [4.6, 0.2, 0.02]]))
-    }
+  burst: [0.35, (out) => {
+    drop(out, 0, 0.25, 180, 45, 0.9)
+    sweep(out, 0, 0.22, 2400, 300, 1.4, 0.8, 0.08)
   }],
-  thud: [0.35, (out) => {
-    drop(out, 0, 0.25, 150, 45, 0.9)
-    sweep(out, 0, 0.2, 1500, 300, 0.7, 0.8)
+  boom: [1.2, (out) => {
+    drop(out, 0, 1, 150, 30, 1)
+    sweep(out, 0, 0.8, 3000, 120, 1.8, 0.7, 0.04, 3)
+    crackle(out, 53, 16, 0.8, 700, 0.2)
   }],
-  boom: [1.1, (out) => {
-    drop(out, 0, 0.9, 130, 32, 1)
-    sweep(out, 0, 0.7, 2500, 150, 1, 0.7, 3)
-    scatter(out, 53, 14, 0.8, 700, 0.25)
-  }],
-  bomb: [0.6, (out) => {
-    drop(out, 0, 0.5, 300, 40, 1)
-    tin(out, 0, 190, 0.6, 0.4)
+  bomb: [1, (out) => {
+    sweep(out, 0, 0.14, 300, 6000, 0.7, 2, 0.9)
+    drop(out, 0.14, 0.85, 240, 30, 1)
+    sweep(out, 0.14, 0.6, 5000, 200, 1.4, 0.7, 0.04, 8)
   }],
 
-  // What happens to the player.
-  close: [0.18, (out) => sweep(out, 0, 0.16, 1200, 5200, 1, 5)],
-  coin: [0.3, (out) => {
-    box(out, 0, 86, 0.5)
-    box(out, 0.055, 93, 0.6)
+  // What happens to the ship.
+  close: [0.24, (out) => sweep(out, 0, 0.23, 4500, 700, 1.3, 4, 0.6)],
+  coin: [0.28, (out) => {
+    glass(out, 0, 93, 0.5, 0.18)
+    glass(out, 0.05, 98, 0.6, 0.23)
   }],
   poor: [0.35, (out) => {
-    boing(out, 0, 53, 0.16, 0.7)
-    boing(out, 0.13, 52, 0.2, 0.7, 0.1)
+    synth(out, 0, 0.13, hz(53), hz(52), 0.8, 900)
+    synth(out, 0.15, 0.18, hz(50), hz(48), 0.8, 900)
   }],
-  charged: [0.8, (out) => [74, 81, 86].forEach((note, i) => box(out, i * 0.07, note + 12, 0.5))],
-  wave: [0.7, (out) => [81, 86].forEach((note, i) => box(out, i * 0.11, note, 0.6))],
-  weapon: [0.9, (out) => {
-    ratchet(out, 0, 6, 0.028, 0.95, 0.25)
-    ;[74, 77, 81, 86].forEach((note, i) => box(out, 0.1 + i * 0.06, note, 0.5))
+  charged: [0.9, (out) => {
+    sweep(out, 0, 0.4, 600, 5000, 0.4, 5, 0.9)
+    ;[86, 93, 98].forEach((note, i) => glass(out, 0.3 + i * 0.05, note, 0.4, 0.5))
   }],
-  gift: [1, (out) => [81, 86, 89, 93, 98, 93].forEach((note, i) => box(out, i * 0.07, note, 0.45))],
-  fanfare: [1.4, (out) => {
-    ;[74, 77, 81, 86].forEach((note, i) => box(out, i * 0.09, note, 0.45))
-    ;[74, 77, 81, 88].forEach((note) => box(out, 0.42, note, 0.3))
-    brass(out, 0.42, 62, 0.7, 0.12)
-    scatter(out, 61, 8, 0.9, 2400, 0.08)
+  wave: [0.9, (out) => {
+    drop(out, 0, 0.3, 140, 55, 0.6)
+    chord(out, 0, 0.8, [62, 69], 0.2)
+    glass(out, 0.12, 86, 0.3, 0.5)
   }],
-  start: [1, (out) => {
-    ratchet(out, 0, 10, 0.07, 0.88, 0.35)
-    ;[74, 81, 86].forEach((note, i) => box(out, 0.45 + i * 0.05, note, 0.45))
+  weapon: [0.8, (out) => {
+    // Two clamps lock on, and the thing powers up.
+    metal(out, 0, 900, 0.5, 0.04)
+    metal(out, 0.09, 640, 0.7, 0.07)
+    synth(out, 0.12, 0.6, 140, 880, 0.5)
+    ;[74, 81, 86].forEach((note, i) => glass(out, 0.3 + i * 0.05, note, 0.3))
+  }],
+  gift: [1, (out) => [81, 86, 89, 93, 98].forEach((note, i) => glass(out, i * 0.07, note, 0.35, 0.5))],
+  fanfare: [1.8, (out) => {
+    drop(out, 0, 0.6, 120, 37, 0.8)
+    chord(out, 0, 0.4, [50, 57, 62], 0.22)
+    chord(out, 0.3, 1.5, [50, 62, 65, 69, 76], 0.18, 0.08)
+    ;[86, 89, 93, 98].forEach((note, i) => glass(out, 0.4 + i * 0.09, note, 0.2, 0.6))
+  }],
+  start: [1.2, (out) => {
+    synth(out, 0, 0.7, 60, 440, 0.4)
+    sweep(out, 0, 0.8, 200, 5000, 0.9, 2, 0.85)
+    drop(out, 0.7, 0.45, 160, 40, 1)
   }],
   shield: [0.9, (out) => {
-    for (const [note, at] of [[74, 0], [81, 0.04], [88, 0.08]]) {
-      const tone = sine()
-      const shimmer = sine()
-      add(out, at, 0.8, 0.3, (t) => tone(hz(note) * (1 + 0.004 * shimmer(11))) * swell(t, 0.8, 0.15, 0.5))
+    for (const [note, at] of [[62, 0], [69, 0.05], [76, 0.1]]) {
+      const [tone, shimmer] = [sine(), sine()]
+      add(out, at, 0.75, 0.35, (t) => tone(hz(note + 12) * (1 + 0.006 * shimmer(23))) * swell(t, 0.75, 0.12, 0.5))
     }
+    sweep(out, 0, 0.5, 500, 3000, 0.3, 6)
   }],
-  shieldBreak: [0.8, (out) => {
-    drop(out, 0, 0.3, 200, 50, 0.9)
-    scatter(out, 67, 16, 0.55, 1900, 0.5)
-    boing(out, 0, 69, 0.4, 0.4, 0.5)
+  shieldBreak: [0.9, (out) => {
+    drop(out, 0, 0.4, 220, 40, 0.9)
+    synth(out, 0, 0.5, 1200, 150, 0.4)
+    ;[88, 94, 99].forEach((note, i) => glass(out, i * 0.02, note, 0.25, 0.3))
+    crackle(out, 67, 18, 0.6, 2500, 0.25)
   }],
-  // A music box run backwards: the past is coming back.
-  hourglass: backwards(1, (out) => [86, 81, 77, 74, 69].forEach((note, i) => box(out, i * 0.09, note, 0.5))),
-  // The spring catches, and a deep bell holds.
-  stop: [2, (out) => {
-    tin(out, 0, 320, 0.8, 0.15)
-    drop(out, 0, 0.25, 250, 40, 0.8)
-    add(out, 0.02, 1.9, 0.5, modal(hz(50), [[1, 1, 2], [2.01, 0.5, 1.4], [2.99, 0.3, 1], [4.2, 0.2, 0.6]]))
-    box(out, 0.02, 86, 0.3)
+  // A moment run backwards: the echo of the past is coming.
+  hourglass: backwards(1, (out) => [86, 81, 77, 74, 69].forEach((note, i) => glass(out, i * 0.1, note, 0.4, 0.45))),
+  // Time stretches down to nothing: a tone that slows and sinks, and its beat with it.
+  stop: [1.8, (out) => {
+    const [one, two, beat] = [sine(), sine(), sine()]
+    add(out, 0, 1.75, 0.8, (t) => {
+      const speed = (1 - t / 1.8) ** 2.5
+      const pitch = 30 + 800 * speed
+      return Math.tanh((one(pitch) + two(pitch * 1.5) * 0.5) * 2) * (0.6 + 0.4 * beat(1 + 26 * speed)) * swell(t, 1.75, 0.005, 0.9)
+    })
+    sweep(out, 0, 1.2, 5000, 80, 0.7, 3, 0.05)
+    drop(out, 0, 0.4, 200, 36, 0.8)
   }],
-  resume: [0.7, (out) => {
-    sweep(out, 0, 0.4, 250, 4000, 0.9, 3)
-    ratchet(out, 0.02, 9, 0.09, 0.78, 0.3)
-    box(out, 0.4, 86, 0.4)
+  resume: [0.8, (out) => {
+    const [tone, beat] = [sine(), sine()]
+    add(out, 0, 0.6, 0.6, (t) => Math.tanh(tone(40 * 20 ** (t / 0.6)) * 2) * (0.6 + 0.4 * beat(4 + 40 * t)) * swell(t, 0.6, 0.3, 0.05))
+    sweep(out, 0, 0.62, 150, 5000, 0.9, 3, 0.95)
+    drop(out, 0.58, 0.2, 200, 50, 0.9)
   }],
-  revive: [1.6, (out) => {
-    ratchet(out, 0, 18, 0.11, 0.91, 0.35)
-    const tone = sine()
-    add(out, 0.1, 1.1, 0.35, (t) => tone(hz(50) * 4 ** (t / 1.1)) * swell(t, 1.1, 0.5, 0.15))
-    ;[74, 77, 81, 86, 93].forEach((note, i) => box(out, 1 + i * 0.04, note, 0.4))
+  // The rewind: the wreck played backwards into the ship, which locks and hums.
+  revive: [1.7, (out) => {
+    const flight = samples(1.1)
+    wreck(flight, 1, 37)
+    crackle(flight, 71, 24, 0.9, 1200, 0.25)
+    flight.reverse()
+    add(out, 0, 1.1, 1, (t) => flight[Math.round(t * RATE)] ?? 0)
+    synth(out, 0.1, 1, 55, 600, 0.3)
+    metal(out, 1.1, 520, 0.6, 0.2)
+    chord(out, 1.1, 0.55, [62, 69, 74], 0.14)
   }],
-  // The spring lets go.
-  unwind: [1.3, (out) => {
-    boing(out, 0, 62, 1.2, 0.8, 0.65)
-    ratchet(out, 0.05, 12, 0.03, 1.18, 0.3)
-    scatter(out, 71, 9, 0.7, 800, 0.3)
+  // Death by an enemy: the hull breaks and the power runs down.
+  wrecked: [1.6, (out) => {
+    wreck(out, 1.1, 73)
+    synth(out, 0.05, 1.4, 700, 35, 0.6, 3000)
+    crackle(out, 79, 22, 1.2, 1800, 0.25)
   }],
-  lightsOut: [1.6, (out) => {
-    tin(out, 0, 2600, 0.8, 0.08)
-    sweep(out, 0, 0.12, 5000, 500, 0.6)
-    const hum = saw(hz(38))
-    const soft = filter('low')
-    add(out, 0.05, 1.5, 0.8, (t) => soft(hum(), 900 * (1 - t / 1.6) ** 2 + 60) * swell(t, 1.5, 0.02, 0.9))
+  // Death by the hole: stretched thin, dragged down, and shut.
+  devoured: [2.2, (out) => {
+    const [wave, under, tear] = [saw(hz(38)), sine(), sine()]
+    const mouth = filter('low', 4)
+    add(out, 0, 2, 0.8, (t) => {
+      const fall = (1 - t / 2.1) ** 2
+      return (Math.tanh(mouth(wave(), 350 + 3000 * fall) * 5) * 0.7 + under(32 + 60 * fall) * (0.3 + 0.15 * tear(9))) * swell(t, 2, 0.02, 0.35)
+    })
+    sweep(out, 0, 1.9, 6000, 200, 2.5, 5, 0.7)
+    drop(out, 1.85, 0.3, 160, 40, 0.7)
   }],
-  horn: [1.7, (out) => {
-    ratchet(out, 0, 8, 0.075, 1, 0.3)
-    // The one clash that is meant: a toy trumpet a half step off.
-    for (const note of [50, 56, 62]) brass(out, 0.6, note, 0.45, 0.2)
-    for (const note of [49, 57, 61]) brass(out, 1.1, note, 0.55, 0.2)
+  horn: [1.8, (out) => {
+    // The one clash that is meant: two blasts a half step apart.
+    chord(out, 0, 0.7, [38, 50, 57], 0.3, 0.06)
+    chord(out, 0.75, 1, [39, 51, 58], 0.3, 0.06)
+    drop(out, 0, 0.5, 100, 36, 0.6)
   }],
-  // Tick and tock, looped while time stands still.
-  ticking: [1, (out) => {
-    tin(out, 0, 2100, 0.8, 0.04)
-    tin(out, 0.5, 1570, 0.55, 0.04)
+  // Looped while time stands still: a slow deep beat and a thin held tone.
+  stasis: [1, (out) => {
+    drop(out, 0, 0.3, 90, 45, 0.9)
+    drop(out, 0.22, 0.25, 80, 42, 0.5)
+    const [tone, other] = [sine(), sine()]
+    add(out, 0, 1, 0.08, (t) => (tone(1175) + other(1177)) * Math.sin(Math.PI * t) ** 2)
   }],
 } satisfies Record<string, Recipe>
 

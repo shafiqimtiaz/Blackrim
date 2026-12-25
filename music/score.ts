@@ -1,4 +1,4 @@
-// The music as data. D minor, 120 beats a minute, sixteen bars, so every layer of every world lines up.
+// The music as data. D minor, 120 beats a minute, sixteen bars, so every layer of every region lines up.
 import type { WorldKind } from '../src/worlds.ts'
 
 export const BEAT = 0.5
@@ -11,24 +11,22 @@ export const PAD = 0.5
 
 type Chord = { bass: number; notes: number[] }
 const chord = (bass: number, ...notes: number[]): Chord => ({ bass, notes })
-const Dm9 = chord(38, 57, 60, 64, 65)
+const Dm = chord(38, 57, 62, 64, 65)
 const Bb = chord(34, 58, 62, 65, 69)
-const F = chord(41, 57, 60, 64, 65)
+const Gm = chord(43, 55, 58, 62, 65)
+const F = chord(41, 57, 60, 65, 67)
 const C = chord(36, 55, 60, 62, 64)
-const Gm9 = chord(43, 58, 62, 65, 69)
-const Asus = chord(33, 57, 62, 64, 67)
-const A7 = chord(33, 57, 61, 64, 67)
-const Am7 = chord(45, 57, 60, 64, 67)
-const Dm = chord(38, 57, 62, 65, 69)
+const Asus = chord(33, 57, 62, 64, 69)
+const A = chord(33, 57, 61, 64, 69)
 
-/** One chord a bar: a first half that leaves home, and a second that comes back to it. */
-export const chords: Chord[] = [Dm9, Bb, F, C, Dm9, Bb, Gm9, Asus, Bb, C, Am7, Dm, Gm9, Bb, Asus, A7]
+/** One chord a bar, in four lines of four. */
+export const chords: Chord[] = [Dm, Bb, Gm, A, Dm, Bb, F, C, Dm, Bb, Gm, Asus, Bb, C, Dm, A]
 
 /** A note of a melody: the beat it starts on, its MIDI number, and its length in beats. */
 type Note = [beat: number, note: number, beats: number]
 
-// The motif that every world shares: a hop up a fourth, a step on, and a long fall home.
-const motif: Note[] = [[0, 69, 0.75], [0.75, 74, 0.75], [1.5, 76, 0.5], [2, 77, 1.5], [3.5, 76, 0.5], [4, 74, 1], [5, 69, 2]]
+// The motif that every region shares: up a fifth, a half step that hurts, and a fall past home.
+export const motif: Note[] = [[0, 62, 1.5], [1.5, 69, 1.5], [3, 70, 1], [4, 69, 2], [6, 65, 1], [7, 64, 1]]
 const scale = [0, 2, 3, 5, 7, 8, 10]
 /** Moves a note by steps of D minor, so the motif stays in key wherever it starts. */
 export function inKey(note: number, steps: number) {
@@ -39,73 +37,67 @@ export function inKey(note: number, steps: number) {
 }
 const phrase = (bar: number, notes: Note[], steps = 0): Note[] =>
   notes.map(([beat, note, beats]) => [bar * 4 + beat, inKey(note, steps), beats])
+/** An answer as written: its raised C sharp is not a step of the scale. */
+const answer = (bar: number, notes: Note[]): Note[] => notes.map(([beat, note, beats]) => [bar * 4 + beat, note, beats])
 
-/** Where the motif is heard unchanged: the music box doubles it there in every world. */
-export const refrain: Note[] = [...phrase(0, motif), ...phrase(4, motif)]
-
-/** The high melody: the motif, an answer, the motif again, and a climb that leads back to the top. */
+/** The high melody: the motif opens every line, and each line answers it its own way. */
 export const melody: Note[] = [
   ...phrase(0, motif),
-  ...phrase(2, [[0, 72, 1], [1, 77, 1], [2, 76, 1], [3, 72, 1], [4, 74, 1.5], [5.5, 72, 0.5], [6, 67, 2]]),
+  ...answer(2, [[0, 67, 1.5], [1.5, 70, 1.5], [3, 74, 1], [4, 73, 3], [7, 69, 1]]),
   ...phrase(4, motif),
-  ...phrase(6, [[0, 70, 0.75], [0.75, 74, 0.75], [1.5, 77, 0.5], [2, 81, 2], [4, 74, 1.5], [5.5, 76, 0.5], [6, 76, 2]]),
-  ...phrase(8, motif, 2),
-  ...phrase(10, [[0, 76, 0.75], [0.75, 72, 0.75], [1.5, 69, 0.5], [2, 72, 2], [4, 74, 3], [7, 76, 1]]),
-  ...phrase(12, motif, -1),
-  ...phrase(14, [[0, 69, 0.5], [0.5, 74, 0.5], [1, 76, 1], [2, 74, 0.5], [2.5, 76, 0.5], [3, 81, 1], [4, 73, 2], [6, 76, 1], [7, 73, 1]]),
+  ...answer(6, [[0, 72, 1.5], [1.5, 69, 1.5], [3, 72, 1], [4, 76, 2], [6, 74, 1], [7, 72, 1]]),
+  ...phrase(8, motif),
+  ...answer(10, [[0, 74, 1.5], [1.5, 70, 1.5], [3, 67, 1], [4, 69, 2], [6, 74, 1], [7, 76, 1]]),
+  ...phrase(12, motif, -2),
+  ...answer(14, [[0, 77, 1.5], [1.5, 76, 1.5], [3, 74, 1], [4, 73, 2], [6, 69, 1], [7, 73, 1]]),
 ]
 
 /** Sixteen steps to a bar: x strikes, o strikes softly. */
 export type Pattern = string
 export const hits = (pattern: Pattern): [step: number, force: number][] =>
-  [...pattern].flatMap((mark, i) => (mark === '.' ? [] : [[i, mark === 'x' ? 1 : 0.55]] as [number, number][]))
+  [...pattern].flatMap((mark, i) => (mark === '.' ? [] : [[i, mark === 'x' ? 1 : 0.5]] as [number, number][]))
 
-export type Instrument =
-  | 'musicBox' | 'feltPiano' | 'glasses' | 'marimba' | 'whistle' | 'ukulele' | 'celesta' | 'bowedSaw' | 'keys'
-export type PadTone = 'felt' | 'tin' | 'water' | 'breeze' | 'dust' | 'oil'
-export type Drum = 'pans' | 'bubbles' | 'blocks' | 'creaks' | 'clockwork'
+export type Instrument = 'glass' | 'grit' | 'halo' | 'hollow' | 'swarm' | 'blaze' | 'seq' | 'chime'
+export type PadTone = 'void' | 'rust' | 'aurora' | 'hull' | 'static' | 'corona'
+export type BassTone = 'sub' | 'grind' | 'pulse'
+export type Drum = 'kick' | 'clap' | 'hat' | 'tom' | 'clang'
 
-type World = {
+type Region = {
   pad: PadTone
   lead: Instrument
-  /** How the bass moves through a bar, and what plays it. */
-  bass: Pattern
-  plucked?: boolean
-  /** Steady plucks above the pad, for rooms whose bed would be lost on a phone's speaker. */
-  comb?: Instrument
-  /** A figure on the chord's own notes that gives the bed its colour, and how high it sits. */
+  bass: { tone: BassTone; pattern: Pattern }
+  /** An arpeggio on the chord's own notes, and how many octaves up. */
   figure?: { with: Instrument; pattern: Pattern; octave: number }
-  /** Quiet percussion that belongs to the place. */
-  drum?: { sound: Drum; pattern: Pattern }
+  drums?: Partial<Record<Drum, Pattern>>
 }
 
-export const worldScores: Record<WorldKind, World> = {
+export const worldScores: Record<WorldKind, Region> = {
   drift: {
-    pad: 'felt', lead: 'musicBox', comb: 'musicBox', bass: 'x.......o.......',
-    figure: { with: 'feltPiano', pattern: 'o...o...o...o...', octave: 0 },
+    pad: 'void', lead: 'glass', bass: { tone: 'sub', pattern: 'x...............' },
+    figure: { with: 'seq', pattern: 'o.........o.....', octave: 1 },
   },
   belt: {
-    pad: 'tin', lead: 'glasses', bass: 'x.....o...x.o...', plucked: true,
-    drum: { sound: 'pans', pattern: 'x.o.o.x.o.o.x.oo' },
+    pad: 'rust', lead: 'grit', bass: { tone: 'grind', pattern: 'x.ox..x.o.xo..xo' },
+    drums: { tom: '......x....o..xo', clang: '....x.......x...', hat: 'o.o.o.o.o.o.o.oo' },
   },
   nebula: {
-    pad: 'water', lead: 'marimba', comb: 'marimba', bass: 'x...........o...',
-    figure: { with: 'marimba', pattern: 'o..o..o...o..o..', octave: 0 },
-    drum: { sound: 'bubbles', pattern: '..o....x.....o.o' },
+    pad: 'aurora', lead: 'halo', bass: { tone: 'sub', pattern: 'x.........o.....' },
+    figure: { with: 'glass', pattern: 'o.o.o.o.o.o.o.o.', octave: 1 },
+    drums: { hat: '..o...o...o...o.' },
   },
   graveyard: {
-    pad: 'breeze', lead: 'whistle', bass: 'x.....x.x.......', plucked: true,
-    figure: { with: 'ukulele', pattern: 'x..ox.o.x..ox.o.', octave: 0 },
-    drum: { sound: 'blocks', pattern: '..x...o...x..o.o' },
+    pad: 'hull', lead: 'hollow', bass: { tone: 'sub', pattern: 'x.........x.....' },
+    figure: { with: 'chime', pattern: '......x......o..', octave: 1 },
+    drums: { clang: 'x...............', tom: '........x.....o.' },
   },
   hive: {
-    pad: 'dust', lead: 'bowedSaw', comb: 'celesta', bass: 'x...............',
-    figure: { with: 'celesta', pattern: '....o.......o.o.', octave: 2 },
-    drum: { sound: 'creaks', pattern: '......o.........' },
+    pad: 'static', lead: 'swarm', bass: { tone: 'pulse', pattern: 'x.ox.ox.ox.ox.o.' },
+    figure: { with: 'seq', pattern: '..o..x.o..o.x.oo', octave: 2 },
+    drums: { hat: 'oxooxooxooxooxoo' },
   },
   rim: {
-    pad: 'oil', lead: 'keys', comb: 'keys', bass: 'x..x..x...x.x...',
-    figure: { with: 'keys', pattern: '..x...x...x...x.', octave: 0 },
-    drum: { sound: 'clockwork', pattern: 'x.o.x.o.x.o.x.oo' },
+    pad: 'corona', lead: 'blaze', bass: { tone: 'grind', pattern: '..xx..xx..xx..xx' },
+    figure: { with: 'seq', pattern: 'xoooxoooxoooxooo', octave: 1 },
+    drums: { kick: 'x...x...x...x...', clap: '....x.......x...', hat: '..x...x...x...xx', tom: '..............oo' },
   },
 }

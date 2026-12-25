@@ -12,4 +12,5 @@ Condensed fits long names into the narrow labels under the ships. The logo and a
 
 ## Sound
 
-The music and every sound effect are original, made by the code in `music/` and `src/audio.ts`.
+The music and every sound effect are original: synthesised sample by sample by the code in `music/`, with no recordings or
+sample packs. `npm run music` renders the loops in `public/music/`; the effects are made on the phone as they are needed.
