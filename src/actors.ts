@@ -4,8 +4,8 @@ import {
   type Scene, Vector3,
 } from 'three'
 import { type BulletKind, bulletKinds } from './arsenal.ts'
-import { bossKinds } from './bosses.ts'
-import { crowdKinds, type Enemy, type EnemyKind, enemyStats } from './enemies.ts'
+import { type BossKind, bossKinds, leapHeight } from './bosses.ts'
+import { crowdKinds, type Enemy, type EnemyKind, enemyStats, isBoss } from './enemies.ts'
 import { type CharacterKind, characterKinds } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
 import { characterModels } from './models/characters.ts'
@@ -35,6 +35,16 @@ const markEmpty = new Color(0x9fc9c6)
 const markFull = new Color(palette.playerDeep)
 const markReady = new Color(0xf0a81f)
 const markStopped = new Color(0x2f7fd0)
+const charging = new Color()
+/** How each boss gathers itself, at a full wind-up. A turn goes all the way round, so it ends where it began. */
+const POSES: Record<BossKind, { crouch?: number; bow?: number; swell?: number; shake?: number; turn?: number }> = {
+  jackbox: { crouch: 0.25, shake: 0.03 },
+  express: { shake: 0.06 },
+  steamboat: { swell: 0.12 },
+  carousel: { turn: Math.PI * 2 },
+  nutcracker: { bow: 0.3 },
+  clock: { bow: -0.25 },
+}
 
 /** The past self: pale, broken up and striped, so it is never taken for the player. */
 const ghost = faceted.clone()
@@ -335,6 +345,11 @@ export class Actors {
     const swell = aims && untilShot > 0 && untilShot < TELEGRAPH_TRAVEL ? 1.3 - (untilShot / TELEGRAPH_TRAVEL) * 0.3 : 1
     const shade = tint > 0 ? struck : frozen > 0 ? iced : plain
     const stride = age * Math.max(0.6, speedX)
+    if (isBoss(kind)) {
+      this.placeBoss(enemy, kind, shade, stride)
+      if (frozen > 0) this.encase(enemy)
+      return
+    }
     const yaw = Math.atan2(enemy.dx, enemy.dz)
     const dummy = this.carry(kind, enemy, yaw, stride, 1, swell)
 
@@ -364,6 +379,21 @@ export class Actors {
     if (push > 0.02) dummy.rotateOnWorldAxis(this.axis.set(pushZ / push, 0, -pushX / push), Math.min(0.55, push * 1.6))
     this.add(this.bodies[kind], shade, stride)
     if (frozen > 0) this.encase(enemy)
+  }
+
+  /** A boss leans, crouches, shakes or spins up as its attack comes near, and glows with it. */
+  private placeBoss(enemy: Enemy, kind: BossKind, tint: Color, stride: number) {
+    const { windup, age, dx, dz } = enemy
+    const { crouch = 0, bow = 0, swell = 0, shake = 0, turn = 0 } = POSES[kind]
+    const bob = this.models[kind].gait === 'swim' ? Math.sin(age * 3) * 0.04 : 0
+    // Lifted as it bows, so the low end stays out of the floor.
+    const clear = Math.abs(Math.sin(bow * windup)) * tuning.bosses[kind].length * 0.4
+    this.stand(enemy, leapHeight(enemy) + bob + clear, dx, dz, 1 + swell * windup)
+    this.dummy.position.x += Math.sin(age * 70) * shake * windup
+    this.dummy.scale.y *= 1 - crouch * windup
+    this.dummy.rotateY(turn * windup * windup)
+    this.dummy.rotateX(bow * windup)
+    this.add(this.bodies[kind], tint === plain ? charging.setScalar(1 + windup * 0.35) : tint, stride)
   }
 
   /** Cut ice round a frozen toy. */
