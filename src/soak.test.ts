@@ -165,17 +165,17 @@ function play(kind: CharacterKind, seed: number, everyBoss = false) {
   }
 }
 
-// Four characters to a test: a failure names its group, and the groups run in about 5 s together.
+// Four characters to a test: a failure names them, and all the tests together take about 5 s.
 const groups: CharacterKind[][] = []
 for (let i = 0; i < characterKinds.length; i += 4) groups.push(characterKinds.slice(i, i + 4))
 groups.forEach((group, index) => {
-  test(`characters group ${index + 1} run through every world with dodging, shield, bomb, hourglass and Full Stop`, () => {
+  test(`${group.join(', ')} run through every world`, () => {
     group.forEach((kind, i) => play(kind, 1000 + index * 100 + i))
   })
 })
 
 test('a long run meets every boss', () => {
-  play('hare', 9000, true)
+  play(characterKinds[0], 9000, true)
 })
 
 test('over the whole soak every enemy, boss, world, power and bullet was met', () => {
