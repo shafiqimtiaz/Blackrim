@@ -9,7 +9,7 @@ import { tuning } from '../src/tuning.ts'
 import { worldKinds } from '../src/worlds.ts'
 import { type Stage, startStage } from './stage.ts'
 
-const [mode, out = '/tmp/claude-0/s/918854312846/scratchpad/shots/playtest'] = process.argv.slice(2)
+const [mode, out = 'shots'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
 
 const phones = [
@@ -155,7 +155,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   if (!(await read(page)).death) {
     await page.evaluate(() => {
       const { world } = window as any
-      world.addEnemy('warthog', world.player.x, world.player.z, 0)
+      world.addEnemy('soldier', world.player.x, world.player.z, 0)
     })
     for (let i = 0; i < 60 && !(await read(page)).death; i++) await drag(0, -10)
   }
