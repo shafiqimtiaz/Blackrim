@@ -218,10 +218,13 @@ export class World {
     this.safeSeconds = safeSeconds
     this.pending = { x: 0, z: 0 }
     this.darknessZ = this.player.z + tuning.darkness.startBehind
-    const near = (at: Point) => Math.hypot(at.x - this.player.x, at.z - this.player.z) < clears
-    this.shots.filter((shot) => !near(shot))
-    this.enemies.filter((enemy) => isBoss(enemy.kind) || !near(enemy))
+    this.shots.filter((shot) => !this.within(shot, clears))
+    this.enemies.filter((enemy) => isBoss(enemy.kind) || !this.within(enemy, clears))
     this.events.push({ type: 'revive' })
+  }
+
+  private within(at: Point, radius: number) {
+    return Math.hypot(at.x - this.player.x, at.z - this.player.z) < radius
   }
 
   /** Slides along whatever is in the way. Time still runs while pushing, so walls can be shot down. */
@@ -363,12 +366,11 @@ export class World {
 
   /** Clears shots and enemies around the player. Bosses only lose a share of their hits. */
   private blast(radius: number) {
-    const reached = (at: Point) => Math.hypot(at.x - this.player.x, at.z - this.player.z) < radius
     this.events.push({ type: 'blast', ...this.player, radius })
-    this.shots.filter((shot) => !reached(shot))
+    this.shots.filter((shot) => !this.within(shot, radius))
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const enemy = this.enemies.items[i]
-      if (!reached(enemy)) continue
+      if (!this.within(enemy, radius)) continue
       const push = { x: enemy.x - this.player.x, z: enemy.z - this.player.z }
       this.damage(enemy, isBoss(enemy.kind) ? enemy.fullHits * tuning.crates.bossShare : enemy.hits, push)
     }

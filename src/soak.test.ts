@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bulletKinds, weaponKinds } from './arsenal.ts'
 import { bossKinds } from './bosses.ts'
-import { enemyKinds } from './enemies.ts'
+import { crowdKinds } from './enemies.ts'
 import { characterKinds, type CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
 import { type Point, World } from './world.ts'
@@ -180,7 +180,7 @@ test('a long run meets every boss', () => {
 
 test('over the whole soak every enemy, boss, world, power and bullet was met', () => {
   const missing = [
-    ...enemyKinds.filter((kind) => !coverage.enemies.has(kind)),
+    ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
     ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),

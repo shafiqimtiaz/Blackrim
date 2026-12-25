@@ -1,8 +1,7 @@
 import type { Triple } from '../rig.ts'
-import { assemble, gem, loft, pair, part, plate } from '../shape.ts'
+import { assemble, chamfered, gem, loft, pair, panel, part, plate, post, round, type Spot } from '../shape.ts'
 import type { Model } from './model.ts'
-import { post, rod, spin, tones } from './tin.ts'
-import { chamfered, panel, round, type Spot } from './toy-parts.ts'
+import { rod, spin, tones } from './tin.ts'
 
 // Everything that flies.
 
