@@ -76,7 +76,6 @@ and nothing lived long enough to matter. These rules keep it readable and make i
   line is what gets you hit.
 - **Captains.** One of a pack may wear a ring. While it lives the others take half the harm. When it falls they all do.
 - **Bosses** rest less once they are below half.
-- **Goals.** Three are open at a time, shown when a run ends (`goals.ts`). Each pays coins and comes back harder.
 - **Steady music.** Its pitch holds while you move, however you stroke, and sinks an octave when the finger stays off.
 - **Quiet wreckage.** Broken pieces go dark at once and are gone within a cell or so. Only heavy bodies send out a wave.
 
@@ -156,6 +155,14 @@ The Drift, Shatter Belt, Veil Nebula, Ship Graveyard, The Hive, Last Light. They
 dark, the gas far below, what drifts under the grid, the enemies, the boss and the music. What lies below stays
 dim and slow, so nothing down there is taken for a threat.
 
+## Ships you keep
+
+Every ship but the Needle is won by a silly dare of its own, met within one run, and stays won (`dares.ts`, which replaced
+rented pods and coin goals). Ships are different, never stronger. All of them wait in the start area: the won ones in
+front, the rest as dark shapes that say their dare when you come to their row. A lost run shows the locked ship you got
+nearest to and how far you got. Dares look only at the real run, never at the replay, and a win is saved at once. An old
+save keeps every ship it had runs left with, and the one last flown.
+
 ## Twists
 
 Beat a region's boss and time stands still: pick one of three rule-benders, five at most a run. The cards are dead for
@@ -177,7 +184,7 @@ A pick is an input like a drag, so it goes through the flight and the replay tak
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `dares.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
