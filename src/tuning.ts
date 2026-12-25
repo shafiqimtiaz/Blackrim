@@ -44,6 +44,29 @@ export const tuning = {
     helper: { name: 'Helper', price: 40, every: 0.4 },
   },
   gunEvery: 0.3,
+  // Everyone but the starter comes from a pod and brings a weapon to each run.
+  characters: {
+    sprocket: { name: 'Sprocket', weapon: null },
+    dart: { name: 'Paper Dart', weapon: 'homing' },
+    kettle: { name: 'Kettle', weapon: 'rocket' },
+    globe: { name: 'Snow Globe', weapon: 'ice' },
+    top: { name: 'Spinning Top', weapon: 'side' },
+    lantern: { name: 'Lantern', weapon: 'beam' },
+  } as const,
+  pod: { price: 100, runs: 3 },
+  gift: { coins: 30, everyHours: 4 }, // by feel
+  // The start area, by feel. The first line ahead is where a run begins.
+  lobby: {
+    weaponPads: 3,
+    pad: { width: 0.4, length: 0.4 },
+    sideX: 0.98,
+    firstRowZ: -0.55,
+    rowSpacing: 0.95,
+    characterZ: 2.15,
+    characterSpacing: 0.62,
+    reachX: 1.8,
+    reachBack: 2.5,
+  },
   guard: { width: 0.26, length: 0.26, orbit: 0.8, spin: 3.2, damage: 1 }, // by feel
   helper: { width: 0.24, length: 0.3, beside: 0.5, respawnTravel: 5 }, // by feel
   mineSight: 2.5, // by feel

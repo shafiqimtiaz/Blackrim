@@ -63,9 +63,14 @@ export class Arsenal {
     if (kind === 'helper') this.helpers.push({ ...player, respawnIn: 0 })
   }
 
-  update(world: World, travel: number) {
+  /** Keeps the guards and helpers with the player. */
+  follow(world: World, travel: number) {
     this.moveGuards(world, travel)
     this.moveHelpers(world, travel)
+  }
+
+  update(world: World, travel: number) {
+    this.follow(world, travel)
     this.untilGun -= travel
     if (this.untilGun <= 0) {
       this.untilGun += tuning.gunEvery

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import { bossKinds, isBoss } from './enemies.ts'
+import { Lobby, type Pad } from './lobby.ts'
+import { newSave, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import { lineBonus } from './waves.ts'
 import { overlaps, World } from './world.ts'
@@ -384,4 +386,67 @@ test('kills in quick succession multiply points, a quiet stretch ends that', () 
   assert.equal(world.multiplier, 2)
   run(world, windowTravel + 0.5, { x: 0, z: -1 })
   assert.equal(world.multiplier, 1)
+})
+
+function inLobby(changes: Partial<Save> = {}) {
+  const save = { ...newSave(), ...changes }
+  return { save, world: new World(() => 0, new Lobby(save, () => 0)) }
+}
+
+function driveOnto(world: World, kind: Pad['kind']) {
+  const pad = world.lobby!.pads.find((pad) => pad.kind === kind)!
+  Object.assign(world.player, { x: pad.x, z: pad.z + 1 })
+  run(world, 1, { x: 0, z: -1 })
+}
+
+test('the start area has no darkness or enemies until the line is crossed', () => {
+  const { world } = inLobby()
+  run(world, 1, { x: 0, z: -1 })
+  run(world, 30)
+  assert.equal(world.death, null)
+  assert.equal(world.enemies.count + world.bullets.count, 0)
+  assert.equal(world.waves.wave, 0)
+  run(world, 2, { x: 0, z: -1 })
+  assert.equal(world.lobby, null)
+  assert.equal(world.waves.wave, 1)
+  assert.ok(world.darknessZ - world.player.z > 3)
+})
+
+test('a weapon pad sells once, and only to those who can pay', () => {
+  const { price } = tuning.weapons[weaponKinds[0]]
+  const poor = inLobby({ coins: price - 1 })
+  driveOnto(poor.world, 'weapon')
+  assert.equal(poor.save.coins, price - 1)
+  assert.equal(poor.world.arsenal.levels[weaponKinds[0]], 0)
+
+  const { save, world } = inLobby({ coins: price })
+  const pads = world.lobby!.pads.count
+  driveOnto(world, 'weapon')
+  assert.equal(save.coins, 0)
+  assert.equal(world.arsenal.levels[weaponKinds[0]], 1)
+  assert.equal(world.lobby!.pads.count, pads - 1)
+})
+
+test('a pod gives a character with a weapon for three runs', () => {
+  const { save, world } = inLobby({ coins: 250, giftAt: Infinity })
+  driveOnto(world, 'pod')
+  assert.equal(save.coins, 150)
+  assert.equal(world.character, 'dart')
+  assert.equal(save.runs.dart, 3)
+  for (let left = 2; left >= 0; left--) {
+    const next = new World(() => 0, new Lobby(save, () => 0))
+    assert.equal(next.character, 'dart')
+    run(next, 4, { x: 0, z: -1 })
+    assert.equal(next.arsenal.levels.homing, 1)
+    assert.equal(save.runs.dart, left)
+  }
+  assert.equal(save.character, 'sprocket')
+  assert.equal(new Lobby(save).pads.find((pad) => pad.kind === 'dart'), undefined)
+})
+
+test('the gift pays once, then waits', () => {
+  const { save, world } = inLobby()
+  driveOnto(world, 'gift')
+  assert.equal(save.coins, tuning.gift.coins)
+  assert.equal(new Lobby(save).pads.find((pad) => pad.kind === 'gift'), undefined)
 })

@@ -1,5 +1,5 @@
 import { isBoss } from './enemies.ts'
-import { save, store } from './save.ts'
+import type { Save } from './save.ts'
 import type { GameEvent } from './world.ts'
 
 // Notes of one major chord, a step up for each combo multiplier.
@@ -7,13 +7,13 @@ const COMBO_PITCH = [1, 1.26, 1.498]
 
 /** Every sound is made here, so there are no audio files. */
 export class SoundEngine {
+  private save: Save
   private context: AudioContext | null = null
   private noise: AudioBuffer | null = null
   private drone: { oscillator: OscillatorNode; gain: GainNode } | null = null
 
-  toggleMute() {
-    save.muted = !save.muted
-    store()
+  constructor(save: Save) {
+    this.save = save
   }
 
   /** Browsers only allow sound after a touch, so call this from one. */
@@ -35,7 +35,7 @@ export class SoundEngine {
   setDanger(danger: number) {
     if (!this.context || !this.drone) return
     const now = this.context.currentTime
-    const level = save.muted ? 0 : danger
+    const level = this.save.muted ? 0 : danger
     this.drone.gain.gain.setTargetAtTime(level * level * 0.075, now, 0.08)
     this.drone.oscillator.frequency.setTargetAtTime(48 + level * 22, now, 0.1)
   }
@@ -90,6 +90,15 @@ export class SoundEngine {
       case 'weapon':
         this.chime([523, 698, 880])
         break
+      case 'poor':
+        this.tone('triangle', 196, 147, 0.16, 0.08)
+        break
+      case 'gift':
+        this.chime([784, 988, 1175, 1568])
+        break
+      case 'character':
+        this.chime([392, 523, 659, 784])
+        break
       case 'shield':
         this.chime([523, 659, 988])
         break
@@ -114,7 +123,7 @@ export class SoundEngine {
   }
 
   private tone(type: OscillatorType, from: number, to: number, seconds: number, volume: number, delay = 0) {
-    if (save.muted || this.context?.state !== 'running') return
+    if (this.save.muted || this.context?.state !== 'running') return
     const start = this.context.currentTime + delay
     const oscillator = this.context.createOscillator()
     oscillator.type = type
@@ -130,7 +139,7 @@ export class SoundEngine {
   }
 
   private burst(seconds: number, cutoff: number, volume: number) {
-    if (save.muted || this.context?.state !== 'running') return
+    if (this.save.muted || this.context?.state !== 'running') return
     const start = this.context.currentTime
     const source = this.context.createBufferSource()
     source.buffer = this.noise

@@ -5,6 +5,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { BulletKind } from './arsenal.ts'
 import { type BossKind, bossKinds, type EnemyKind, enemyStats, isBoss } from './enemies.ts'
+import type { CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
 
 // Colour tells you behaviour. Coral comes straight, magenta hunts you, blue shoots, green weaves,
@@ -173,16 +174,61 @@ function bossModel(kind: BossKind, width: number, length: number) {
   }
 }
 
-export function playerModel() {
+/** Everyone is the player's colour, so only the shape changes. They face -z, up the screen. */
+function characterModel(kind: CharacterKind): BufferGeometry {
   const { width, length } = tuning.player
+  const { player: main, playerTrim: trim } = palette
+  const front = -length / 2
+  const eyes = (y: number, z: number) => [-0.06, 0.06].map((x) => part(box(0.05, 0.06, 0.02), ink, x, y, z))
+  switch (kind) {
+    case 'sprocket':
+      return mergeGeometries([
+        part(box(width * 0.8, 0.2, length * 0.62), main, 0, 0.2, 0.05),
+        part(box(width * 0.66, 0.18, length * 0.34), trim, 0, 0.25, -length * 0.33),
+        ...eyes(0.29, front),
+      ])
+    case 'dart':
+      return mergeGeometries([
+        part(spike(width * 0.7, length).rotateX(-Math.PI / 2).scale(1, 0.3, 1), main, 0, 0.2, 0),
+        part(box(0.04, 0.16, length * 0.7), trim, 0, 0.26, 0.08),
+        ...eyes(0.28, front * 0.2),
+      ])
+    case 'kettle':
+      return mergeGeometries([
+        part(new CylinderGeometry(width * 0.4, width * 0.5, 0.28, 8), main, 0, 0.24, 0.06),
+        part(new CylinderGeometry(width * 0.2, width * 0.3, 0.07, 8), trim, 0, 0.41, 0.06),
+        part(spike(0.09, 0.26).rotateX(-Math.PI / 3), trim, 0, 0.3, -0.2),
+        ...eyes(0.36, -0.12),
+      ])
+    case 'globe':
+      return mergeGeometries([
+        part(box(width * 0.85, 0.14, length * 0.6), main, 0, 0.13, 0.03),
+        part(new IcosahedronGeometry(width * 0.48, 1), trim, 0, 0.32, 0.03),
+        ...eyes(0.36, -0.16),
+      ])
+    case 'top':
+      return mergeGeometries([
+        part(new CylinderGeometry(width * 0.5, 0.05, 0.22, 8), main, 0, 0.2, 0.02),
+        part(new CylinderGeometry(width * 0.52, width * 0.52, 0.06, 8), trim, 0, 0.32, 0.02),
+        ...eyes(0.36, -0.12),
+      ])
+    case 'lantern':
+      return mergeGeometries([
+        part(box(width * 0.7, 0.08, width * 0.7), main, 0, 0.12, 0),
+        part(box(width * 0.5, 0.2, width * 0.5), trim, 0, 0.25, 0),
+        part(spike(width * 0.52, 0.16).rotateY(Math.PI / 4), main, 0, 0.42, 0),
+        ...eyes(0.27, -width * 0.26),
+      ])
+  }
+}
+
+export const characterModels = Object.fromEntries(
+  (Object.keys(tuning.characters) as CharacterKind[]).map((kind) => [kind, characterModel(kind)]),
+) as Record<CharacterKind, BufferGeometry>
+
+export function playerParts() {
   const loop = () => new TorusGeometry(0.07, 0.022, 4, 8).rotateX(Math.PI / 2)
   return {
-    body: mergeGeometries([
-      part(box(width * 0.8, 0.2, length * 0.62), palette.player, 0, 0.2, 0.05),
-      part(box(width * 0.66, 0.18, length * 0.34), palette.playerTrim, 0, 0.25, -length * 0.33),
-      part(box(0.05, 0.06, 0.02), ink, -0.06, 0.29, -length * 0.5),
-      part(box(0.05, 0.06, 0.02), ink, 0.06, 0.29, -length * 0.5),
-    ]),
     key: mergeGeometries([
       part(box(0.04, 0.16, 0.04), palette.key),
       part(loop(), palette.key, -0.08, 0.09, 0),
@@ -219,6 +265,16 @@ export const pickupModels = {
     part(new IcosahedronGeometry(0.18), palette.ink, 0, 0.22, 0),
     part(box(0.06, 0.12, 0.06), palette.coins, 0, 0.42, 0),
   ]),
+}
+
+export const padModels = {
+  weapon: pickupModels.weapon,
+  gift: mergeGeometries([0, 1, 2].map((i) => part(coin(), palette.coins, 0, 0.08 + i * 0.09, 0))),
+  pod: mergeGeometries([
+    part(new CylinderGeometry(0.19, 0.19, 0.16, 8), palette.player, 0, 0.12, 0),
+    part(new IcosahedronGeometry(0.19, 1), palette.light, 0, 0.26, 0),
+  ]),
+  ...characterModels,
 }
 
 export function bulletModel(kind: BulletKind) {
