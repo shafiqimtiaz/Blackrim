@@ -71,6 +71,8 @@ export const pickupModels: Record<Pickup['kind'], () => Model> = {
     part(ball(0.035, 4).translate(0, 0.11, 0), white, {}, 1.5),
   ], halo(0.55, accent)),
   hourglass: () => hover(hourglass(0.17), halo(0.55, rim)),
+  // What the last ship still holds: a smaller cell with a faint light. The ship itself is drawn under it.
+  wreck: () => hover(core(0.13), halo(0.3, accent)),
 }
 
 /** What waits at a pad in the start area. The ships wait at theirs in person. */

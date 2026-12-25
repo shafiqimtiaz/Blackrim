@@ -432,6 +432,8 @@ export class SoundEngine {
         return this.sound('big', 0.3)
       case 'captain':
         return this.sound('horn', 0.12)
+      case 'passed':
+        return this.sound('gift', 0.4)
       case 'close':
         return this.sound('close', 0.16)
       case 'hard':

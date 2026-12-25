@@ -117,6 +117,8 @@ export const tuning = {
     trident: { name: 'Trident', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.6 },
     graviton: { name: 'Graviton', attack: 'Gravity wells', width: 0.46, length: 0.6, every: 0.55 },
   } satisfies Record<string, Character>,
+  // The last ship adrift: what passing it pays, how far off the player's line it lies, and the least way ahead it shows.
+  wreck: { coins: 10, aside: 0.7, nearest: 2 }, // by feel
   pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel
   // The start area, by feel. The first line ahead is where a run begins.
