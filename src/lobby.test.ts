@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { characterKinds, Lobby } from './lobby.ts'
+import { collectCoin, newSave, read, record, rewind, rewindRefusal, type Save } from './save.ts'
+import { tuning } from './tuning.ts'
+import { World } from './world.ts'
+
+const FRAME = 1 / 60
+
+function inLobby(changes: Partial<Save> = {}) {
+  const save = { ...newSave(), ...changes }
+  return { save, world: new World(() => 0, new Lobby(save, () => 0)) }
+}
+
+function drive(world: World, x: number, z: number, seconds = 1) {
+  for (let i = 0; i < seconds / FRAME; i++) {
+    world.drag(x * FRAME, z * FRAME)
+    world.update(FRAME)
+  }
+}
+
+const everyRun = Object.fromEntries(characterKinds.map((kind) => [kind, 3]))
+const characterPads = (world: World) =>
+  characterKinds.map((kind) => world.lobby!.pads.find((pad) => pad.kind === kind)!)
+
+test('with every toy owned, each has a pad of its own in rows behind the others, all within reach', () => {
+  const { world } = inLobby({ runs: everyRun })
+  const pads = characterPads(world)
+  assert.equal(new Set(pads).size, characterKinds.length)
+  const { characterSpacing, characterZ, perRow, reachX } = tuning.lobby
+  for (const [i, a] of pads.entries()) {
+    assert.ok(a.z >= characterZ && Math.abs(a.x) <= reachX)
+    for (const b of pads.slice(i + 1)) {
+      assert.ok(Math.abs(a.x - b.x) > characterSpacing - 0.01 || Math.abs(a.z - b.z) > 0.6)
+    }
+  }
+  assert.equal(new Set(pads.slice(0, perRow).map((pad) => pad.z)).size, 2) // every other one set back
+  const last = pads[pads.length - 1]
+  Object.assign(world.player, { x: last.x, z: last.z - 0.2 })
+  drive(world, 0, 1)
+  assert.ok(world.player.z >= last.z)
+})
+
+test('walking back onto a toy picks it, and heading for the line passes through the rows', () => {
+  const { world } = inLobby({ runs: everyRun })
+  const [, second] = characterPads(world)
+  Object.assign(world.player, { x: second.x, z: second.z - 1 })
+  drive(world, 0, 1, 2.2)
+  assert.equal(world.character, characterKinds[1 + tuning.lobby.perRow])
+  Object.assign(world.player, { x: second.x, z: second.z + 0.7 })
+  const before = world.character
+  drive(world, 0, -1.5, 5)
+  assert.equal(world.character, before)
+  assert.equal(world.lobby, null)
+})
+
+test('the hard pad stays locked until the best score is high enough, then switches hard mode', () => {
+  const press = (world: World) => {
+    const pad = world.lobby!.pads.find((pad) => pad.kind === 'hard')!
+    Object.assign(world.player, { x: pad.x, z: pad.z + 0.7 })
+    drive(world, 0, -0.6)
+  }
+  const locked = inLobby({ best: tuning.hard.atBest - 1 })
+  press(locked.world)
+  assert.equal(locked.save.hard, false)
+  assert.ok(locked.world.events.some((event) => event.type === 'hard' && event.locked))
+
+  const open = inLobby({ best: tuning.hard.atBest })
+  press(open.world)
+  assert.equal(open.save.hard, true)
+  drive(open.world, 0, -2)
+  assert.equal(open.world.lobby, null)
+  assert.ok(open.world.hard)
+})
+
+test('hard runs keep their own best and pay double coins', () => {
+  const save = { ...newSave(), best: 500 }
+  assert.ok(record(save, 200, true))
+  assert.deepEqual([save.best, save.bestHard], [500, 200])
+  assert.ok(!record(save, 400, false))
+  assert.ok(record(save, 600, false))
+  assert.deepEqual([save.best, save.bestHard], [600, 200])
+  collectCoin(save, false)
+  collectCoin(save, true)
+  assert.equal(save.coins, 1 + tuning.hard.coins)
+})
+
+test('a lost run can be rewound once, for those who can pay', () => {
+  const { price } = tuning.revive
+  const save = { ...newSave(), coins: price - 1 }
+  const world = new World()
+  world.death = 'enemy'
+  assert.ok(rewindRefusal(save, world))
+  rewind(save, world)
+  assert.equal(world.death, 'enemy')
+
+  save.coins = price * 3
+  rewind(save, world)
+  assert.equal(world.death, null)
+  assert.equal(save.coins, price * 2)
+  world.death = 'darkness'
+  rewind(save, world)
+  assert.equal(world.death, 'darkness')
+  assert.equal(save.coins, price * 2)
+})
+
+test('a save from an earlier build keeps what it had and gains the new fields', () => {
+  const save = read(JSON.stringify({ coins: 40, best: 12_000, muted: true, character: 'robot', runs: {}, giftAt: 5 }))
+  assert.deepEqual([save.coins, save.best, save.muted], [40, 12_000, true])
+  assert.deepEqual([save.hard, save.bestHard, save.stopHints], [false, 0, 0])
+})
+
+test('a toy that no longer exists gives way to the starter instead of breaking the start area', () => {
+  const save = read(JSON.stringify({ character: 'gone', runs: { gone: 3, top: 2, toString: 1 } }))
+  assert.equal(save.character, 'robot')
+  assert.deepEqual(save.runs, { top: 2 })
+  assert.ok(new Lobby(save).pads.find((pad) => pad.kind === 'top'))
+})

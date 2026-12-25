@@ -1,4 +1,5 @@
 import { type Enemy, enemyStats } from './enemies.ts'
+import type { CharacterKind } from './lobby.ts'
 import { turnTowards } from './steer.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
@@ -12,7 +13,9 @@ export type Bullet = Point & {
   dx: number
   dz: number
   life: number
-  /** Enemies a piercing shot has already gone through. */
+  /** -1 or 1 for one of a mirrored pair, else 0. */
+  side: number
+  /** Enemies it has already hit and flown on from. */
   struck: unknown[]
 }
 export type Helper = Point & { respawnIn: number }
@@ -21,26 +24,59 @@ export type Helper = Point & { respawnIn: number }
 const spread = (index: number, count: number) => index - (count - 1) / 2
 
 export function moveBullet(world: World, bullet: Bullet, travel: number) {
-  const { speedX, turn } = tuning.bullets[bullet.kind]
-  let speed = speedX
-  if (turn) {
+  const stats = tuning.bullets[bullet.kind]
+  let speed = stats.speedX
+  if (stats.turn) {
     const sight = bullet.kind === 'mine' ? tuning.mineSight : tuning.bulletRange
     const target = nearestEnemy(world, bullet, sight)
-    if (target) turnTowards(bullet, target.x - bullet.x, target.z - bullet.z, turn * travel)
+    if (target) turnTowards(bullet, target.x - bullet.x, target.z - bullet.z, stats.turn * travel)
     else if (bullet.kind === 'mine') speed = 0
+  }
+  if (stats.bend) {
+    const heading = Math.atan2(bullet.dx, -bullet.dz) - bullet.side * stats.bend * travel
+    bullet.dx = Math.sin(heading)
+    bullet.dz = -Math.cos(heading)
+  }
+  if (stats.weave) {
+    const flown = (stats.life - bullet.life) * stats.weaveRate
+    const swing = Math.sin(flown + travel * stats.weaveRate) - Math.sin(flown)
+    bullet.x += bullet.side * stats.weave * swing
   }
   bullet.x += bullet.dx * speed * travel
   bullet.z += bullet.dz * speed * travel
   bullet.life -= travel
+  if (stats.lob && bullet.life <= 0) world.explode(bullet, stats.splash, stats.damage, stats.push)
   return bullet.life > 0 && Math.abs(bullet.z - world.player.z) < tuning.bulletRange
 }
 
-function nearestEnemy(world: World, from: Point, within: number) {
+/** How big a bullet is right now. Most never change. */
+export function bulletSize({ kind, life }: Bullet) {
+  const stats = tuning.bullets[kind]
+  if (!stats.widen && !stats.swell) return stats
+  const flown = stats.life - life
+  return { width: stats.width + stats.widen * flown, length: stats.length + stats.swell * flown }
+}
+
+/** Sends a disc on to the nearest enemy it hasn't hit yet. False once it is spent. */
+export function ricochet(world: World, bullet: Bullet, hit: unknown) {
+  bullet.struck.push(hit)
+  const { bounces, life } = tuning.bullets[bullet.kind]
+  if (bullet.struck.length > bounces) return false
+  const next = nearestEnemy(world, bullet, tuning.bulletRange, bullet.struck)
+  if (!next) return false
+  const distance = Math.hypot(next.x - bullet.x, next.z - bullet.z) || 1
+  bullet.dx = (next.x - bullet.x) / distance
+  bullet.dz = (next.z - bullet.z) / distance
+  bullet.life = life
+  return true
+}
+
+function nearestEnemy(world: World, from: Point, within: number, except: unknown[] = []) {
   let nearest: Enemy | undefined
   let best = within
   world.enemies.some((enemy) => {
     const distance = Math.hypot(enemy.x - from.x, enemy.z - from.z)
-    if (distance < best) {
+    if (distance < best && !except.includes(enemy)) {
       best = distance
       nearest = enemy
     }
@@ -49,12 +85,68 @@ function nearestEnemy(world: World, from: Point, within: number) {
   return nearest
 }
 
+/** Launches from the nose of whoever is firing: `back` moves it towards the tail. */
+type Shoot = (kind: BulletKind, angle?: number, across?: number, back?: number) => Bullet
+
+const ring = 8
+/** Each character's volley. `turn` swaps between -1 and 1. It returns one of its main bullets. */
+const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number) => Bullet> = {
+  // Twin barrels line up with the robot's own gun, the others get them beside their attack.
+  robot: (shoot, _, twins) =>
+    Array.from({ length: twins + 1 }, (_, i) => shoot('gun', 0, spread(i, twins + 1) * 0.14))[0],
+  top: (shoot) => shoot('disc'),
+  globe: (shoot) => {
+    shoot('ice', -0.06, -0.1)
+    return shoot('ice', 0.06, 0.1)
+  },
+  alarm: (shoot) =>
+    Array.from({ length: ring }, (_, i) =>
+      shoot('chime', (i / ring) * Math.PI * 2, 0, tuning.player.length / 2))[0],
+  dealer: (shoot) => {
+    for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('card', angle)
+    return shoot('card')
+  },
+  knight: (shoot) => shoot('slash'),
+  marbler: (shoot) => shoot('marble'),
+  torch: (shoot) => shoot('beam'),
+  magnet: (shoot, turn) => shoot('homing', turn * 0.9, turn * 0.22, 0.2),
+  grabber: (shoot) => {
+    shoot('pincer', -0.45, -0.3).side = -1
+    const right = shoot('pincer', 0.45, 0.3)
+    right.side = 1
+    return right
+  },
+  yoyo: (shoot) => shoot('string', 0, 0, -tuning.bullets.string.length / 2),
+  galleon: (shoot, turn) => {
+    if (turn < 0) return shoot('cannonball')
+    shoot('cannonball', -Math.PI / 2, -0.2, 0.3)
+    return shoot('cannonball', Math.PI / 2, 0.2, 0.3)
+  },
+  submarine: (shoot) => {
+    shoot('torpedo').side = -1
+    const other = shoot('torpedo')
+    other.side = 1
+    return other
+  },
+  drummer: (shoot) => shoot('drumbeat'),
+  biplane: (shoot) => {
+    shoot('gun')
+    shoot('bomb', -0.25, -0.2)
+    return shoot('bomb', 0.25, 0.2)
+  },
+  starship: (shoot) => {
+    for (const across of [-0.5, 0.5]) shoot('gun', 0, across)
+    return shoot('gun')
+  },
+}
+
 /** Everything the player has picked up this run. Levels stack without a cap. */
 export class Arsenal {
   levels = Object.fromEntries(weaponKinds.map((kind) => [kind, 0])) as Record<WeaponKind, number>
   guards: Point[] = []
   helpers: Helper[] = []
   private untilVolley = 0
+  private volleys = 0
   private wait = Object.fromEntries(weaponKinds.map((kind) => [kind, 0])) as Record<WeaponKind, number>
   private spin = 0
 
@@ -75,6 +167,7 @@ export class Arsenal {
     this.untilVolley -= travel
     if (this.untilVolley <= 0) {
       this.untilVolley += tuning.characters[world.character].every
+      this.volleys++
       this.fireVolley(world, world.player)
       if (world.echo) this.fireVolley(world, world.echo)
     }
@@ -88,13 +181,18 @@ export class Arsenal {
     }
   }
 
-  /** The character's own attack, from the player or from the echo. */
+  /** The character's own attack, from the player or from the echo. Stacked gun barrels come along. */
   private fireVolley(world: World, from: Point) {
-    world.events.push({ type: 'shoot', bullet: 'gun' })
-    const barrels = 1 + this.levels.twin
-    for (let i = 0; i < barrels; i++) this.launch(world, 'gun', 0, spread(i, barrels) * 0.14, 0, from)
+    const shoot: Shoot = (kind, angle = 0, across = 0, back = 0) =>
+      this.launch(world, kind, angle, across, back, from)
+    const twins = this.levels.twin
+    const main = attacks[world.character](shoot, this.volleys % 2 ? -1 : 1, twins)
+    world.events.push({ type: 'shoot', bullet: main.kind })
+    if (world.character !== 'robot') {
+      for (let i = 0; i < twins; i++) shoot('gun', 0, (i % 2 ? -1 : 1) * (0.18 + Math.floor(i / 2) * 0.14))
+    }
     for (let i = 1; i <= this.levels.extraLine; i++) {
-      for (const side of [-1, 1]) this.launch(world, 'gun', 0, side * i * 0.36, 0, from)
+      for (const side of [-1, 1]) shoot('gun', 0, side * i * 0.36)
     }
   }
 
@@ -136,7 +234,7 @@ export class Arsenal {
   }
 
   private launch(world: World, kind: BulletKind, angle: number, across = 0, back = 0, from: Point = world.player) {
-    world.launch(kind, from.x + across, from.z - tuning.player.length / 2 + back, angle)
+    return world.launch(kind, from.x + across, from.z - tuning.player.length / 2 + back, angle)
   }
 
   private moveGuards({ player }: World, travel: number) {

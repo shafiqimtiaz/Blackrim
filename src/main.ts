@@ -1,52 +1,30 @@
 import { moodOf, SoundEngine } from './audio.ts'
-import { isBoss } from './enemies.ts'
-import { enemyColor } from './palette.ts'
+import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
-import { Lobby, type Pad } from './lobby.ts'
-import { load, store } from './save.ts'
+import { element, Hud } from './hud.ts'
+import { Lobby } from './lobby.ts'
+import { enemyColor } from './palette.ts'
+import { collectCoin, load, record, rewind, store } from './save.ts'
+import { share } from './share.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
-import { type GameEvent, type Point, World } from './world.ts'
-
-const element = (id: string) => document.getElementById(id)!
-const score = element('score')
-const message = element('message')
-const reason = element('reason')
-const prompt = element('prompt')
-const banner = element('banner')
-const coins = element('coins')
-const bossBar = element('boss')
-const bossName = element('boss-name')
-const bossHits = element('boss-hits')
-const combo = element('combo')
-const mute = element('mute')
-const vignette = element('vignette')
-const popups = element('popups')
-const title = element('title')
-const bestChip = element('bestChip')
-const newBest = element('newBest')
-const stats = element('stats')
-const statBest = element('statBest')
-const statWave = element('statWave')
-const statCombo = element('statCombo')
+import { type GameEvent, World } from './world.ts'
 
 const save = load()
 const sound = new SoundEngine(save)
+const mute = element('mute')
 const showMute = () => mute.setAttribute('aria-pressed', String(save.muted))
 showMute()
-mute.addEventListener('pointerdown', (event) => event.stopPropagation())
 mute.addEventListener('click', () => {
-  sound.unlock()
   save.muted = !save.muted
   store(save)
   showMute()
 })
 
-const labels = element('labels')
-
 const newWorld = () => new World(Math.random, new Lobby(save))
 let world = newWorld()
 const view = new View(element('game') as HTMLCanvasElement, world)
+const hud = new Hud(save, view)
 
 const resize = () => view.resize(innerWidth, innerHeight)
 resize()
@@ -56,15 +34,15 @@ let finger: number | null = null
 let fingerX = 0
 let fingerY = 0
 let deadFor = 0
+let newBest = false
+/** Where and when each finger came down, to tell a tap from a drag. */
+const downs = new Map<number, { x: number; y: number; at: number }>()
 
 addEventListener('pointerdown', (event) => {
   sound.unlock()
-  if (world.death && deadFor > tuning.restartDelaySeconds) {
-    world = newWorld()
-    deadFor = 0
-    newBest.hidden = true
-    finger = null
-  }
+  // A press on a button is neither a drag nor a tap.
+  if ((event.target as Element).closest('button')) return
+  downs.set(event.pointerId, { x: event.clientX, y: event.clientY, at: event.timeStamp })
   if (finger !== null) return
   finger = event.pointerId
   fingerX = event.clientX
@@ -77,130 +55,99 @@ addEventListener('pointermove', (event) => {
   fingerY = event.clientY
 })
 const lift = (event: PointerEvent) => {
+  const down = downs.get(event.pointerId)
+  downs.delete(event.pointerId)
   if (event.pointerId === finger) finger = null
+  if (!down || event.type === 'pointercancel') return
+  const { seconds, pixels } = tuning.tap
+  const quick = event.timeStamp - down.at <= seconds * 1000
+  if (quick && Math.hypot(event.clientX - down.x, event.clientY - down.y) < pixels) world.stopTime()
 }
 addEventListener('pointerup', lift)
 addEventListener('pointercancel', lift)
 document.addEventListener('visibilitychange', () => document.hidden && sound.pause())
 
-// Writing text costs a layout even when it is unchanged, so only write changes.
-function show(target: HTMLElement, text: string) {
-  if (target.textContent !== text) target.textContent = text
-}
-function showStatus() {
-  const { boss, death, multiplier } = world
-  show(score, String(world.score))
-  show(coins, String(save.coins))
-  combo.hidden = multiplier === 1
-  show(combo, `×${multiplier}`)
-  bossBar.hidden = !boss
-  if (boss && isBoss(boss.kind)) {
-    show(bossName, tuning.bosses[boss.kind].name)
-    bossHits.style.transform = `scaleX(${boss.hits / boss.fullHits})`
-  }
-  vignette.style.opacity = world.danger.toFixed(2)
-
-  showLabels()
-  message.hidden = world.started && !death
-  if (message.hidden) return
-  message.classList.toggle('is-dead', death !== null)
-  title.hidden = death !== null
-  show(reason, { none: 'Cross the line', enemy: 'You were hit', darkness: 'The dark caught you' }[death ?? 'none'])
-  show(prompt, death ? 'Tap to run again' : 'Drag to run. Time moves when you do')
-  prompt.classList.toggle('waiting', death !== null && deadFor <= tuning.restartDelaySeconds)
-  bestChip.hidden = death !== null || save.best === 0
-  show(bestChip, `BEST ${save.best}`)
-  stats.hidden = death === null
-  show(statBest, String(save.best))
-  show(statWave, String(world.waves.wave))
-  show(statCombo, `×${world.bestMultiplier}`)
-}
-
-function labelOf({ kind, weapon }: Pad): [string, string] {
-  if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
-  if (kind === 'pod') return ['Mystery pod', String(tuning.pod.price)]
-  if (kind === 'gift') return ['Gift', 'Free']
-  const runs = save.runs[kind]
-  return [tuning.characters[kind].name, runs ? `${runs} left` : '']
-}
-
-/** Names and prices that stay on their pads as the floor moves. */
-function showLabels() {
-  const pads = world.lobby?.pads
-  while (labels.childElementCount > (pads?.count ?? 0)) labels.lastElementChild!.remove()
-  for (let i = 0; pads && i < pads.count; i++) {
-    const label = labels.children[i] ?? labels.appendChild(document.createElement('div'))
-    show(label as HTMLElement, labelOf(pads.items[i]).join('\n').trim())
-    const { x, y } = view.project(pads.items[i], 0)
-    ;(label as HTMLElement).style.transform = `translate(${x * innerWidth}px, ${y * innerHeight}px) translate(-50%, 0)`
-  }
-}
-
-function announce(title: string, detail: string) {
-  banner.replaceChildren(title, Object.assign(document.createElement('small'), { textContent: detail }))
-  banner.getAnimations().forEach((animation) => animation.cancel())
-  banner.animate({ opacity: [0, 1, 1, 0] }, { duration: 1600, easing: 'linear' })
-}
-
-function popUp(at: Point, text: string, color: number) {
-  if (popups.childElementCount > 12) return
-  const { x, y } = view.project(at, 0.5)
-  const popup = Object.assign(document.createElement('div'), { className: 'popup', textContent: text })
-  popup.style.left = `${x * 100}%`
-  popup.style.top = `${y * 100}%`
-  popup.style.color = `#${color.toString(16).padStart(6, '0')}`
-  popup.addEventListener('animationend', () => popup.remove())
-  popups.append(popup)
-}
+const gameOver = new GameOver({
+  rewind() {
+    rewind(save, world)
+    store(save)
+    finger = null
+    deadFor = 0
+  },
+  share: async () => share(await view.snapshot(), world.score, tuning.characters[world.character].name),
+  again() {
+    world = newWorld()
+    finger = null
+    deadFor = 0
+    newBest = false
+    hud.reset()
+  },
+})
 
 /** What the page itself says and saves. The view and the sound answer the same events on their own. */
 function handle(event: GameEvent) {
   switch (event.type) {
     case 'kill':
-      if (event.points > 1) popUp(event, `+${event.points}`, enemyColor(event.kind))
+      if (event.points > 1) {
+        hud.popUp(event, `+${event.points}`, `#${enemyColor(event.kind).toString(16).padStart(6, '0')}`)
+      }
+      break
+    case 'close':
+      hud.popUp(event, 'Close', '#7cc4c0')
       break
     case 'wave':
-      announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
+      hud.announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
       break
     case 'boss':
-      announce(tuning.bosses[event.boss].name, 'is coming for you')
+      hud.announce(tuning.bosses[event.boss].name, 'is coming for you')
       break
     case 'coin':
-      save.coins++
+      collectCoin(save, world.hard)
       store(save)
       break
     case 'weapon':
       store(save)
-      announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
+      hud.announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
       break
     case 'poor':
-      announce(`${event.price} coins`, `You have ${save.coins}`)
+      hud.announce(`${event.price} coins`, `You have ${save.coins}`)
       break
     case 'gift':
-      announce(`+${tuning.gift.coins} coins`, 'A free gift')
+      hud.announce(`+${tuning.gift.coins} coins`, 'A free gift')
       store(save)
       break
     case 'character': {
       const { name, attack } = tuning.characters[event.character]
-      announce(name, attack)
+      hud.announce(name, attack)
       store(save)
       break
     }
+    case 'hard':
+      if (event.locked) hud.announce('Locked', `Reach a best of ${tuning.hard.atBest.toLocaleString('en')}`)
+      else hud.announce(save.hard ? 'Hard mode on' : 'Hard mode off', save.hard ? 'Coins count double' : '')
+      store(save)
+      break
     case 'start':
       store(save)
       break
     case 'shield':
-      announce('Shield', 'Takes one hit')
+      hud.announce('Shield', 'Takes one hit')
       break
     case 'shieldBreak':
-      announce('Shield broken', '')
+      hud.announce('Shield broken')
+      break
+    case 'hourglass':
+      hud.announce('Echo', 'Your past self fights along')
+      break
+    case 'charged':
+      if (save.stopHints >= tuning.tap.hints) break
+      save.stopHints++
+      store(save)
+      hud.showHint()
       break
     case 'death':
-      if (world.score > save.best) {
-        save.best = world.score
-        store(save)
-        newBest.hidden = false
-      }
+      newBest = record(save, world.score, world.hard) || newBest
+      store(save)
   }
 }
 
@@ -218,7 +165,8 @@ function frame(now: number) {
     sound.setMood(moodOf(world))
     world.events.length = 0
     view.render(world, now / 1000, seconds)
-    showStatus()
+    hud.update(world)
+    gameOver.update(world, save, deadFor, newBest)
   }
   requestAnimationFrame(frame)
 }

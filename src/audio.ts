@@ -433,6 +433,8 @@ export class SoundEngine {
         return this.sound('fanfare', 0.4)
       case 'close':
         return this.sound('close', 0.22)
+      case 'hard':
+        return this.sound(event.locked ? 'poor' : 'horn', 0.4)
       default:
         // The rest share their event's name: wave, coin, shield, hourglass, charged, stop, resume and so on.
         return this.sound(event.type, event.type === 'coin' ? 0.2 : 0.4)
