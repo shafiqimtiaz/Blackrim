@@ -62,13 +62,13 @@ const ringkeeper = (): Model => {
   }
 }
 
-/** Makes a shape swim: each corner slides by its own amount and at its own point of the wave, so it stays whole. */
+/** Makes a shape drift in a long slow wave: each corner slides at its own point of the wave, so it stays whole. */
 const swim = (geometry: BufferGeometry, wave: (x: number, z: number) => { slide: Triple; phase: number }) => {
   const [at, slide, beat] = ['position', 'slide', 'beat'].map((name) => geometry.getAttribute(name))
   for (let i = 0; i < at.count; i++) {
     const { slide: by, phase } = wave(at.getX(i), at.getZ(i))
     slide.setXYZ(i, ...by)
-    beat.setX(i, phase)
+    beat.setXY(i, phase, 0.3)
   }
   return geometry
 }
@@ -151,35 +151,29 @@ const eye = (): Model => {
 
 /** A queen of crystal: swept wings, a crown of thorns she dashes behind, and three seeds for the swarm she calls. */
 const matriarch = (): Model => {
-  const tail = { joint: [0, 0, -0.3] as Triple, turn: [0, 0.14, 0] as Triple, rate: 0.6 }
   const wing = pair((side) => {
-    const flap = (widest: number, phase: number) => ({
-      joint: [side * 0.2, 0, 0] as Triple, turn: [0, 0, side * widest] as Triple, rate: 0.8, phase,
-    })
     const at = ([x, z]: Spot): Spot => [side * x * 0.76, z * 0.9]
     const sheet = (spots: Spot[], thickness: number, peak: Spot, y: number) =>
       plate(spots.map(at), thickness, at(peak)).translate(0, y, 0)
     const vein = (from: Spot, to: Spot, width: number, y: number) => blade(at(from), at(to), width, 0.025, y)
-    const high = flap(0.24, 0)
-    const low = flap(0.2, 0.2)
     return [
       // The great crystal wing, raked back to a point, its trailing edge in teeth.
       part(sheet([
         [0.18, 0.28], [0.95, 0.3], [1.75, -0.42], [1.14, -0.18], [1.2, -0.62], [0.74, -0.27], [0.68, -0.6], [0.2, -0.14],
-      ], 0.13, [0.7, -0.02], 0), deep, high, 0.4),
+      ], 0.13, [0.7, -0.02], 0), deep, {}, 0.4),
       // Every other tooth a brighter facet.
       ...([
         [[0.2, 0.12], [1.75, -0.42], [1.14, -0.18]], [[0.2, 0.04], [1.2, -0.62], [0.74, -0.27]],
         [[0.2, -0.04], [0.68, -0.6], [0.2, -0.14]],
-      ] as Spot[][]).map((tooth) => part(sheet(tooth, 0.05, tooth[0], 0.055), garnet, high, 0.45)),
+      ] as Spot[][]).map((tooth) => part(sheet(tooth, 0.05, tooth[0], 0.055), garnet, {}, 0.45)),
       // Its steel spar, and pale veins running out to each tooth.
-      part(vein([0.16, 0.24], [1.02, 0.29], 0.14, 0.06), iron, high, 0.15),
-      part(vein([0.96, 0.3], [1.78, -0.45], 0.1, 0.01), bone, high, 0.2),
-      ...([[1.19, -0.6], [0.69, -0.58]] as Spot[]).map((tip) => part(vein([0.25, 0.14], tip, 0.06, 0.07), lit, high, 0.55)),
+      part(vein([0.16, 0.24], [1.02, 0.29], 0.14, 0.06), iron, {}, 0.15),
+      part(vein([0.96, 0.3], [1.78, -0.45], 0.1, 0.01), bone, {}, 0.2),
+      ...([[1.19, -0.6], [0.69, -0.58]] as Spot[]).map((tip) => part(vein([0.25, 0.14], tip, 0.06, 0.07), lit, {}, 0.55)),
       // A smaller second wing under it.
       part(sheet([[0.16, -0.08], [0.6, -0.42], [0.98, -1.2], [0.44, -0.76], [0.14, -0.4]], 0.08, [0.38, -0.46], -0.07),
-        deep, low, 0.35),
-      part(vein([0.18, -0.16], [0.98, -1.2], 0.07, -0.03), lit, low, 0.55),
+        deep, {}, 0.35),
+      part(vein([0.18, -0.16], [0.98, -1.2], 0.07, -0.03), lit, {}, 0.55),
     ]
   }).flat()
 
@@ -210,15 +204,15 @@ const matriarch = (): Model => {
       part(hull([
         { z: -1.45, width: 0, up: 0 }, { z: -0.86, width: 0.46, up: 0.17 }, { z: -0.6, width: 0.18, up: 0.09 },
         { z: -0.32, width: 0.34, up: 0.12 },
-      ]), garnet, tail, 0.45),
+      ]), garnet, {}, 0.45),
       ...pair((side) => [
         // Shoulder shards and the barbs of the tail.
         part(blade([side * 0.14, 0.32], [side * 0.42, -0.52], 0.22, 0.13, 0.11), iron, {}, 0.12),
-        part(blade([side * 0.12, -0.8], [side * 0.34, -1.36], 0.1, 0.05), bone, tail, 0.1),
+        part(blade([side * 0.12, -0.8], [side * 0.34, -1.36], 0.1, 0.05), bone, {}, 0.1),
       ]).flat(),
       // Three seeds of the swarm.
       ...[[-0.86, 0.11], [-0.55, 0.085], [-1.12, 0.065]].map(([z, size]) =>
-        part(gem(size).scale(1, 0.8, 1.5).translate(0, 0.16, z), accent, tail, 1.1)),
+        part(gem(size).scale(1, 0.8, 1.5).translate(0, 0.16, z), accent, {}, 1.1)),
       // The burning heart.
       part(band(0.14, 0.024, 24).scale(1, 1, 1.3).translate(0, 0.23, -0.04), iron),
       part(gem(0.13).scale(1, 0.9, 1.6).translate(0, 0.22, -0.04), flame, {}, 1),

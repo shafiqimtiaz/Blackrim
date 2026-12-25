@@ -221,16 +221,10 @@ export class Actors {
     return this.dummy
   }
 
-  /** Puts the dummy down as a body of this kind carrying itself, `s` cells into its way. */
+  /** Puts the dummy down as a body of this kind `s` cells into its way. */
   private carry(kind: BodyKind, at: Point, yaw: number, s: number, size = 1) {
-    const { gait } = this.bodies[kind].model
     this.dummy.position.set(at.x, FLIGHT, at.z)
-    this.dummy.rotation.set(0, yaw, gait === 'tumble' ? s * 2.6 : 0, 'YXZ')
-    if (gait === 'swim') {
-      this.dummy.position.y += Math.sin(s * 3) * 0.04
-      this.dummy.rotation.y += Math.sin(s * 5) * 0.14
-      this.dummy.rotation.z = Math.sin(s * 4 + 1.5) * 0.1
-    }
+    this.dummy.rotation.set(0, yaw, this.bodies[kind].model.tumbles ? s * 2.6 : 0, 'YXZ')
     this.dummy.scale.setScalar(size)
     return this.dummy
   }
@@ -311,7 +305,8 @@ export class Actors {
       if (frozen > 0) this.encase(enemy)
       return
     }
-    const yaw = Math.atan2(enemy.dx, enemy.dz)
+    // A carrier drifts from side to side with its nose held, or it would waddle.
+    const yaw = kind === 'courier' || kind === 'geode' ? 0 : Math.atan2(enemy.dx, enemy.dz)
     const dummy = this.carry(kind, enemy, yaw, stride)
 
     // Banking into turns.
@@ -320,7 +315,7 @@ export class Actors {
     const passed = age - posture.age
     if (passed > 0) {
       const rate = Math.atan2(Math.sin(yaw - posture.yaw), Math.cos(yaw - posture.yaw)) / passed
-      posture.bank += (clamp(-rate * 0.45, 0.55) - posture.bank) * Math.min(1, passed * 7)
+      posture.bank += (clamp(-rate * 0.3, 0.4) - posture.bank) * Math.min(1, passed * 3)
       posture.yaw = yaw
       posture.age = age
     }
@@ -344,7 +339,7 @@ export class Actors {
   private placeBoss(enemy: Enemy, kind: BossKind, tint: Color, stride: number) {
     const { windup, age, dx, dz } = enemy
     const { crouch = 0, bow = 0, swell = 0, shake = 0, turn = 0 } = POSES[kind]
-    this.stand(enemy, leapHeight(enemy) + Math.sin(age * 3) * 0.04, dx, dz, 1 + swell * windup)
+    this.stand(enemy, leapHeight(enemy), dx, dz, 1 + swell * windup)
     this.dummy.position.x += Math.sin(age * 70) * shake * windup
     this.dummy.scale.y *= 1 - crouch * windup
     this.dummy.rotateY(turn * windup * windup)

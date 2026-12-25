@@ -61,10 +61,10 @@ function shard(): Model {
         { z: -0.3, width: 0, up: 0, x: 0.03 }, { z: -0.13, width: 0.25, up: 0.09, down: 0.13, x: 0.01 },
         { z: 0.03, width: 0.28, up: 0.15, down: 0.09, x: -0.05 }, { z: 0.35, width: 0, up: 0 },
       ])),
-      cut(spur([0.1, 0.02, -0.27], [0.27, 0.03, 0.09], 0.1, 0.06, 0.45), { slide: [0.025, 0, 0.03], rate: 0.8 }),
+      cut(spur([0.1, 0.02, -0.27], [0.27, 0.03, 0.09], 0.1, 0.06, 0.45)),
       seam([-0.04, 0.14, 0.04], [0, 0.01, 0.34], 0.025),
     ]),
-    gait: 'tumble',
+    tumbles: true,
     lights: [halo(0.45)],
   }
 }
@@ -95,19 +95,18 @@ function monolith(): Model {
       ...pair((side) => [1, -1].flatMap((end) => {
         // The front pair is the longer: it is the face of the wall.
         const long = end > 0 ? 0.6 : 0.52
-        const breathe: Motion = { slide: [side * 0.035, 0, end * 0.035], rate: 0.6 }
         const at = (share: number, out: number) => ({ x: side * out, z: end * share * long })
         return [
           armour([
             { ...at(0.05, 0.36), width: 0.1, up: 0.14 }, { ...at(0.22, 0.34), width: 0.26, up: 0.29 },
             { ...at(0.7, 0.22), width: 0.2, up: 0.24 }, { ...at(1, 0.07), width: 0, up: 0 },
-          ], breathe),
-          seam([side * 0.47, 0.02, end * long * 0.22], [side * 0.08, 0.02, end * long], 0.035, breathe),
+          ]),
+          seam([side * 0.47, 0.02, end * long * 0.22], [side * 0.08, 0.02, end * long], 0.035),
           // A red blade set into each slab keeps it red from above.
-          cut(spur([side * 0.33, 0.27, end * long * 0.14], [side * 0.16, 0.2, end * long * 0.82], 0.09, 0.05, 0.3), breathe),
+          cut(spur([side * 0.33, 0.27, end * long * 0.14], [side * 0.16, 0.2, end * long * 0.82], 0.09, 0.05, 0.3)),
         ]
       })).flat(),
-      ...pair((side) => cut(spur([side * 0.2, 0.02, 0], [side * 0.57, 0, -0.08], 0.14, 0.08), { slide: [side * 0.035, 0, 0], rate: 0.6 })),
+      ...pair((side) => cut(spur([side * 0.2, 0.02, 0], [side * 0.57, 0, -0.08], 0.14, 0.08))),
     ]).scale(0.84, 1, 0.9),
     lights: [halo(0.95, 0, 0.2)],
   }
@@ -213,7 +212,7 @@ function aegis(): Model {
         armour([
           { z: -0.44, width: 0, up: 0, x: side * 0.27 }, { z: -0.1, width: 0.09, up: 0.07, x: side * 0.25 },
           { z: 0.15, width: 0, up: 0, x: side * 0.3 },
-        ], { slide: [side * 0.025, 0, 0], rate: 0.8 }),
+        ]),
         seam([side * 0.2, 0.1, -0.2], [side * 0.06, 0.13, -0.42], 0.025),
       ]).flat(),
       armour([

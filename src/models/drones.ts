@@ -141,9 +141,9 @@ function geode(): Model {
     geometry: assemble([
       // Each part is a stone with the side towards the crack sheared flat.
       ...stone([0.21, 0.19, 0.29], [[1, 0.25, 0, 0.25], [-1, 1, 0.3, 0.75], [-1, -0.2, -1, 0.8]], [], 1,
-        { slide: [-0.02, 0, 0], rate: 0.8 }, [-0.035, 0, 0.02]),
+        {}, [-0.035, 0, 0.02]),
       ...stone([0.12, 0.11, 0.18], [[-1, 0.3, 0, 0.3], [1, 0.8, -0.5, 0.7]], [], 1,
-        { slide: [0.02, 0, 0], rate: 0.8 }, [0.14, 0, -0.08]),
+        {}, [0.14, 0, -0.08]),
       ...crystals.map(([turn, tilt, length, thick, color]) => {
         const point = hull([{ z: 0, width: thick * 0.6, up: thick * 0.35 }, { z: length * 0.6, width: thick, up: thick * 0.55 },
           { z: length, width: 0, up: 0 }])
@@ -177,7 +177,7 @@ function courier(): Model {
         { joint: [0, 0.17, -0.01], turn: [0, 0, 1], rate: 0.5, spin: true }, 1),
       // The trailing light.
       spar([{ z: -0.62, width: 0, up: 0 }, { z: -0.45, width: 0.05, up: 0.025 }, { z: -0.39, width: 0.02, up: 0.01 }],
-        orange, { slide: [0.012, 0, 0], rate: 1.6 }, 1.4),
+        orange, {}, 1.4),
     ]),
     lights: [{ at: [0, 0, -0.47], size: 0.4, color: orange }, { at: [0, 0.18, 0], size: 0.36, color: orange }],
   }

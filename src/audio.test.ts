@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BARS, chords, inKey, melody, motif, worldScores } from '../music/score.ts'
+import { BARS, chords, melody, scale, worldScores } from '../music/score.ts'
 import { recipes, renderSound, type SoundName } from '../music/sounds.ts'
 import { killPitch, type Mood, mixOf, Tape } from './audio.ts'
 import { createBuzzer } from './haptics.ts'
@@ -44,23 +44,22 @@ test('kills climb the scale and stop at the top', () => {
   assert.equal(killPitch(99), 4)
 })
 
-test('the motif is short, the melody stays in D minor save the leading note, and within the loop', () => {
-  assert.ok(motif.length >= 4 && motif.length <= 8)
+test('the melody and the chords stay in D minor, and the melody within the loop', () => {
   assert.equal(chords.length, BARS)
   for (const [beat, note, beats] of melody) {
     assert.ok(beat + beats <= BARS * 4, `beat ${beat}`)
-    assert.ok(note % 12 === 1 || inKey(note, 0) === note, `note ${note}`)
+    assert.ok(scale.includes(note % 12), `note ${note}`)
+  }
+  for (const { bass, notes } of chords) {
+    for (const note of [bass, ...notes]) assert.ok(scale.includes(note % 12), `note ${note}`)
   }
 })
 
-test('each region has a lead of its own, and patterns a bar long', () => {
+test('each region has a lead and a texture of its own, and patterns a bar long', () => {
   const regions = Object.values(worldScores)
   assert.equal(new Set(regions.map((region) => region.lead)).size, regions.length)
-  for (const { bass, figure, drums = {} } of regions) {
-    for (const pattern of [bass.pattern, figure?.pattern, ...Object.values(drums)]) {
-      if (pattern) assert.match(pattern, /^[xo.]{16}$/)
-    }
-  }
+  assert.equal(new Set(regions.map((region) => region.texture)).size, regions.length)
+  for (const { figure } of regions) assert.match(figure.pattern, /^[xo.]{16}$/)
 })
 
 test('every effect renders without clipping or silence', () => {
