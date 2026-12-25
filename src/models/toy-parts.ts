@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 import { palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { gem, part } from '../shape.ts'
+import { part } from '../shape.ts'
 
 // The pressed tin, wheels and wind-up key that the player toys share.
 
@@ -93,20 +93,23 @@ export function wheel(x: number, y: number, z: number, radius: number, width = 0
   ]
 }
 
-/** One loop of the key: a flat six-sided ring. */
-const loop = (x: number, y: number, z: number, radius: number) =>
-  rim(round(radius, 6, x, z, radius * 0.85), round(radius * 0.42, 6, x, z, radius * 0.36), y - 0.025, y)
-
 /**
- * The brass wind-up key, the sign of the player: a butterfly of two loops on a stem, turning as the toy runs.
- * The loops are at height y, and `foot` is the height the stem stands on.
+ * The brass wind-up key, the sign of the player: one solid butterfly of two broad wings on a thick stem, turning
+ * slowly enough to read as the toy runs. The wings are at height y, and `foot` is the height the stem stands on.
  */
-export function key(x: number, y: number, z: number, foot: number, radius = 0.062): BufferGeometry[] {
-  const motion: Motion = { spin: true, joint: [x, y, z], turn: [0, 1, 0], rate: 0.8 }
+export function key(x: number, y: number, z: number, foot: number, size = 1): BufferGeometry[] {
+  const motion: Motion = { spin: true, joint: [x, y, z], turn: [0, 1, 0], rate: 0.25, phase: 0.03 }
+  const wing = (side: -1 | 1) => {
+    const shape = (spots: Spot[]) => spots.map(([across, along]): Spot => [x + side * across * size * 0.9, z + along * size * 0.9])
+    return rim(
+      shape([[0.015, 0.035], [0.1, 0.085], [0.165, 0.05], [0.165, -0.05], [0.1, -0.085], [0.015, -0.035]]),
+      shape([[0.082, 0.012], [0.1, 0.024], [0.116, 0.014], [0.116, -0.014], [0.1, -0.024], [0.082, -0.012]]),
+      y - 0.028, y,
+    )
+  }
   return [
-    part(panel(round(0.024, 5, x, z), foot, y, 0), brass, motion),
-    part(loop(x - radius * 1.02, y, z, radius), brass, motion),
-    part(loop(x + radius * 1.02, y, z, radius), brass, motion),
-    part(gem(0.03).translate(x, y, z), brass, motion),
+    part(wing(-1), brass, motion),
+    part(wing(1), brass, motion),
+    part(panel(round(0.033 * size, 6, x, z), foot, y + 0.014, 0.01), brass, motion),
   ]
 }
