@@ -205,7 +205,7 @@ export class Hud {
       // Never off the bottom of a short screen.
       const down = `min(${y * innerHeight}px, 100vh - env(safe-area-inset-bottom) - 44px)`
       this.combo.style.translate = `calc(${x * innerWidth}px - 50%) calc(${down} - 50%)`
-      this.fill.style.translate = `calc(${x * innerWidth}px - 50%) calc(${down} + 16px)`
+      this.fill.style.translate = `calc(${x * innerWidth}px - 50%) calc(${down} + 15px)`
     }
     const best = bestOf(save, world.hard)
     this.best.hidden = best === 0

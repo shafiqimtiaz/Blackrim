@@ -196,8 +196,11 @@ test('indigestion: the hole spits up what it ate, on your side', () => {
 })
 
 test('big catch: a loop pays double, and a big one throws up coins', () => {
+  const { big, coins, times } = tuning.combos.fishery
   const catches = (world: World, fish: number) => {
     run(world, 0.1)
+    // Too hungry to burst, which would bring coins of its own.
+    world.eaten = -big
     const { x, z } = world.player
     const turn = (i: number) => (i / 90) * Math.PI * 2
     for (let i = 1; i <= 100 && !world.events.some(({ type }) => type === 'lasso'); i++) {
@@ -211,7 +214,6 @@ test('big catch: a loop pays double, and a big one throws up coins', () => {
     const paid = world.events.flatMap((event) => (event.type === 'bait' ? [event.points / world.multiplier] : []))
     return { paid, coins: world.pickups.count }
   }
-  const { big, coins, times } = tuning.combos.fishery
   const one = tuning.enemies.shard.points
   const full = catches(fuse('fishery'), big)
   assert.equal(full.paid.length, big)

@@ -254,7 +254,7 @@ i {
   top: 0;
   left: 0;
   color: var(--accent);
-  font: 8px/1 var(--text);
+  font: 12px/1 var(--text);
   letter-spacing: 3px;
   opacity: 0.8;
   pointer-events: none;
