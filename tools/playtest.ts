@@ -187,6 +187,12 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   }
   const dead = await read(page)
   check(scope, 'an enemy on the player ends the run', dead.death !== null, `cause ${dead.death}`)
+  const replaying = () => page.evaluate(() => (window as any).flight.replaying)
+  await page.waitForFunction(() => document.getElementById('gameover')!.matches('.replaying:not(.waiting)'))
+  check(scope, 'the end of the run plays again', await replaying())
+  await shot('replay')
+  await tap()
+  check(scope, 'a tap skips to the result', !(await replaying()) && (await read(page)).death !== null)
   await page.waitForTimeout(900)
   const reason = await page.textContent('#reason')
   check(scope, 'the page says why the run ended', (reason ?? '').length > 0, JSON.stringify(reason))
@@ -220,9 +226,9 @@ async function costTable(stage: Stage) {
   await page.goto(stage.address)
   await page.waitForFunction(() => 'world' in window)
 
-  // Each world's fight is placed ahead of the player at the start of that world's stretch of the run.
+  // Each world's fight is placed ahead of the player, with the worlds before it left behind.
   const plan = worldKinds.map((kind, index) => {
-    const z = -(index * tuning.worldEvery + 10)
+    const z = -(index * 50 + 10)
     const crowd = Object.entries(tuning.enemies)
       .filter(([, enemy]) => enemy.worlds.includes(kind))
       .map(([name]) => name)
@@ -248,8 +254,9 @@ async function costTable(stage: Stage) {
   const rows = await page.evaluate((plan: any[]) => {
     const { world, view } = window as any
     const median = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1]
-    return plan.map((row) => {
+    return plan.map((row, index) => {
       world.lobby = null
+      world.borders = Array(index).fill(row.z + 20)
       world.enemies.count = 0
       world.bullets.count = 0
       world.shots.count = 0
