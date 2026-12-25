@@ -1,4 +1,4 @@
-import { type Enemy, turnTowards } from './enemies.ts'
+import { type Enemy, enemyStats, turnTowards } from './enemies.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
 
@@ -140,7 +140,7 @@ export class Arsenal {
 
   private guardsStrike(world: World) {
     for (const guard of this.guards) {
-      const enemy = world.enemies.find((e) => overlaps(guard, tuning.guard, e, tuning.enemies[e.kind]))
+      const enemy = world.enemies.find((e) => overlaps(guard, tuning.guard, e, enemyStats[e.kind]))
       if (enemy) world.damage(enemy, tuning.guard.damage)
     }
   }
@@ -155,7 +155,7 @@ export class Arsenal {
       helper.respawnIn -= travel
       if (helper.respawnIn > 0) return
       const hit =
-        world.enemies.some((enemy) => overlaps(helper, size, enemy, tuning.enemies[enemy.kind])) ||
+        world.enemies.some((enemy) => overlaps(helper, size, enemy, enemyStats[enemy.kind])) ||
         world.shots.some((shot) => overlaps(helper, size, shot, tuning.shot))
       if (!hit) return
       helper.respawnIn = size.respawnTravel

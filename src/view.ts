@@ -4,7 +4,7 @@ import {
   Object3D, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer,
 } from 'three'
 import { type BulletKind, bulletKinds } from './arsenal.ts'
-import { type EnemyKind, enemyKinds } from './enemies.ts'
+import { type EnemyKind, enemyKinds, isBoss } from './enemies.ts'
 import {
   box, bulletColor, bulletModel, enemyColor, enemyModel, guardModel, helperModel, obstacleModels,
   palette, pickupModels, playerModel,
@@ -193,7 +193,7 @@ export class View {
       this.dummy.position.set(shot.x, 0.24, shot.z)
     })
     this.placeByKind(this.enemies, world.enemies, (enemy) => {
-      const hop = enemy.kind === 'turret' || enemy.kind === 'vehicle' ? 0 : 0.08
+      const hop = enemy.kind === 'turret' || enemy.kind === 'vehicle' || isBoss(enemy.kind) ? 0 : 0.08
       this.dummy.position.set(enemy.x, Math.abs(Math.sin(enemy.age * 6)) * hop, enemy.z)
       this.dummy.rotation.set(0, Math.atan2(enemy.dx, enemy.dz), 0)
     })

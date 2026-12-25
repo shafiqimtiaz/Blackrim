@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
+import { bossKinds, isBoss } from './enemies.ts'
 import { tuning } from './tuning.ts'
 import { lineBonus } from './waves.ts'
 import { overlaps, World } from './world.ts'
@@ -193,13 +194,14 @@ test('lines pay 10 points from wave 3, then 10 more each wave', () => {
 test('lines come 10 to 20 cells apart, and early waves hold only early enemies', () => {
   const world = new World()
   world['die'] = () => {}
+  world.waves['nextBossScore'] = Infinity
   const lines: number[] = []
   while (world.waves.wave < 8) {
     const { wave } = world.waves
     run(world, FRAME, { x: 0, z: -3 })
     if (world.waves.wave > wave) lines.push(world.player.z)
     world.enemies.some((enemy) => {
-      assert.ok(tuning.enemies[enemy.kind].fromWave <= world.waves.wave)
+      assert.ok(!isBoss(enemy.kind) && tuning.enemies[enemy.kind].fromWave <= world.waves.wave)
       return false
     })
     if (world.waves.wave < tuning.obstacles.fromWave) assert.equal(world.obstacles.count, 0)
@@ -293,4 +295,54 @@ test('a weapon carrier comes at least every second wave, coins every wave', () =
     assert.ok(coins >= tuning.coins.minPerWave && coins <= tuning.coins.maxPerWave)
     assert.ok(seen.get(wave)!.weapons + seen.get(wave + 1)!.weapons >= 1)
   }
+})
+
+test('a boss is announced at 500 points and arrives about 4 cells of travel later', () => {
+  const world = new World(() => 0.99)
+  world['die'] = () => {}
+  world.drag(0, -0.01)
+  world.update(FRAME)
+  world.score = tuning.boss.firstAtScore
+  run(world, 0.1, { x: 1, z: 0 })
+  assert.ok(world.events.some((event) => event.type === 'boss'))
+  assert.equal(world.boss, undefined)
+  run(world, 3.5, { x: 1, z: 0 })
+  assert.equal(world.boss, undefined)
+  run(world, 1, { x: 1, z: 0 })
+  assert.ok(world.boss)
+})
+
+test('every boss keeps after a player who runs away', () => {
+  for (const kind of bossKinds) {
+    const world = withoutWaves()
+    world['die'] = () => {}
+    world.arsenal.update = () => {}
+    world.addEnemy(kind, 0, -5, tuning.bosses[kind].speedX)
+    run(world, 12, { x: 0, z: -2 })
+    const boss = world.boss!
+    const distance = Math.hypot(boss.x - world.player.x, boss.z - world.player.z)
+    assert.ok(distance <= tuning.boss.returnsBeyond + 0.1, `${kind} ${distance}`)
+  }
+})
+
+test('a beaten boss drops a weapon and coins', () => {
+  const world = withoutWaves()
+  world.addEnemy('pacer', 0, -3, 0).coins = tuning.boss.coins
+  world.damage(world.boss!, 9999)
+  assert.equal(world.boss, undefined)
+  assert.equal(world.pickups.count, tuning.boss.coins + 1)
+  assert.equal(world.score, tuning.bosses.pacer.points)
+})
+
+test('ice cannot hold a boss for good', () => {
+  const world = withoutWaves()
+  world['die'] = () => {}
+  for (let i = 0; i < 10; i++) world.arm('ice')
+  world.addEnemy('colossus', 0, -4, 0.45).hits = 1e6
+  let frozen = 0
+  for (let i = 0; i < 600; i++) {
+    run(world, FRAME, { x: 0, z: 0.8 })
+    if (world.boss!.frozen > 0) frozen++
+  }
+  assert.ok(frozen < 300, `${frozen}`)
 })

@@ -66,6 +66,22 @@
         font-size: 20px;
         color: #14808a;
       }
+      #boss {
+        position: fixed;
+        top: calc(env(safe-area-inset-top) + 76px);
+        left: 20%;
+        right: 20%;
+        font-size: 14px;
+        font-weight: 700;
+        pointer-events: none;
+      }
+      #boss-hits {
+        height: 8px;
+        margin-top: 3px;
+        border-radius: 4px;
+        background: #23303a;
+        transform-origin: left;
+      }
       #message {
         top: 22%;
       }
@@ -83,6 +99,10 @@
     <canvas id="game"></canvas>
     <div id="score">0</div>
     <div id="coins">0</div>
+    <div id="boss" hidden>
+      <div id="boss-name"></div>
+      <div id="boss-hits"></div>
+    </div>
     <div id="banner" role="status"></div>
     <div id="message">
       <div id="reason"></div>

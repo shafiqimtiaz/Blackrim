@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { BulletKind } from './arsenal.ts'
-import type { EnemyKind } from './enemies.ts'
+import { type BossKind, bossKinds, type EnemyKind, enemyStats, isBoss } from './enemies.ts'
 import { tuning } from './tuning.ts'
 
 // Colour tells you behaviour. Coral comes straight, magenta hunts you, blue shoots, green weaves,
@@ -37,6 +37,7 @@ export const enemyColor: Record<EnemyKind, number> = {
   zigzag: palette.weaves,
   coinCarrier: palette.coins,
   weaponCarrier: palette.weapon,
+  ...(Object.fromEntries(bossKinds.map((kind) => [kind, palette.hunts])) as Record<BossKind, number>),
 }
 
 export const bulletColor: Record<BulletKind, number> = {
@@ -73,7 +74,8 @@ const coin = () => new CylinderGeometry(0.13, 0.13, 0.05, 8)
 // Models face +z, towards the player.
 export function enemyModel(kind: EnemyKind): BufferGeometry {
   const color = enemyColor[kind]
-  const { width, length } = tuning.enemies[kind]
+  const { width, length } = enemyStats[kind]
+  if (isBoss(kind)) return bossModel(kind, width, length)
   switch (kind) {
     case 'basic':
       return mergeGeometries([
@@ -124,6 +126,48 @@ export function enemyModel(kind: EnemyKind): BufferGeometry {
       return mergeGeometries([
         part(new OctahedronGeometry(width * 0.55), color, 0, 0.22, 0),
         part(box(width * 1.1, 0.04, 0.08), ink, 0, 0.24, 0),
+      ])
+  }
+}
+
+function bossModel(kind: BossKind, width: number, length: number) {
+  const color = palette.hunts
+  const eyes = (y: number, z: number) =>
+    [-0.22, 0.22].map((x) => part(box(width * 0.16, 0.12, 0.06), palette.floor, x * width, y, z))
+  switch (kind) {
+    case 'hauler':
+      return mergeGeometries([
+        part(box(width * 0.9, 0.5, length * 0.6), color, 0, 0.4, -length * 0.18),
+        part(box(width * 0.7, 0.36, length * 0.3), ink, 0, 0.32, length * 0.3),
+        ...eyes(0.36, length * 0.46),
+        ...[-0.3, 0, 0.3].map((x) => part(box(0.12, 0.12, 0.3), ink, x * width, 0.5, -length * 0.5)),
+      ])
+    case 'colossus':
+      return mergeGeometries([
+        part(new IcosahedronGeometry(width * 0.5).scale(1, 0.7, 1), color, 0, 0.5, 0),
+        ...eyes(0.6, length * 0.44),
+        ...[-1, 1].flatMap((x) =>
+          [-1, 1].map((z) => part(box(0.4, 0.3, 0.4), ink, x * width * 0.38, 0.15, z * length * 0.38)),
+        ),
+      ])
+    case 'lurcher':
+      return mergeGeometries([
+        part(box(width * 0.8, 0.5, length * 0.7), color, 0, 0.45, 0),
+        part(box(width, 0.2, 0.24), ink, 0, 0.12, length * 0.36),
+        part(box(width, 0.2, 0.24), ink, 0, 0.12, -length * 0.36),
+        ...eyes(0.5, length * 0.37),
+      ])
+    case 'pacer':
+      return mergeGeometries([
+        part(new CylinderGeometry(width * 0.4, width * 0.55, 0.5, 6).rotateY(Math.PI / 6), color, 0, 0.4, 0),
+        ...eyes(0.4, length * 0.35),
+        part(spike(0.16, 0.5), ink, 0, 0.85, 0),
+      ])
+    case 'sprinter':
+      return mergeGeometries([
+        part(spike(width * 0.55, length).rotateX(Math.PI / 2), color, 0, 0.35, 0),
+        part(box(width, 0.08, 0.3), ink, 0, 0.35, -length * 0.3),
+        part(box(0.08, 0.3, 0.3), ink, 0, 0.6, -length * 0.35),
       ])
   }
 }

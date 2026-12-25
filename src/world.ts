@@ -1,5 +1,5 @@
 import { Arsenal, type Bullet, type BulletKind, moveBullet, type WeaponKind, weaponKinds } from './arsenal.ts'
-import { type Enemy, type EnemyKind, moveEnemy } from './enemies.ts'
+import { type BossKind, type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy } from './enemies.ts'
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
 import { Waves } from './waves.ts'
@@ -12,6 +12,7 @@ export type Obstacle = Point & { kind: 'rock' | 'wall'; hits: number; tint: numb
 export type Pickup = Point & { kind: 'coin' | 'weapon' }
 export type GameEvent =
   | { type: 'wave'; wave: number; bonus: number }
+  | { type: 'boss'; boss: BossKind }
   | { type: 'coin' }
   | { type: 'weapon'; weapon: WeaponKind }
 export type Piece = Point & {
@@ -37,7 +38,7 @@ export class World {
   bullets = new Pool<Bullet>(600, () => ({ kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, struck: [] }))
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
-    kind: 'basic', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, age: 0, untilShot: 0, tint: 0,
+    kind: 'basic', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
     frozen: 0, coins: 0,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0 }))
@@ -100,11 +101,12 @@ export class World {
 
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
     const { toughFromWave, toughStep } = tuning.waves
-    const { hits } = tuning.enemies[kind]
+    const { hits } = enemyStats[kind]
     const extra = Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep
+    const toughened = hits === 1 ? 1 : Math.round(hits * (1 + extra))
     return Object.assign(this.enemies.spawn(), {
       kind, x, z, dx, dz, speedX, age: 0, untilShot: 0.5, tint: 0, frozen: 0, coins: 0,
-      hits: hits === 1 ? 1 : Math.round(hits * (1 + extra)),
+      hits: toughened, fullHits: toughened,
     })
   }
 
@@ -134,11 +136,12 @@ export class World {
 
   private runWorld(travel: number) {
     this.travel += travel
-    this.waves.update(this)
+    this.waves.update(this, travel)
     this.arsenal.update(this, travel)
     this.bullets.filter((bullet) => moveBullet(this, bullet, travel))
     this.enemies.filter((enemy) => {
       moveEnemy(this, enemy, travel)
+      if (isBoss(enemy.kind)) return true
       return enemy.z < this.darknessZ && Math.abs(enemy.x - this.player.x) < tuning.waves.leaveSideways
     })
     this.obstacles.filter((obstacle) => {
@@ -157,7 +160,7 @@ export class World {
     this.collect(travel)
     this.landBullets()
     const hit =
-      this.enemies.some((enemy) => overlaps(this.player, tuning.player, enemy, tuning.enemies[enemy.kind])) ||
+      this.enemies.some((enemy) => overlaps(this.player, tuning.player, enemy, enemyStats[enemy.kind])) ||
       this.shots.some((shot) => overlaps(this.player, tuning.player, shot, tuning.shot))
     if (hit) this.die('enemy')
   }
@@ -188,6 +191,10 @@ export class World {
     })
   }
 
+  get boss(): Enemy | undefined {
+    return this.enemies.find((enemy) => isBoss(enemy.kind))
+  }
+
   arm(weapon: WeaponKind) {
     this.arsenal.add(weapon, this.player)
     this.events.push({ type: 'weapon', weapon })
@@ -199,12 +206,12 @@ export class World {
       const target =
         this.enemies.find(
           (enemy) =>
-            overlaps(bullet, stats, enemy, tuning.enemies[enemy.kind]) &&
+            overlaps(bullet, stats, enemy, enemyStats[enemy.kind]) &&
             !(stats.pierce && bullet.struck.includes(enemy)),
         ) ?? this.obstacleAt(bullet, stats)
       if (!target) return true
       this.burst(bullet, bullet.kind, tuning.debris.bulletPieces)
-      if ('frozen' in target && stats.freeze) target.frozen = stats.freeze
+      if ('frozen' in target && stats.freeze) this.freeze(target, stats.freeze)
       if (stats.splash) this.explode(bullet, stats.splash, stats.damage)
       else this.damage(target, stats.damage)
       if (!stats.pierce || !('frozen' in target)) return false
@@ -213,13 +220,18 @@ export class World {
     })
   }
 
+  private freeze(enemy: Enemy, travel: number) {
+    if (isBoss(enemy.kind) && enemy.frozen > -tuning.boss.thawTravel) return
+    enemy.frozen = travel
+  }
+
   private explode(at: Point, radius: number, damage: number) {
     const reach = { width: radius * 2, length: radius * 2 }
     const point = { x: at.x, z: at.z }
     this.burst(point, 'rocket', tuning.debris.enemyMinPieces)
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const enemy = this.enemies.items[i]
-      if (overlaps(point, reach, enemy, tuning.enemies[enemy.kind])) this.damage(enemy, damage)
+      if (overlaps(point, reach, enemy, enemyStats[enemy.kind])) this.damage(enemy, damage)
     }
     for (let i = this.obstacles.count - 1; i >= 0; i--) {
       const obstacle = this.obstacles.items[i]
@@ -238,9 +250,10 @@ export class World {
     }
     const enemy = target as Enemy
     this.enemies.remove(enemy)
-    this.score += tuning.enemies[enemy.kind].points
+    this.score += enemyStats[enemy.kind].points
     this.burst(enemy, enemy.kind, this.enemyPieces())
-    if (enemy.kind === 'weaponCarrier') this.drop('weapon', enemy)
+    if (isBoss(enemy.kind)) this.burst(enemy, enemy.kind, tuning.debris.bossPieces, 0.6)
+    if (enemy.kind === 'weaponCarrier' || isBoss(enemy.kind)) this.drop('weapon', enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
   }
 
@@ -255,15 +268,15 @@ export class World {
     return enemyMinPieces + Math.floor(this.random() * (enemyMaxPieces - enemyMinPieces + 1))
   }
 
-  burst(at: Point, from: Piece['from'], count: number) {
+  burst(at: Point, from: Piece['from'], count: number, around = 0.1) {
     const { speedX, lifeTravel } = tuning.debris
     for (let i = 0; i < count; i++) {
       const piece = this.debris.spawn()
       const angle = this.random() * Math.PI * 2
       const speed = speedX * (0.2 + this.random())
-      piece.x = at.x + Math.cos(angle) * 0.1
+      piece.x = at.x + Math.cos(angle) * around
       piece.y = 0.1 + this.random() * 0.25
-      piece.z = at.z + Math.sin(angle) * 0.1
+      piece.z = at.z + Math.sin(angle) * around
       piece.vx = Math.cos(angle) * speed
       piece.vy = this.random() * 1.5
       piece.vz = Math.sin(angle) * speed

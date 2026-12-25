@@ -1,3 +1,4 @@
+import { isBoss } from './enemies.ts'
 import { save, store } from './save.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
@@ -10,6 +11,9 @@ const reason = element('reason')
 const prompt = element('prompt')
 const banner = element('banner')
 const coins = element('coins')
+const bossBar = element('boss')
+const bossName = element('boss-name')
+const bossHits = element('boss-hits')
 
 let world = new World()
 const view = new View(element('game') as HTMLCanvasElement, world)
@@ -52,6 +56,12 @@ function show(target: HTMLElement, text: string) {
 function showStatus() {
   show(score, String(world.score))
   show(coins, String(save.coins))
+  const { boss } = world
+  bossBar.hidden = !boss
+  if (boss && isBoss(boss.kind)) {
+    show(bossName, tuning.bosses[boss.kind].name)
+    bossHits.style.transform = `scaleX(${boss.hits / boss.fullHits})`
+  }
   message.hidden = world.started && !world.death
   if (message.hidden) return
   show(reason, { none: 'Drag to run', enemy: 'You were hit', darkness: 'The dark caught you' }[world.death ?? 'none'])
@@ -66,6 +76,7 @@ function announce(title: string, detail: string) {
 function handleEvents() {
   for (const event of world.events) {
     if (event.type === 'wave') announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
+    if (event.type === 'boss') announce(tuning.bosses[event.boss].name, 'is coming for you')
     if (event.type === 'weapon') announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
     if (event.type === 'coin') {
       save.coins++

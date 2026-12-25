@@ -85,6 +85,24 @@ export const tuning = {
     weaponCarrier: { width: 0.5, length: 0.5, hits: 3, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, fromWave: 1, weight: 0 },
     zigzag: { width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.8, 1], pack: [6, 10], spacing: 0.42, fromWave: 7, weight: 5 },
   },
+  // Every boss hunts the player. Hits, sizes and turns are by feel.
+  bosses: {
+    hauler: { name: 'The Hauler', width: 1.1, length: 1.5, hits: 32, points: 50, speedX: 0.55, turn: 0.7, rearGunEvery: 0.8, lurch: false },
+    lurcher: { name: 'The Lurcher', width: 1, length: 1.1, hits: 32, points: 70, speedX: 1.9, turn: 1.2, rearGunEvery: 0, lurch: true },
+    colossus: { name: 'The Colossus', width: 1.6, length: 1.6, hits: 55, points: 70, speedX: 0.45, turn: 0.5, rearGunEvery: 0, lurch: false },
+    pacer: { name: 'The Pacer', width: 0.9, length: 1.1, hits: 30, points: 80, speedX: 1, turn: 0.9, rearGunEvery: 0, lurch: false },
+    sprinter: { name: 'The Sprinter', width: 0.8, length: 1.1, hits: 26, points: 100, speedX: 1.3, turn: 0.75, rearGunEvery: 0, lurch: false },
+  },
+  boss: {
+    firstAtScore: 500,
+    everyScore: 500, // by feel: the next boss needs this much more than the last gap
+    arrivesAfterTravel: 4, // about 4 s after its banner at normal pace
+    returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
+    lurchTravel: 1.1, // by feel: how long each dash and each stop lasts
+    thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
+    rearShotSpeedX: 1.4, // by feel
+    coins: 10,
+  },
   homingTurn: 0.9, // by feel: radians per cell travelled
   zigzag: { across: 0.55, perCell: 2.6 }, // by feel
   soldierShot: { every: 1.7, speedX: 1.5 }, // by feel
@@ -104,6 +122,7 @@ export const tuning = {
   debris: {
     enemyMinPieces: 20,
     enemyMaxPieces: 40,
+    bossPieces: 120,
     bulletPieces: 4,
     speedX: 1.1, // by feel
     lifeTravel: 1.6, // by feel: cells travelled before a piece has shrunk away

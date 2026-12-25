@@ -1,4 +1,4 @@
-import { type EnemyKind, enemyKinds } from './enemies.ts'
+import { type BossKind, bossKinds, type CrowdKind, crowdKinds } from './enemies.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
 
@@ -15,8 +15,13 @@ export class Waves {
   private lastWeaponWave = -1
   private carriers: { kind: 'coinCarrier' | 'weaponCarrier'; coins: number }[] = []
 
-  update(world: World) {
+  private bossCount = 0
+  private nextBossScore = tuning.boss.firstAtScore
+  private coming: { boss: BossKind; travel: number } | null = null
+
+  update(world: World, travel: number) {
     const { waves } = tuning
+    this.updateBoss(world, travel)
     if (world.player.z <= this.lineZ) {
       this.wave++
       this.nextSpawnZ = this.lineZ
@@ -30,9 +35,28 @@ export class Waves {
     this.nextSpawnZ = world.player.z - Math.max(waves.minGap, waves.startGap - this.wave * waves.gapStep)
     const { obstacles } = tuning
     if (this.wave >= obstacles.fromWave && world.random() < obstacles.chance) this.spawnObstacle(world)
-    for (let i = 0; i <= this.wave / waves.extraPackEvery; i++) this.spawnPack(world, this.pickKind(world))
+    // A boss gets the floor mostly to itself.
+    const packs = this.coming || world.boss ? 1 : 1 + Math.floor(this.wave / waves.extraPackEvery)
+    for (let i = 0; i < packs; i++) this.spawnPack(world, this.pickKind(world))
     const carrier = this.carriers.pop()
     if (carrier) this.spawnPack(world, carrier.kind, carrier.coins)
+  }
+
+  private updateBoss(world: World, travel: number) {
+    const { firstAtScore, everyScore, arrivesAfterTravel, returnsBeyond, coins } = tuning.boss
+    if (this.coming) {
+      this.coming.travel -= travel
+      if (this.coming.travel > 0) return
+      const { boss } = this.coming
+      const { x, z } = world.player
+      world.addEnemy(boss, x, z - returnsBeyond + 0.2, tuning.bosses[boss].speedX).coins = coins
+      this.coming = null
+    } else if (world.score >= this.nextBossScore && !world.boss) {
+      const boss = bossKinds[this.bossCount++ % bossKinds.length]
+      this.nextBossScore = world.score + firstAtScore + this.bossCount * everyScore
+      this.coming = { boss, travel: arrivesAfterTravel }
+      world.events.push({ type: 'boss', boss })
+    }
   }
 
   private planCarriers(world: World) {
@@ -46,13 +70,13 @@ export class Waves {
     this.carriers.push({ kind: 'weaponCarrier', coins: 0 })
   }
 
-  private pickKind(world: World): EnemyKind {
-    const open = enemyKinds.filter((kind) => tuning.enemies[kind].fromWave <= this.wave)
+  private pickKind(world: World): CrowdKind {
+    const open = crowdKinds.filter((kind) => tuning.enemies[kind].fromWave <= this.wave)
     let roll = world.random() * open.reduce((sum, kind) => sum + tuning.enemies[kind].weight, 0)
     return open.find((kind) => (roll -= tuning.enemies[kind].weight) < 0) ?? 'basic'
   }
 
-  private spawnPack(world: World, kind: EnemyKind, coins = 0) {
+  private spawnPack(world: World, kind: CrowdKind, coins = 0) {
     const { waves, turretShot } = tuning
     const { random, player } = world
     const { pack, speed, spacing } = tuning.enemies[kind]
