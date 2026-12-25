@@ -25,6 +25,8 @@ import type { BodyKind, Pickup, Point, World } from './world.ts'
 // Instance colours multiply the model's own, so above 1 brightens it.
 const plain = new Color(1, 1, 1)
 const struck = new Color(4, 4, 4)
+/** Under steady fire a boss flashes all the time, so faintly, or it would lose its own colour. */
+const bossStruck = new Color(1.25, 1.2, 1.15)
 const iced = new Color(0.5, 1.2, 2)
 const dim = new Color(0.4, 0.4, 0.4)
 const COMPANIONS = 40
@@ -319,7 +321,7 @@ export class Actors {
     const shade = tint > 0 ? struck : frozen > 0 ? iced : plain
     const stride = age * Math.max(0.6, speedX)
     if (isBoss(kind)) {
-      this.placeBoss(enemy, kind, shade, stride)
+      this.placeBoss(enemy, kind, shade === struck ? bossStruck : shade, stride)
       if (frozen > 0) this.encase(enemy)
       return
     }
@@ -361,7 +363,7 @@ export class Actors {
     this.dummy.scale.y *= 1 - crouch * windup
     this.dummy.rotateY(turn * windup * windup)
     this.dummy.rotateX(bow * windup)
-    this.bodies[kind].add(this.dummy, tint === plain ? charging.setScalar(1 + windup * 0.6) : tint, stride, 1 + windup, 1 + windup)
+    this.bodies[kind].add(this.dummy, tint === plain ? charging.setScalar(1 + windup * 0.15) : tint, stride, 1 + windup, 1 + windup)
   }
 
   /** Cut ice round a frozen body. */
