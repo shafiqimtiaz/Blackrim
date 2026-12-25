@@ -17,7 +17,7 @@ export type Motion = {
   phase?: number
   /** Waves per cell travelled, or whole turns for a spinning part. */
   rate?: number
-  /** Goes round and round about the axis of `turn` instead of swinging: wheels, rotors, keys. */
+  /** Goes round and round about the axis of `turn` instead of swinging: rings, rotors, blades. */
   spin?: boolean
 }
 

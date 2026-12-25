@@ -142,7 +142,7 @@ test('a lobbed shell passes over what is in the way and bursts where it lands', 
   assert.ok(hurt(under) > 0)
 })
 
-test('a drum wave widens, and hurts and shoves what is in its cone', () => {
+test('a shock wave widens, and hurts and shoves what is in its cone', () => {
   const world = volley('breaker')
   const inside = truck(world, 0.9, -2)
   const outside = truck(world, 2.5, -2)

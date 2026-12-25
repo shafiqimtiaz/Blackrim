@@ -120,7 +120,7 @@ class Music {
     this.input.connect(this.muffle).connect(this.duck).connect(this.volume).connect(output)
   }
 
-  /** The first room's loops and the shared ones, one after another so decoding never piles up. */
+  /** The first region's loops and the shared ones, one after another so decoding never piles up. */
   async preload() {
     for (const name of ['bed-drift', 'lead-drift', 'pulse', 'drive', 'dark', 'boss']) await this.load(name)
   }
@@ -155,7 +155,7 @@ class Music {
         .then(() => this.load(`lead-${mood.world}`))
         .then(() => this.load(`bed-${worldKinds[(worldKinds.indexOf(mood.world) + 1) % worldKinds.length]}`))
     }
-    // The old room plays on until the new one has arrived.
+    // The old region plays on until the new one has arrived.
     if (this.buffers.has(`bed-${mood.world}`)) this.world = mood.world
 
     const wanted = new Map<string, number>()
@@ -228,7 +228,7 @@ class Music {
     stem.level = level
   }
 
-  /** A minute of one room's music is many megabytes once decoded, so only the near rooms stay. */
+  /** A minute of one region's music is many megabytes once decoded, so only the near regions stay. */
   private forget(here: WorldKind) {
     const near = [here, this.world, worldKinds[(worldKinds.indexOf(here) + 1) % worldKinds.length]]
     for (const name of this.buffers.keys()) {

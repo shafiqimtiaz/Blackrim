@@ -23,7 +23,7 @@ const everyRun = Object.fromEntries(characterKinds.map((kind) => [kind, 3]))
 const characterPads = (world: World) =>
   characterKinds.map((kind) => world.lobby!.pads.find((pad) => pad.kind === kind)!)
 
-test('with every toy owned, each has a pad of its own in rows behind the others, all within reach', () => {
+test('with every ship owned, each has a pad of its own in rows behind the others, all within reach', () => {
   const { world } = inLobby({ runs: everyRun })
   const pads = characterPads(world)
   assert.equal(new Set(pads).size, characterKinds.length)
@@ -41,7 +41,7 @@ test('with every toy owned, each has a pad of its own in rows behind the others,
   assert.ok(world.player.z >= last.z)
 })
 
-test('walking back onto a toy picks it, and heading for the line passes through the rows', () => {
+test('walking back onto a ship picks it, and heading for the line passes through the rows', () => {
   const { world } = inLobby({ runs: everyRun })
   const [, second] = characterPads(world)
   Object.assign(world.player, { x: second.x, z: second.z - 1 })
@@ -110,7 +110,7 @@ test('a save from an earlier build keeps what it had and gains the new fields', 
   assert.deepEqual([save.hard, save.bestHard, save.stopHints], [false, 0, 0])
 })
 
-test('a toy that no longer exists gives way to the starter instead of breaking the start area', () => {
+test('a ship that no longer exists gives way to the starter instead of breaking the start area', () => {
   const save = read(JSON.stringify({ character: 'gone', runs: { gone: 3, halo: 2, toString: 1 } }))
   assert.equal(save.character, 'needle')
   assert.deepEqual(save.runs, { halo: 2 })

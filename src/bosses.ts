@@ -37,7 +37,7 @@ export function leapHeight(boss: Enemy) {
   return Math.sin(Math.PI * Math.min(1, 1 - boss.timer / leap)) * height
 }
 
-/** Cranks while it shuffles closer, leaps to where you were, rings the floor, then sits rewinding. */
+/** Gathers itself while it shuffles closer, leaps to where you were, throws a ring of shots, then rests. */
 function maul(world: World, boss: Enemy, travel: number) {
   const { interval, windup, shuffle, leap, ring, gaps, speed, rest } = tuning.attacks.maul
   const { player } = world
@@ -55,20 +55,20 @@ function maul(world: World, boss: Enemy, travel: number) {
   } else if (boss.act === STRIKING) {
     forward(boss, (boss.slot * travel) / leap)
     if (boss.timer > 0) return
-    // One way through opens a short step to one side of you, the other behind the box.
+    // One way through opens a short step to one side of you, the other straight behind.
     const open = towards(boss, player) + (world.random() < 0.5 ? -gaps.aside : gaps.aside)
     ringOfShots(world, boss, ring, open, gaps.width, speed)
     catchBreath(world, boss, rest)
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
-/** Trots after you, whistles and shakes, then charges down a line it can no longer change. */
+/** Prowls after you, shakes, then charges down a line it can no longer change. */
 function spear(world: World, boss: Enemy, travel: number) {
-  const { trot, windup, lock, past, brake, rest, shortRest, coals, coalSpeed, gap } = tuning.attacks.spear
+  const { prowl, windup, lock, past, brake, rest, shortRest, embers, emberSpeed, gap } = tuning.attacks.spear
   const { player } = world
   if (boss.act === ROAMING) {
     face(boss, player, travel)
-    forward(boss, boss.speedX * trot * travel)
+    forward(boss, boss.speedX * prowl * travel)
     if (ready(world, boss)) enter(boss, WINDING, windup)
   } else if (boss.act === WINDING) {
     if (boss.timer > windup * (1 - lock)) face(boss, player, travel)
@@ -79,11 +79,11 @@ function spear(world: World, boss: Enemy, travel: number) {
     // Ending up behind you, where your guns can't reach, it soon charges back.
     catchBreath(world, boss, boss.z > player.z ? shortRest : rest)
     const back = heading(boss) + Math.PI
-    for (let i = 0; i < coals; i++) volley(world, boss, back + (i - (coals - 1) / 2) * gap, coalSpeed)
+    for (let i = 0; i < embers; i++) volley(world, boss, back + (i - (embers - 1) / 2) * gap, emberSpeed)
   } else if (boss.timer <= 0) enter(boss, ROAMING, 0.3)
 }
 
-/** Drifts after you, its funnels breathing two slow spirals of bubbles. */
+/** Drifts after you, spinning out two slow spirals of shots. */
 function eye(world: World, boss: Enemy, travel: number) {
   const { interval, windup, strike, every, spin, arms, speed, rest } = tuning.attacks.eye
   if (boss.act !== STRIKING) {
@@ -134,9 +134,9 @@ function ringkeeper(world: World, boss: Enemy, travel: number) {
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
-/** Runs wide arcs ahead of you, turns in for a dash, and every third time calls the chattering teeth instead. */
+/** Runs wide arcs ahead of you, turns in for a dash, and every third time calls its fangs instead. */
 function matriarch(world: World, boss: Enemy, travel: number) {
-  const { interval, radius, across, circling, swing, windup, lock, dash, past, rest, call, teeth } =
+  const { interval, radius, across, circling, swing, windup, lock, dash, past, rest, call, fangs } =
     tuning.attacks.matriarch
   const { player } = world
   const calling = boss.slot % 3 === 2
@@ -152,7 +152,7 @@ function matriarch(world: World, boss: Enemy, travel: number) {
     if (!calling) return enter(boss, STRIKING, (distance(boss, player) + past) / (boss.speedX * dash))
     let here = 0
     for (let i = 0; i < world.enemies.count; i++) if (world.enemies.items[i].kind === 'fang') here++
-    for (let i = here; i < teeth; i++) {
+    for (let i = here; i < fangs; i++) {
       const side = i % 2 ? 1 : -1
       world.addEnemy('fang', boss.x + side * (0.8 + i * 0.1), boss.z - 0.3, tuning.enemies.fang.speed[0]).slot = i
     }
@@ -166,7 +166,7 @@ function matriarch(world: World, boss: Enemy, travel: number) {
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
-/** Moves like its own second hand: a tick, then still. Its hands strike on the beat. */
+/** Moves in ticks, then holds still, and strikes on the beat. */
 function metronome(world: World, boss: Enemy, travel: number) {
   const { tick, step, near, interval, windup, strikes, shots, gap, speed, rest } = tuning.attacks.metronome
   const { player } = world
@@ -208,7 +208,7 @@ function wound(boss: Enemy, length: number) {
   return boss.timer <= 0
 }
 
-/** The opening to hit back. Bosses of later rounds of the rooms take a shorter one. */
+/** The opening to hit back. Bosses of later rounds of the regions take a shorter one. */
 function catchBreath(world: World, boss: Enemy, travel: number) {
   const later = stretchAt(world.player.z) >= worldKinds.length
   enter(boss, RESTING, later ? travel * tuning.boss.laterRest : travel)
