@@ -32,7 +32,7 @@ const byEvents: [CharacterKind, GameEvent[], GameEvent[]][] = [
   ['pulsar', [], [{ type: 'prize' }]],
   ['fantail', times(3, { type: 'wave', wave: 3, bonus: 0 }), [{ type: 'wave', wave: 4, bonus: 0 }]],
   ['scythe', [{ type: 'heat', level: 1 }, { type: 'heat', level: 2 }], [{ type: 'heat', level: 3 }]],
-  ['nova', [{ type: 'death', cause: 'enemy' }], [{ type: 'death', cause: 'hole' }]],
+  ['nova', [{ type: 'death', cause: 'enemy', by: null }], [{ type: 'death', cause: 'hole', by: null }]],
   ['seeker', [{ type: 'burst', ...at }], [{ type: 'burst', ...at }]],
   ['helix', times(3, { type: 'twist', twist: 'pup', ...at }), [{ type: 'twist', twist: 'bait', ...at }]],
   ['corsair', times(39, { type: 'coin' }), [{ type: 'coin' }]],

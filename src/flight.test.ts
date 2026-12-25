@@ -92,7 +92,7 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
       coldTrail: world.enemies.items.slice(0, world.enemies.count).some((enemy) => enemy.frozen > 0),
     }
     for (const kind of world.twists) if (worked[kind]) met.add(kind)
-    for (const type of ['heat', 'gate', 'prize', 'burst']) if (saw(type)) met.add(type)
+    for (const type of ['heat', 'gate', 'prize', 'burst', 'revenge']) if (saw(type)) met.add(type)
     world.events.length = 0
   }
 }
@@ -110,10 +110,10 @@ function fuse(flight: Flight, kinds: ComboKind[]) {
 
 const stateOf = (world: World) => {
   const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
-  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, heat, bestHeat, rested, aim, trail, moon, combos, meals, eaten, sinceMutiny } = world
+  const { rival, gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, heat, bestHeat, rested, aim, trail, moon, combos, meals, eaten, sinceMutiny } = world
   return structuredClone({
     route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, heat,
-    bestHeat, rested, aim, trail, moon, gate, gateDue, rush, combos, meals, eaten, sinceMutiny,
+    bestHeat, rested, aim, trail, moon, rival, gate, gateDue, rush, combos, meals, eaten, sinceMutiny,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
@@ -125,7 +125,8 @@ test('the replay ends exactly as the run did, and starts no further back than it
   let forked = 0
   for (let seed = 1; seed <= 40; seed++) {
     const save = newSave()
-    Object.assign(save, { wreck: { z: -12, character: 'nova', weapon: 'ice' }, won: [...characterKinds] })
+    const rival = { kind: seed % 2 ? 'shard' as const : 'spear' as const, wins: 2, twist: 'pup' as const }
+    Object.assign(save, { wreck: { z: -12, character: 'nova', weapon: 'ice' }, rival, won: [...characterKinds] })
     const flight = new Flight(save, seed)
     fly(flight, seed % 4 ? 0 : seed, met)
     if (flight.world.route.length === 6) forked++
@@ -140,7 +141,7 @@ test('the replay ends exactly as the run did, and starts no further back than it
   }
   assert.ok(long > 5, `only ${long} long runs`)
   assert.ok(forked > 5, `only ${forked} runs took every fork`)
-  assert.deepEqual([...met].sort(), [...twistKinds, 'heat', 'gate', 'prize', 'burst'].sort())
+  assert.deepEqual([...met].sort(), [...twistKinds, 'heat', 'gate', 'prize', 'burst', 'revenge'].sort())
 })
 
 test('the replay of runs with combos ends exactly as the run did', () => {

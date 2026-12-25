@@ -222,12 +222,12 @@ const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.z - a.z)
 const towards = (from: Point, to: Point) => Math.atan2(to.x - from.x, to.z - from.z)
 const heading = (boss: Enemy) => Math.atan2(boss.dx, boss.dz)
 
-function volley(world: World, from: Point, angle: number, speed: number) {
+function volley(world: World, from: Enemy, angle: number, speed: number) {
   world.shoot(from, Math.sin(angle) * speed, Math.cos(angle) * speed)
 }
 
 /** A ring of shots, open at `open` and straight across from it. */
-function ringOfShots(world: World, from: Point, count: number, open: number, width: number, speed: number) {
+function ringOfShots(world: World, from: Enemy, count: number, open: number, width: number, speed: number) {
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2
     if (Math.abs(Math.cos(angle - open)) < Math.cos(width / 2)) volley(world, from, angle, speed)

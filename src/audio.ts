@@ -452,6 +452,7 @@ export class SoundEngine {
       case 'gate':
         return this.sound('horn', 0.4)
       case 'prize':
+      case 'revenge':
         return this.sound('gift', 0.5)
       case 'passed':
         return this.sound('gift', 0.4)

@@ -293,3 +293,17 @@ Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glow
 - `sound.setMood` gets a `Mood` every frame.
 - Rules take chance only from `world.random`, never from `Math.random` or the time of day, or the replay goes astray.
 - Clocks: `world.travel` is the world's time. `world.stride` is the player's own, and also runs during a Full Stop.
+
+## The rival
+
+Whatever got you comes back next run, stronger, with a bounty on its head. The world's `death` event says which kind it
+was, a shot remembering who fired it. The hole, and anything with no owner, leaves the one already waiting. The page saves
+it with the power the ship held, and a rewind takes nothing back, as with the wreck.
+
+- A crowd rival comes once, alone, 12 to 18 cells in, never with a boss, led in as a captain is and carrying that power.
+  It has 1.5, 2 or 2.5 times its hits (at least a captain's least, before that) by how often it has won, and as many coins
+  as 15, 25 or 35.
+- A boss rival is the next run's first boss, whatever the region, with a quarter more hits and the same bounty on top.
+- A crown of dark spikes edged in orange marks it, and "Your killer" with the bounty under it. For a boss that stands
+  with its name, and the crown sits low, its top being mostly off the screen.
+- Break it and it is over. Let it get away, or let the hole have it, and it waits. The results say who is waiting.

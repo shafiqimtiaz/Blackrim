@@ -8,7 +8,7 @@ import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud, write } from './hud.ts'
 import { enemyColor, palette } from './palette.ts'
-import { collectCoin, leaveWreck, load, logRun, payRewind, record, runLines, store } from './save.ts'
+import { collectCoin, leaveWreck, load, logRun, noteKiller, payRewind, record, runLines, store } from './save.ts'
 import { share } from './share.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
@@ -125,6 +125,8 @@ function popUp(event: GameEvent) {
   }
   if (event.type === 'heat') hud.popUp(flight.world.player, tuning.heat.names[event.level - 1], orange)
   if (event.type === 'close') hud.popUp(event, `+${event.points}`, orange)
+  // Clear of what the kill was worth.
+  if (event.type === 'revenge') hud.popUp({ x: event.x, z: event.z - 0.35 }, 'Revenge', orange)
 }
 
 /** What the page itself says and saves. The view and the sound answer the same events on their own. */
@@ -197,9 +199,16 @@ function handle(event: GameEvent) {
       store(save)
       hud.showHint()
       break
+    case 'revenge':
+      // Not one named since this run began, by a death that was rewound.
+      if (save.rival?.kind !== world.rival?.kind) break
+      save.rival = null
+      store(save)
+      break
     case 'death':
       newBest = record(save, world.score, world.hard) || newBest
       leaveWreck(save, world, Math.random)
+      if (event.by) noteKiller(save, event.by, world)
       logRun(save, {
         at: lived, region: world.regionAt(world.player.z), cause: event.cause, score: world.score, again: null,
       })

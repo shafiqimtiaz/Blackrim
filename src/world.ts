@@ -9,7 +9,7 @@ import { type Gate, rushTravel, updateGate } from './gates.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
-import type { Wreck } from './save.ts'
+import type { Rival, Wreck } from './save.ts'
 import { tuning } from './tuning.ts'
 import { freezeOnTrail, layTrail, type Moon, moveMoon } from './paths.ts'
 import {
@@ -21,7 +21,7 @@ import { type WorldKind, worldKinds } from './worlds.ts'
 // Forward, up the screen, is -z.
 export type Point = { x: number; z: number }
 type Size = { width: number; length: number }
-export type Shot = Point & { vx: number; vz: number; life: number; close: boolean }
+export type Shot = Point & { vx: number; vz: number; life: number; close: boolean; by: EnemyKind | null }
 export type ObstacleKind = 'asteroid' | 'fragment' | 'hulk'
 /** Loose things that drift, in cells per cell of travel, and turn, in radians. */
 export type Obstacle = Point & {
@@ -79,7 +79,10 @@ export type GameEvent =
   /** A risky gate was flown into, and later come out of alive. */
   | { type: 'gate' }
   | { type: 'prize' }
-  | { type: 'death'; cause: Death }
+  /** `by` is the kind that did it: null for the hole, and whatever has no owner. */
+  | { type: 'death'; cause: Death; by: EnemyKind | null }
+  /** The rival is broken. */
+  | { type: 'revenge'; x: number; z: number; coins: number }
   | { type: 'start' }
   | { type: 'poor'; price: number }
   | { type: 'gift' }
@@ -125,9 +128,9 @@ export class World {
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'shard', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
     frozen: 0, coins: 0, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0, close: false,
-    captain: false, loot: null, slide: 0,
+    captain: false, loot: null, slide: 0, bounty: 0,
   }))
-  shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
+  shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false, by: null }))
   obstacles = new Pool<Obstacle>(48, () => ({
     kind: 'asteroid', x: 0, z: 0, hits: 0, tint: 0, vx: 0, vz: 0, mass: 1, angle: 0, spin: 0,
   }))
@@ -188,6 +191,8 @@ export class World {
   private wreckPassed = false
   /** The old weapon has been taken back, not only passed. */
   wreckTaken = false
+  /** What got the player last time, taken over from the save as the run starts. */
+  rival: Rival | null = null
   /** Packs that lost their captain in this step. */
   private broken: number[] = []
   twists = new Set<TwistKind>()
@@ -354,7 +359,7 @@ export class World {
     return Object.assign(enemy, {
       kind, x, z, dx, dz, speedX: speedX * (this.hard ? hard.speed : 1), age: 0, untilShot: 0.5, tint: 0, frozen: 0,
       coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0,
-      close: false, captain: false, loot: null, slide: 0,
+      close: false, captain: false, loot: null, slide: 0, bounty: 0,
     })
   }
 
@@ -378,8 +383,9 @@ export class World {
     return { x: player.x + heading.x * ahead, z: player.z + heading.z * ahead }
   }
 
-  shoot(from: Point, vx: number, vz: number) {
-    Object.assign(this.shots.spawn(), { x: from.x, z: from.z, vx, vz, life: tuning.shot.lifeTravel, close: false })
+  shoot(from: Point & { kind?: EnemyKind }, vx: number, vz: number) {
+    const { x, z, kind: by = null } = from
+    Object.assign(this.shots.spawn(), { x, z, vx, vz, life: tuning.shot.lifeTravel, close: false, by })
     this.events.push({ type: 'enemyShoot' })
   }
 
@@ -516,9 +522,10 @@ export class World {
     this.breakPacks()
     if (this.ramming) this.ramThrough()
     if (this.safeTravel > 0 || this.safeSeconds > 0) return
-    if (!this.touched()) return
+    const hit = this.touched()
+    if (!hit) return
     if (this.shield) this.breakShield()
-    else this.die('enemy')
+    else this.die('enemy', 'by' in hit ? hit.by : hit.kind)
   }
 
   /** It comes up ahead like any spawn, and going past it counts once. */
@@ -584,7 +591,7 @@ export class World {
     })
   }
 
-  /** Whether anything touches the player. Whatever only just misses fills the clock, once each. */
+  /** What touches the player, if anything does. Whatever only just misses fills the clock, once each. */
   private touched() {
     const nears = (at: Point & { close: boolean }, size: Size) => {
       const gap = gapBetween(this.player, this.size, at, size)
@@ -595,8 +602,8 @@ export class World {
       return gap < 0
     }
     return (
-      this.enemies.some((enemy) => !enemy.slide && leapHeight(enemy) < 0.3 && nears(enemy, enemyStats[enemy.kind])) ||
-      this.shots.some((shot) => nears(shot, tuning.shot))
+      this.enemies.find((enemy) => !enemy.slide && leapHeight(enemy) < 0.3 && nears(enemy, enemyStats[enemy.kind])) ??
+      this.shots.find((shot) => nears(shot, tuning.shot))
     )
   }
 
@@ -830,7 +837,9 @@ export class World {
       recruit(this, enemy)
     }
     if (enemy.captain) this.broken.push(enemy.pack)
-    if (enemy.kind === 'courier') this.take(enemy.loot as WeaponKind | null, enemy)
+    if (enemy.bounty) this.events.push({ type: 'revenge', x: enemy.x, z: enemy.z, coins: enemy.bounty })
+    // A courier come back as the rival carries a power like any captain.
+    if (enemy.kind === 'courier' && !enemy.captain) this.take(enemy.loot as WeaponKind | null, enemy)
     else if (enemy.loot) this.gain(enemy.loot as TwistKind, enemy)
     if (isBoss(enemy.kind)) {
       this.borders.push(this.player.z - tuning.region.nextAhead)
@@ -903,10 +912,10 @@ export class World {
     this.events.push({ type: 'break', x, z, kind, dx, dz, pushX: push.x, pushZ: push.z })
   }
 
-  private die(cause: Death) {
+  private die(cause: Death, by: EnemyKind | null = null) {
     this.death = cause
     this.rush = 0
-    this.events.push({ type: 'death', cause })
+    this.events.push({ type: 'death', cause, by })
     this.break(this.player, this.character, 0, -1, this.velocity)
   }
 }

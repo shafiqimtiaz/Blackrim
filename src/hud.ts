@@ -182,7 +182,7 @@ export class Hud {
 
     this.boss.hidden = !boss
     if (boss && isBoss(boss.kind)) {
-      write(this.bossName, tuning.bosses[boss.kind].name)
+      write(this.bossName, tuning.bosses[boss.kind].name + (boss.bounty ? `, your killer +${boss.bounty}` : ''))
       this.bossHits.style.scale = `${boss.hits / boss.fullHits} 1`
     }
     const safe = running && world.started && world.safeSeconds > 0
@@ -241,17 +241,21 @@ export class Hud {
     const { arsenal, enemies, pickups } = world
     const { offers, view } = this
     let count = 0
-    const label = ({ x, z }: Point, below: number, half: WeaponKind | TwistKind, wrecked = false) => {
+    const label = ({ x, z }: Point, below: number, half: WeaponKind | TwistKind, wrecked = false, bounty = 0) => {
       const at = view.project({ x, z: z + below }, 0)
       const label = (offers.children[count] ?? offers.appendChild(document.createElement('div'))) as HTMLElement
       count++
       const line = makes(world, half, this.save)
       const level = half in tuning.weapons ? arsenal.levels[half as WeaponKind] : 0
       const how = half in tuning.twists && this.save.steals < tuning.captain.hints
-      const key = [half, level, wrecked, how, line?.textContent].join()
+      const key = [half, level, wrecked, bounty, how, line?.textContent].join()
       if (label.dataset.key !== key) {
         label.dataset.key = key
         label.replaceChildren(
+          ...(bounty ? [
+            Object.assign(document.createElement('b'), { textContent: 'Your killer' }),
+            Object.assign(document.createElement('span'), { className: 'how', textContent: `+${bounty}` }),
+          ] : []),
           ...(half in tuning.twists ? explained(tuning.twists[half as TwistKind])
             : [Object.assign(document.createElement('b'), {
               textContent: tuning.weapons[half as WeaponKind].name + (level ? ` ${level + 1}` : ''),
@@ -260,10 +264,13 @@ export class Hud {
           ...(how ? [Object.assign(document.createElement('span'), { className: 'how', textContent: 'Break it, steal it' })] : []),
           ...(line ? [line] : []))
       }
-      label.style.translate = `calc(${at.x * innerWidth}px - 50%) ${at.y * innerHeight}px`
+      // Whole at the edge of the screen, as long as what it belongs to shows.
+      const left = at.x > 0 && at.x < 1 ? `clamp(4px, ${at.x * innerWidth}px - 50%, 100vw - 100% - 4px)` : `calc(${at.x * innerWidth}px - 50%)`
+      label.style.translate = `${left} ${at.y * innerHeight}px`
     }
     enemies.each((enemy) => {
-      if (enemy.loot) label(enemy, enemyStats[enemy.kind].length / 2 + 0.2, enemy.loot)
+      const { loot, bounty, kind } = enemy
+      if (loot) label(enemy, enemyStats[kind].length / 2 + 0.2, loot, false, bounty)
     })
     pickups.each((pickup) => {
       // A whole ship is longer than a weapon.

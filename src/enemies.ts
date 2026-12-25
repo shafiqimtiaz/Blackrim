@@ -48,6 +48,8 @@ export type Enemy = Point & {
   loot: TwistKind | WeaponKind | null
   /** Travel left sliding as a pin, see combos.ts. */
   slide: number
+  /** Coins on the rival's head, which also tells it apart. 0 for everything else. */
+  bounty: number
 }
 
 // The stages of an attack, in `act`.

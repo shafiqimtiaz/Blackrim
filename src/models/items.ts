@@ -147,6 +147,14 @@ export const captainModel = (): Model => hover([
   ...around(4, (a) => part(splinter(0.42, 0.52, 0.66, 0.1).rotateY(a + Math.PI / 4), cream, spin(0.12), 0.9)),
 ])
 
+/** What marks the rival: three dark spikes edged in orange, up the screen from the captain's ring. */
+export const crownModel = (): Model => hover([-1, 0, 1].flatMap((side) => {
+  const tip = side ? 0.76 : 0.86
+  const spike = (half: number, far: number, lift: number) =>
+    plate([[-half, -0.52], [0, -far], [half, -0.52]], 0.04).translate(0, lift, 0).rotateY(-side * 0.55)
+  return [part(spike(0.13, tip + 0.06, 0), accent, {}, 1), part(spike(0.075, tip - 0.04, 0.04), night)]
+}))
+
 /** The power itself, by a captain or on the ship. */
 export const powerModel = (): Model => hover(hand(0.05), halo(0.4, accent))
 
