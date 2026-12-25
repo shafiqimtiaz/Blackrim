@@ -340,7 +340,7 @@ export class Actors {
     dummy.scale.y *= 1 - jolt * 0.14
     const push = Math.hypot(pushX, pushZ)
     if (push > 0.02) dummy.rotateOnWorldAxis(this.axis.set(pushZ / push, 0, -pushX / push), Math.min(0.55, push * 1.6))
-    this.bodies[kind].add(dummy, shade, stride, 1, 1 + windup)
+    this.bodies[kind].add(dummy, shade, stride, 1 + windup, 1 + windup)
     if (frozen > 0) this.encase(enemy)
   }
 
@@ -353,7 +353,7 @@ export class Actors {
     this.dummy.scale.y *= 1 - crouch * windup
     this.dummy.rotateY(turn * windup * windup)
     this.dummy.rotateX(bow * windup)
-    this.bodies[kind].add(this.dummy, tint === plain ? charging.setScalar(1 + windup * 0.6) : tint, stride, 1, 1 + windup)
+    this.bodies[kind].add(this.dummy, tint === plain ? charging.setScalar(1 + windup * 0.6) : tint, stride, 1 + windup, 1 + windup)
   }
 
   /** Cut ice round a frozen body. */

@@ -1,6 +1,6 @@
 import { type Enemy, enemyStats } from './enemies.ts'
 import type { CharacterKind } from './lobby.ts'
-import { bend, fall, shove } from './physics.ts'
+import { bend, fall, gather } from './physics.ts'
 import { turnTowards } from './steer.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
@@ -48,7 +48,7 @@ export function moveBullet(world: World, bullet: Bullet, travel: number) {
   bullet.x += bullet.dx * speed * travel
   bullet.z += bullet.dz * speed * travel
   bullet.life -= travel
-  if (stats.pull) shove(world, bullet, stats.reach, -stats.pull * travel)
+  if (stats.pull) gather(world, bullet, stats.reach, stats.pull * travel)
   if ((stats.lob || stats.pull) && bullet.life <= 0) world.explode(bullet, stats.splash, stats.damage, stats.push)
   return bullet.life > 0 && Math.abs(bullet.z - world.player.z) < tuning.bulletRange
 }
@@ -95,7 +95,7 @@ type Shoot = (kind: BulletKind, angle?: number, across?: number, back?: number) 
 const ring = 8
 /** Each character's volley. `turn` swaps between -1 and 1. It returns one of its main bullets. */
 const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number) => Bullet> = {
-  // Twin barrels line up with the robot's own gun, the others get them beside their attack.
+  // Twin barrels line up with the needle's own gun, the others get them beside their attack.
   needle: (shoot, _, twins) =>
     Array.from({ length: twins + 1 }, (_, i) => shoot('gun', 0, spread(i, twins + 1) * 0.14))[0],
   halo: (shoot) => shoot('disc'),
@@ -138,7 +138,10 @@ const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number)
     shoot('shell', -0.25, -0.2)
     return shoot('shell', 0.25, 0.2)
   },
-  graviton: (shoot) => shoot('well'),
+  graviton: (shoot, turn) => {
+    if (turn > 0) shoot('well')
+    return shoot('gun')
+  },
   trident: (shoot) => {
     for (const across of [-0.5, 0.5]) shoot('gun', 0, across)
     return shoot('gun')
