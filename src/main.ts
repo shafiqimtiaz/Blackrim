@@ -130,6 +130,12 @@ function handle(event: GameEvent) {
     case 'hourglass':
       hud.announce('Echo', 'Your past self fights along')
       break
+    case 'captain':
+      if (save.captainHints >= tuning.captain.hints) break
+      save.captainHints++
+      store(save)
+      hud.announce('Captain ahead', 'Break it and its pack goes too')
+      break
     case 'charged':
       if (save.stopHints >= tuning.tap.hints) break
       save.stopHints++

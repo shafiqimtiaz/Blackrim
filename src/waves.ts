@@ -71,7 +71,7 @@ export class Waves {
     const { obstacles } = tuning
     if (this.wave >= obstacles.fromWave && world.random() < obstacles.chance) this.spawnObstacle(world)
     // A boss gets the space mostly to itself.
-    const packs = this.coming || world.boss ? 1 : 1 + Math.floor(this.wave / waves.extraPackEvery)
+    const packs = this.wave < waves.pairsFromWave || this.coming || world.boss ? 1 : 2
     for (let i = 0; i < packs; i++) this.spawnPack(world, this.pickKind(world))
     const carrier = this.carriers.pop()
     if (carrier) this.spawnPack(world, carrier.kind, carrier.coins)
@@ -125,7 +125,7 @@ export class Waves {
   }
 
   private spawnPack(world: World, kind: CrowdKind, coins = 0) {
-    const { waves, sideStream } = tuning
+    const { waves, sideStream, captain } = tuning
     const { random, player } = world
     const { pack, speed, spacing } = tuning.enemies[kind]
     const count = pack[0] + Math.floor(random() * (pack[1] - pack[0] + 1))
@@ -136,6 +136,7 @@ export class Waves {
     const reach = kind === 'strafer' ? side * sideStream.sideOffset : (random() * 2 - 1) * waves.sideSpread
     const group = ++this.packs
     const place = formations[kind] ?? loose
+    const led = this.wave >= captain.fromWave && count >= captain.packOf && random() < captain.chance
     for (let slot = 0; slot < count; slot++) {
       const { x: across, back } = place(slot, spacing, count)
       let enemy: Enemy
@@ -155,6 +156,8 @@ export class Waves {
         enemy = world.addEnemy(kind, x, player.z - waves.spawnAhead - back, speedX, heading, heading ? 0 : 1)
       }
       Object.assign(enemy, { pack: group, slot, coins })
+      // The last one in, so that the rest are in the way.
+      if (led && slot === count - 1) world.promote(enemy)
     }
   }
 

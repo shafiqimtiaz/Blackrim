@@ -1,5 +1,5 @@
 import {
-  Arsenal, type Bullet, type BulletKind, bulletSize, moveBullet, ricochet, type WeaponKind, weaponKinds,
+  Arsenal, type Bullet, type BulletKind, bulletSize, moveBullet, ricochet, type WeaponKind,
 } from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
@@ -18,7 +18,7 @@ export type ObstacleKind = 'asteroid' | 'fragment' | 'hulk'
 export type Obstacle = Point & {
   kind: ObstacleKind; hits: number; tint: number; vx: number; vz: number; mass: number; angle: number; spin: number
 }
-export type Pickup = Point & { kind: 'coin' | 'weapon' | 'shield' | 'bomb' | 'hourglass' }
+export type Pickup = Point & { kind: 'coin' | 'weapon' | 'shield' | 'bomb' | 'hourglass'; weapon: WeaponKind | null }
 export type Death = 'enemy' | 'hole'
 /** Everything with a body that breaks into shards. */
 export type BodyKind = CharacterKind | EnemyKind | Obstacle['kind']
@@ -51,6 +51,8 @@ export type GameEvent =
   | { type: 'resume' }
   | { type: 'revive' }
   | { type: 'weapon'; weapon: WeaponKind }
+  /** A pack comes in behind a captain. */
+  | { type: 'captain' }
   | { type: 'death'; cause: Death }
   | { type: 'start' }
   | { type: 'poor'; price: number }
@@ -79,10 +81,11 @@ export class World {
   player: Point = { x: 0, z: 0 }
   arsenal = new Arsenal()
   bullets = new Pool<Bullet>(600, () => ({ kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, side: 0, struck: [] }))
-  pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
+  pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0, weapon: null }))
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'shard', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
     frozen: 0, coins: 0, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0, close: false,
+    captain: false,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
   obstacles = new Pool<Obstacle>(48, () => ({
@@ -101,6 +104,8 @@ export class World {
   death: Death | null = null
   /** Cells per second, for show only. */
   velocity: Point = { x: 0, z: 0 }
+  /** Which way the player has been going of late, up to one cell per cell of travel. */
+  heading: Point = { x: 0, z: 0 }
   shield = false
   /** Travel left during which nothing but the black hole can end the run. */
   safeTravel = 0
@@ -121,6 +126,8 @@ export class World {
   /** The start area, until the player crosses the first line. */
   lobby: Lobby | null
   private combo = 0
+  /** Packs that lost their captain in this step. */
+  private broken: number[] = []
   private comboTravel = 0
 
   private pending: Point = { x: 0, z: 0 }
@@ -187,17 +194,21 @@ export class World {
     const steps = Math.ceil(travel / tuning.maxStepTravel)
     for (let i = 0; i < steps && !this.death; i++) {
       this.movePlayer(moveX / steps, moveZ / steps)
+      const settled = Math.min(1, (travel / steps) * 3)
+      this.heading.x += (moveX / travel - this.heading.x) * settled
+      this.heading.z += (moveZ / travel - this.heading.z) * settled
       this.runWorld(travel / steps)
     }
     if (!this.death && !this.lobby && this.stopTravel <= 0) this.moveHole(seconds, travel / seconds)
   }
 
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
-    const { toughFromWave, toughStep } = tuning.waves
+    const { toughFromWave, toughStep, toughMost } = tuning.waves
     const { hits } = enemyStats[kind]
-    const extra = Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep
+    const gift = kind === 'geode' || kind === 'courier'
+    const extra = gift ? 0 : Math.min(toughMost[isBoss(kind) ? 'boss' : 'crowd'], Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep)
     const { hard } = tuning
-    const toughened = hits === 1 ? 1 : Math.round(hits * (1 + extra) * (this.hard ? hard.hits : 1))
+    const toughened = Math.round(hits * (1 + extra) * (this.hard ? hard.hits : 1))
     const enemy = this.enemies.spawn()
     // The pool hands old bodies out again. A bullet that went through the last one has not hit this one.
     this.bullets.each(({ struck }) => {
@@ -207,8 +218,27 @@ export class World {
     return Object.assign(enemy, {
       kind, x, z, dx, dz, speedX: speedX * (this.hard ? hard.speed : 1), age: 0, untilShot: 0.5, tint: 0, frozen: 0,
       coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0,
-      close: false,
+      close: false, captain: false,
     })
+  }
+
+  promote(enemy: Enemy) {
+    const { hits, atLeast } = tuning.captain
+    enemy.captain = true
+    enemy.hits = enemy.fullHits = Math.max(atLeast, enemy.hits * hits)
+    this.events.push({ type: 'captain' })
+  }
+
+  /** Where the player will be when something at this speed gets there from here, if it keeps its course. */
+  foresee(from: Point, speed: number): Point {
+    const { player, heading } = this
+    const { share, most } = tuning.foresight
+    const x = player.x - from.x
+    const z = player.z - from.z
+    const distance = Math.hypot(x, z) || 1
+    const fleeing = (heading.x * x + heading.z * z) / distance
+    const ahead = Math.min(most, distance / Math.max(0.1, speed - fleeing)) * share
+    return { x: player.x + heading.x * ahead, z: player.z + heading.z * ahead }
   }
 
   shoot(from: Point, vx: number, vz: number) {
@@ -315,6 +345,7 @@ export class World {
     })
     this.collect(travel)
     this.landBullets()
+    this.breakPacks()
     if (this.safeTravel > 0 || this.safeSeconds > 0) return
     if (!this.touched()) return
     if (this.shield) this.breakShield()
@@ -372,8 +403,10 @@ export class World {
   }
 
   private collect(travel: number) {
-    const { magnet, magnetSpeedX } = tuning.pickup
+    const { magnetSpeedX } = tuning.pickup
+    let chosen: Point | null = null
     this.pickups.filter((pickup) => {
+      const magnet = pickup.weapon ? tuning.arms.magnet : tuning.pickup.magnet
       const x = this.player.x - pickup.x
       const z = this.player.z - pickup.z
       const distance = Math.hypot(x, z)
@@ -383,13 +416,20 @@ export class World {
         pickup.z += z * pull
       }
       if (!overlaps(this.player, this.size, pickup, tuning.pickup)) return !swallowed(this, pickup)
-      this.take(pickup.kind)
+      this.take(pickup)
+      if (pickup.weapon) chosen = { x: pickup.x, z: pickup.z }
       return false
     })
+    if (chosen) this.dismiss(chosen)
   }
 
-  private take(kind: Pickup['kind']) {
-    if (kind === 'weapon') return this.arm(weaponKinds[Math.floor(this.random() * weaponKinds.length)])
+  /** One of two is all you get: the other goes. */
+  private dismiss({ x, z }: Point) {
+    this.pickups.filter((other) => !other.weapon || Math.hypot(other.x - x, other.z - z) > tuning.arms.apart * 3)
+  }
+
+  private take({ kind, weapon }: Pickup) {
+    if (kind === 'weapon') return this.arm(weapon!)
     if (kind === 'shield') this.shield = true
     if (kind === 'bomb') this.blast(tuning.crates.bombBlast)
     if (kind === 'hourglass') this.echoTravel = tuning.echo.travel
@@ -476,7 +516,7 @@ export class World {
 
   /** The push is a direction and a strength. Heavier enemies move less. */
   damage(target: Enemy | Obstacle, amount: number, push: Point = { x: 0, z: 0 }) {
-    target.hits -= amount
+    target.hits -= 'pushX' in target && this.led(target) ? amount * tuning.captain.share : amount
     target.tint = tuning.hitTintTravel
     if (target.hits > 0) {
       this.events.push({ type: 'hit' })
@@ -500,10 +540,36 @@ export class World {
     this.score += points
     this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points })
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
-    if (enemy.kind === 'courier' || isBoss(enemy.kind)) this.drop('weapon', enemy)
+    if (enemy.captain) this.broken.push(enemy.pack)
+    if (enemy.kind === 'courier' || isBoss(enemy.kind)) this.offerArms(enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
     const { wreckMass, wreckShove } = tuning.collide
     if (isBoss(enemy.kind) || tuning.enemies[enemy.kind].mass >= wreckMass) shove(this, enemy, wreckShove.reach, wreckShove.strength)
+  }
+
+  /** Whether a captain other than itself looks after it. */
+  private led({ pack, captain }: Enemy) {
+    return !captain && this.enemies.some((enemy) => enemy.captain && enemy.pack === pack)
+  }
+
+  private breakPacks() {
+    for (const pack of this.broken) {
+      for (let i = this.enemies.count - 1; i >= 0; i--) {
+        const enemy = this.enemies.items[i]
+        if (enemy.pack === pack) this.damage(enemy, enemy.hits)
+      }
+    }
+    this.broken.length = 0
+  }
+
+  /** Two different weapons side by side, or coins once there is room for nothing more. */
+  private offerArms({ x, z }: Point) {
+    const { apart, coins } = tuning.arms
+    const offers = this.arsenal.offers()
+    const pair = Array.from({ length: Math.min(2, offers.length) }, () =>
+      offers.splice(Math.floor(this.random() * offers.length), 1)[0])
+    pair.forEach((weapon, i) => this.drop('weapon', { x: x + (i - (pair.length - 1) / 2) * 2 * apart, z }, 0, weapon))
+    if (!pair.length) for (let i = 0; i < coins; i++) this.drop('coin', { x, z }, 0.45)
   }
 
   /** An asteroid splits into fragments that fly on the way it was hit. The rest just breaks. */
@@ -527,10 +593,10 @@ export class World {
     Object.assign(this.obstacles.spawn(), { kind, x, z, hits, tint: 0, vx, vz, mass, angle: 0, spin })
   }
 
-  drop(kind: Pickup['kind'], at: Point, scatter = 0) {
+  drop(kind: Pickup['kind'], at: Point, scatter = 0, weapon: WeaponKind | null = null) {
     const x = at.x + (this.random() * 2 - 1) * scatter
     const z = at.z + (this.random() * 2 - 1) * scatter
-    Object.assign(this.pickups.spawn(), { kind, x, z })
+    Object.assign(this.pickups.spawn(), { kind, x, z, weapon })
   }
 
   private break({ x, z }: Point, kind: BodyKind, dx: number, dz: number, push: Point) {

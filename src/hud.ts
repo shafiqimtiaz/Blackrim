@@ -65,6 +65,7 @@ export class Hud {
   private startBest = element('startBest')
   private labels = element('labels')
   private popups = element('popups')
+  private offers = element('offers')
   private banner = element('banner')
   private worldBanner = element('worldBanner')
   private save: Save
@@ -169,6 +170,23 @@ export class Hud {
       flash(this.worldBanner, regions[worldAt(world.player.z)].name)
     }
     this.showLabels(world)
+    this.showOffers(world)
+  }
+
+  /** What each weapon adrift is, so that the two can be weighed up while time stands still. */
+  private showOffers({ pickups, arsenal }: World) {
+    const { offers, view } = this
+    let count = 0
+    pickups.each(({ weapon, x, z }) => {
+      if (!weapon) return
+      const label = (offers.children[count] ?? offers.appendChild(document.createElement('div'))) as HTMLElement
+      count++
+      const level = arsenal.levels[weapon]
+      write(label, `${tuning.weapons[weapon].name}\n${level ? `Level ${level + 1}` : 'New'}`)
+      const at = view.project({ x, z: z + 0.26 }, 0)
+      label.style.translate = `calc(${at.x * innerWidth}px - 50%) ${at.y * innerHeight}px`
+    })
+    while (offers.childElementCount > count) offers.lastElementChild!.remove()
   }
 
   /** Names and prices that stay on their pads as space moves past. */

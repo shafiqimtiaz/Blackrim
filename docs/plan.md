@@ -12,7 +12,7 @@ brand.
 
 ## What stays exactly as it was
 
-Drag, settle time, top speed, how fast the hole follows, and the numbers of every bullet. The Needle, the free starter, has
+Drag, settle time, top speed, how fast the hole follows, and the numbers of every bullet. Any finger can steer, and one takes over from another. The Needle, the free starter, has
 the old hitbox and the old gun, so a run with it plays like the build that felt right.
 
 ## The look
@@ -47,6 +47,19 @@ All of it runs on the player's travel, so it stops when the finger does. The rul
 2. **The echo.** A time crystal brings back your past self. It flies the exact path you flew a moment ago and fires your attack.
 3. **Rewind.** The continue is not a respawn. The pieces of your ship fly back together, once a run, for 10 coins, with 3 s
    of safety.
+
+## Fewer, but harder
+
+A run used to get louder and easier at once: weapons piled up without end, so the screen filled with the player's own fire
+and nothing lived long enough to matter. These rules keep it readable and make it harder.
+
+- **Room for three weapons**, two levels each. A carrier offers two side by side with their names, and taking one takes the
+  other away. Time stands still while you think. A full ship gets coins.
+- **Small packs that think.** Shots and dashes go to where you are heading (`foresee` in `world.ts`), so flying in a straight
+  line is what gets you hit.
+- **Captains.** One of a pack may wear a ring. While it lives the others take half the harm. When it falls they all do.
+- **Bosses** rest less once they are below half.
+- **Quiet wreckage.** Broken pieces go dark at once and are gone within a cell or so. Only heavy bodies send out a wave.
 
 ## The cast
 

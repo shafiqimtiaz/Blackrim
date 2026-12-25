@@ -426,6 +426,8 @@ export class SoundEngine {
         return this.sound('knock', 0.16)
       case 'swallow':
         return this.sound('swallow', 0.16)
+      case 'captain':
+        return this.sound('horn', 0.12)
       case 'close':
         return this.sound('close', 0.22)
       case 'hard':

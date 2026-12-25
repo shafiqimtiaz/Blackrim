@@ -65,6 +65,7 @@ i {
 #vignette,
 #labels,
 #popups,
+#offers,
 #stopped {
   position: fixed;
   inset: 0;
@@ -79,8 +80,20 @@ i {
   opacity: 0;
 }
 #labels,
-#popups {
+#popups,
+#offers {
   overflow: hidden;
+}
+#offers div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 84px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  white-space: pre-line;
 }
 
 /* Names and prices under whatever stands on each spot. */

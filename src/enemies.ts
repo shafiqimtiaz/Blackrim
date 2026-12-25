@@ -40,6 +40,8 @@ export type Enemy = Point & {
   pushZ: number
   /** Already counted as a near miss. */
   close: boolean
+  /** It leads its pack: see `captain` in tuning.ts. */
+  captain: boolean
 }
 
 // The stages of an attack, in `act`.
@@ -148,7 +150,7 @@ function surge(enemy: Enemy, travel: number, share: number, perCell: number, off
 const straight = (_: World, enemy: Enemy, travel: number) => advance(enemy, enemy.speedX, travel)
 
 /**
- * Once ready: winds up facing the player, dashes in a straight line, rests.
+ * Once ready: winds up facing where the player will be, dashes in a straight line, rests.
  * Returns false while it is still stalking, for the kind to do that in its own way.
  */
 function strike(world: World, enemy: Enemy, travel: number, ready: boolean, straightDown = false) {
@@ -161,8 +163,9 @@ function strike(world: World, enemy: Enemy, travel: number, ready: boolean, stra
   enemy.timer -= travel
   if (enemy.act === WINDING) {
     enemy.windup = Math.min(1, 1 - enemy.timer / wind)
-    const x = world.player.x - enemy.x
-    const z = world.player.z - enemy.z
+    const at = world.foresee(enemy, enemy.speedX * speedX)
+    const x = at.x - enemy.x
+    const z = at.z - enemy.z
     const distance = Math.hypot(x, z) || 1
     enemy.dx = straightDown ? 0 : x / distance
     enemy.dz = straightDown ? 1 : z / distance
@@ -197,11 +200,12 @@ function aim(world: World, enemy: Enemy, travel: number) {
   }
   if (enemy.untilShot > wind) return false
   enemy.windup = Math.min(1, 1 - enemy.untilShot / wind)
-  // The barrel follows the player, so the shot leaves where it points.
-  if (!ring) turnTowards(enemy, x, z, barrelTurn * travel)
+  // The barrel follows where the player will be, so the shot leaves where it points.
+  const at = ring ? world.player : world.foresee(enemy, speedX)
+  if (!ring) turnTowards(enemy, at.x - enemy.x, at.z - enemy.z, barrelTurn * travel)
   if (enemy.untilShot > 0) return true
   enemy.untilShot = every
-  const towards = Math.atan2(x, z)
+  const towards = Math.atan2(at.x - enemy.x, at.z - enemy.z)
   // A ring leaves its gap where the player already is.
   const count = ring || 1
   for (let i = 0; i < count; i++) {
