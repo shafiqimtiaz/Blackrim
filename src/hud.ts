@@ -1,4 +1,5 @@
 import { appName } from '../capacitor.config.json'
+import { bookLabel, makes, openBook } from './book.ts'
 import { dares } from './dares.ts'
 import { isBoss } from './enemies.ts'
 import { wayOf } from './journey.ts'
@@ -39,8 +40,9 @@ export function writeNumber(target: HTMLElement, value: number) {
 }
 
 /** Words that drift in, stay a moment and leave. A new one takes its place at once. */
-function flash(target: HTMLElement, title: string, detail = '') {
+function flash(target: HTMLElement, title: string, detail = '', over = '') {
   target.replaceChildren(
+    ...(over ? [Object.assign(document.createElement('em'), { textContent: over })] : []),
     Object.assign(document.createElement('b'), { textContent: title }),
     ...(detail ? [Object.assign(document.createElement('small'), { textContent: detail })] : []),
   )
@@ -79,6 +81,7 @@ export class Hud {
   private breath = element('breath')
   private rung: { count: number; points: number; since: number } | null = null
   private copyLog = element('copyLog')
+  private bookButton = element('bookButton')
   private offers = element('offers')
   private banner = element('banner')
   private worldBanner = element('worldBanner')
@@ -98,6 +101,10 @@ export class Hud {
   constructor(save: Save, view: View, pick: (index: number) => void, swap: () => void) {
     this.cards.forEach((card, i) => card.addEventListener('click', () => pick(i)))
     this.swapButton.addEventListener('click', swap)
+    const book = element('book')
+    this.bookButton.addEventListener('click', () => openBook(book, save))
+    // A drag that scrolls it is no click.
+    book.addEventListener('click', () => (book.hidden = true))
     write(this.swapButton, `Swap for ${tuning.twist.swap} coins`)
     this.save = save
     this.view = view
@@ -117,8 +124,8 @@ export class Hud {
     for (const banner of [this.banner, this.worldBanner]) banner.replaceChildren()
   }
 
-  announce(title: string, detail = '') {
-    flash(this.banner, title, detail)
+  announce(title: string, detail = '', over = '') {
+    flash(this.banner, title, detail, over)
   }
 
   showHint() {
@@ -225,6 +232,8 @@ export class Hud {
     this.countUp()
     this.start.hidden = death !== null || world.started
     this.copyLog.hidden = !lobby || save.log.length < tuning.runLog.offeredFrom
+    this.bookButton.hidden = !lobby
+    write(this.bookButton, bookLabel(save))
     if (!this.start.hidden) {
       this.title.hidden = !lobby
       this.startBest.hidden = !lobby || best === 0
@@ -248,12 +257,13 @@ export class Hud {
     this.showFork(world)
     this.showGate(world)
     this.showOffers(world)
-    this.showTwists(world.choice)
+    this.showTwists(world)
     this.swapButton.hidden = !world.canSwap || save.coins < tuning.twist.swap
   }
 
   /** A pick of twists. Its cards are dead for a moment, so a finger still dragging can't press one. */
-  private showTwists(choice: World['choice']) {
+  private showTwists(world: World) {
+    const { choice } = world
     if (choice === this.shownChoice) return
     this.shownChoice = choice
     this.twists.hidden = !choice
@@ -267,6 +277,9 @@ export class Hud {
       const [name, text] = card.children
       write(name as HTMLElement, tuning.twists[twist].name)
       write(text as HTMLElement, tuning.twists[twist].text)
+      card.querySelector('.makes')?.remove()
+      const line = makes(world, twist, this.save)
+      if (line) card.append(line)
     })
     setTimeout(() => {
       for (const button of [...this.cards, this.swapButton]) button.disabled = false
@@ -274,7 +287,8 @@ export class Hud {
   }
 
   /** What each weapon adrift is, so that the two can be weighed up while time stands still. */
-  private showOffers({ pickups, arsenal }: World) {
+  private showOffers(world: World) {
+    const { pickups, arsenal } = world
     const { offers, view } = this
     let count = 0
     pickups.each(({ kind, weapon, x, z }) => {
@@ -284,7 +298,12 @@ export class Hud {
       const level = arsenal.levels[weapon]
       const wrecked = kind === 'wreck'
       const detail = wrecked ? 'Your last ship' : level ? `Level ${level + 1}` : 'New'
-      write(label, `${tuning.weapons[weapon].name}\n${detail}`)
+      const line = makes(world, weapon, this.save)
+      const key = `${tuning.weapons[weapon].name}\n${detail}${line?.textContent ?? ''}`
+      if (label.dataset.key !== key) {
+        label.dataset.key = key
+        label.replaceChildren(`${tuning.weapons[weapon].name}\n${detail}`, ...(line ? [line] : []))
+      }
       // A whole ship is longer than a weapon.
       const at = view.project({ x, z: z + (wrecked ? 0.45 : 0.26) }, 0)
       label.style.translate = `calc(${at.x * innerWidth}px - 50%) ${at.y * innerHeight}px`
@@ -379,7 +398,8 @@ export class Hud {
       const x = centre > 0 && centre < innerWidth ? inside : centre
       // Nor is one cut off by the bottom while its ship still shows.
       const y = at.y * innerHeight
-      const lowest = innerHeight - label.offsetHeight - (this.copyLog.hidden ? 6 : 48)
+      // Clear of the buttons at the foot.
+      const lowest = innerHeight - label.offsetHeight - 48
       label.style.translate = `calc(${x}px - 50%) ${y < innerHeight + 30 ? Math.min(y, lowest) : y}px`
     }
   }

@@ -15,7 +15,7 @@ import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
 import { palette } from './palette.ts'
-import { moonSize, pointsIn } from './paths.ts'
+import { coldness, moonSize, pointsIn } from './paths.ts'
 import { painted, Troop } from './rig.ts'
 import { hardOpen } from './save.ts'
 import { triangles } from './shape.ts'
@@ -51,8 +51,12 @@ const mooned = new Color(2.6, 1.6, 0.8)
 const lassoLine = new Color(0x70482e)
 const rope = new Color(0x6a6f80)
 const trailIce = new Color(palette.ice).multiplyScalar(0.25)
-/** Room for the lasso's path, the ice and the moon's line. */
-const RIBBONS = 100
+const cometIce = new Color(0x4fa8ff).multiplyScalar(0.6)
+/** A Sulky moon is black: it shows against its own halo and the ring round it. */
+const sulking = new Color(0.04, 0.03, 0.05)
+const sulkRing = new Color(palette.accent)
+/** Room for the lasso's path, the ice, and the moon's line and ring. */
+const RIBBONS = 140
 /** How each boss gathers itself, at a full wind-up. A turn goes all the way round, so it ends where it began. */
 const POSES: Record<BossKind, { crouch?: number; bow?: number; swell?: number; shake?: number; turn?: number }> = {
   maul: { crouch: 0.3, swell: 0.08, shake: 0.03 },
@@ -335,6 +339,8 @@ export class Actors {
     // A carrier drifts from side to side with its nose held, or it would waddle.
     const yaw = kind === 'courier' || kind === 'geode' ? 0 : Math.atan2(enemy.dx, enemy.dz)
     const dummy = this.carry(kind, enemy, yaw, stride)
+    // A pin reels as it slides.
+    if (enemy.slide) dummy.rotation.y += enemy.slide * 14
 
     // Banking into turns.
     let posture = this.postures.get(enemy)
@@ -386,13 +392,19 @@ export class Actors {
         this.ribbon(trail[i - 1], trail[i], width, color)
       }
     }
-    if (twists.has('coldTrail')) path(tuning.twists.coldTrail.length, tuning.twists.coldTrail.width * 0.45, trailIce)
+    const comet = world.combos.has('comet')
+    if (twists.has('coldTrail')) {
+      path(coldness(world).length, tuning.twists.coldTrail.width * (comet ? 0.55 : 0.45), comet ? cometIce : trailIce)
+    }
     if (twists.has('lasso')) path(tuning.twists.lasso.length, 0.025, lassoLine)
     if (moon) {
       this.ribbon(player, moon, 0.02, rope)
-      this.stand(moon, 0, 0, 1, moonSize(moon) / tuning.obstacles.asteroid.width).rotation.set(travel, travel * 2, 0)
-      this.rest.moon.add(this.dummy, mooned, travel)
-      this.glows.add(moon.x, 0, moon.z, moonSize(moon) * 1.6, palette.accent, 0.5)
+      this.stand(moon, 0, 0, 1, moonSize(moon, world.combos) / tuning.obstacles.asteroid.width).rotation.set(travel, travel * 2, 0)
+      const dark = world.combos.has('darkMoon')
+      const across = moonSize(moon, world.combos)
+      this.rest.moon.add(this.dummy, dark ? sulking : mooned, travel)
+      this.glows.add(moon.x, 0, moon.z, across * (dark ? 2.6 : 1.6), palette.accent, dark ? 1.3 : 0.5)
+      if (dark) this.circle(moon, across * 0.8, 0.035, sulkRing)
     }
     this.ribbons.visible = this.ribbons.count > 0
     this.ribbons.instanceMatrix.needsUpdate = true
@@ -404,11 +416,24 @@ export class Actors {
       this.glows.add(player.x, 0.05, player.z, 0.2 + gathered * 0.4, palette.needle, gathered)
     }
     if (!world.ramming) return
+    if (comet) {
+      this.glows.add(player.x, 0.05, player.z, 1.7, palette.ice, 1.1)
+      this.circle(player, Math.max(size.width, size.length) / 2 + 0.16, 0.05, cometIce)
+    }
     // Just past the nose and over it, or the hull would hide the light.
     const nose = size.length / 2 + 0.06
     const [x, z] = [player.x + Math.sin(aim) * nose, player.z - Math.cos(aim) * nose]
     this.glows.add(x, FLIGHT + 0.25, z, 0.8, palette.flame, 3)
     this.glows.add(x, FLIGHT + 0.25, z, 0.34, palette.needle, 3)
+  }
+
+  private circle({ x, z }: Point, radius: number, width: number, color: Color) {
+    const sides = 12
+    const at = (i: number) => {
+      const angle = (i / sides) * Math.PI * 2
+      return { x: x + Math.sin(angle) * radius, z: z + Math.cos(angle) * radius }
+    }
+    for (let i = 0; i < sides; i++) this.ribbon(at(i), at(i + 1), width, color)
   }
 
   /** One strip from a spot to the next. */
@@ -445,7 +470,7 @@ export class Actors {
     world.bullets.each((bullet) => {
       poseBullet(this.stand(bullet, 0, bullet.dx, bullet.dz), bullet)
       const weighty = bullet.power > 1
-      if (weighty) this.dummy.scale.multiplyScalar(1 + Math.min(3, bullet.power - 1) * 0.3)
+      if (weighty) this.dummy.scale.multiplyScalar((1 + Math.min(3, bullet.power - 1) * 0.3) * bullet.grown)
       this.bullets[bullet.kind].add(this.dummy, weighty ? heavy : quiet, travel, 1, weighty ? 1 : 0.5)
     })
     world.shots.each((shot) => this.rest.shot.add(this.stand(shot), plain, travel))

@@ -77,9 +77,18 @@
       <h1 id="title"></h1>
       <p id="prompt"></p>
       <p id="startBest" hidden></p>
-      <button id="copyLog" type="button" hidden>Copy run log</button>
+      <div id="foot">
+        <button id="bookButton" type="button" hidden></button>
+        <button id="copyLog" type="button" hidden>Copy run log</button>
+      </div>
     </div>
     <p id="hint" hidden>Tap to stop time</p>
+
+    <section id="book" aria-labelledby="bookTitle" hidden>
+      <h2 id="bookTitle">Combos</h2>
+      <ul></ul>
+      <p>Tap to close</p>
+    </section>
 
     <section id="gameover" aria-label="Run over" hidden>
       <div id="result">

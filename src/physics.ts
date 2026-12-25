@@ -128,7 +128,7 @@ export function collide(world: World) {
       const other = obstacles.items[j]
       if (overlaps(rock, size, other, tuning.obstacles[other.kind])) bounce(rock, other)
     }
-    const enemy = enemies.find((enemy) => overlaps(rock, size, enemy, enemyStats[enemy.kind]))
+    const enemy = enemies.find((enemy) => !enemy.slide && overlaps(rock, size, enemy, enemyStats[enemy.kind]))
     if (!enemy) continue
     if (isBoss(enemy.kind)) {
       world.damage(rock, rock.hits, { x: enemy.dx, z: enemy.dz })
@@ -143,9 +143,9 @@ export function collide(world: World) {
   }
   for (let i = enemies.count - 1; i >= 0; i--) {
     const enemy = enemies.items[i]
-    if (i >= enemies.count || isBoss(enemy.kind) || Math.hypot(enemy.pushX, enemy.pushZ) < thrown) continue
+    if (i >= enemies.count || enemy.slide || isBoss(enemy.kind) || Math.hypot(enemy.pushX, enemy.pushZ) < thrown) continue
     const size = enemyStats[enemy.kind]
-    const other = enemies.find((it) => it !== enemy && !isBoss(it.kind) && overlaps(enemy, size, it, enemyStats[it.kind]))
+    const other = enemies.find((it) => it !== enemy && !it.slide && !isBoss(it.kind) && overlaps(enemy, size, it, enemyStats[it.kind]))
     if (!other) continue
     const met = bumpEnemy(enemy, (a) => bumpEnemy(other, (b) => bounce(a, b)))
     if (met < thrown) continue

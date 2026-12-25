@@ -196,6 +196,40 @@ async function copyLog(page: any, scope: string, { tap, shot }: any) {
   check(scope, 'copying does not steer', after.x === before.x && after.z === before.z && after.lobby)
 }
 
+/** The book of combos opens from the start screen, scrolls under a finger, shuts with a tap and never steers. */
+async function book(page: any, scope: string, { touch, up, tap, shot }: any) {
+  const panel = page.locator('#book')
+  const button = page.locator('#bookButton')
+  const spot = async (locator: any) => {
+    const box = (await locator.boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  check(scope, 'the start screen offers the book', /^Combos \d\/8$/.test((await button.textContent()) ?? ''))
+  await page.evaluate(() => (window as any).save.found.push('pins'))
+  const before = await read(page)
+  await tap(await spot(button))
+  await panel.waitFor()
+  await shot('book')
+  const [tall, seen] = await panel.evaluate((element: HTMLElement) => [element.scrollHeight, element.clientHeight])
+  if (tall > seen) {
+    const from = { x: 180, y: seen * 0.8 }
+    await touch('touchStart', [from])
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', [{ x: from.x, y: from.y - i * 25 }])
+      await nextFrame(page)
+    }
+    await up()
+    await page.waitForTimeout(600)
+    const scrolled: number = await panel.evaluate((element: HTMLElement) => element.scrollTop)
+    check(scope, 'a finger scrolls the book, which stays open', scrolled > 20 && (await panel.isVisible()), `${scrolled} of ${tall - seen}`)
+    await shot('book-scrolled')
+  }
+  await tap({ x: 40, y: 200 })
+  await panel.waitFor({ state: 'hidden' })
+  const after = await read(page)
+  check(scope, 'a tap shuts the book, and none of it steered', after.x === before.x && after.z === before.z && after.lobby)
+}
+
 /** A button by its accessible name, when the page has it. The buttons are still being added, so none is required. */
 async function optionalButton(page: any, name: RegExp) {
   const button = page.getByRole('button', { name })
@@ -356,6 +390,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   await page.waitForTimeout(300)
   await shot('restarted')
   await copyLog(page, scope, { tap, shot })
+  await book(page, scope, { touch, up, tap, shot })
   await drag(0, -60)
   await settle(page)
   const second = await read(page)

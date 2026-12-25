@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bulletKinds, weaponKinds } from './arsenal.ts'
+import { bulletKinds, type WeaponKind, weaponKinds } from './arsenal.ts'
 import { bossKinds } from './bosses.ts'
+import { comboKinds, formCombos } from './combos.ts'
 import { Tally } from './dares.ts'
 import { crowdKinds } from './enemies.ts'
 import { characterKinds, type CharacterKind } from './lobby.ts'
 import { seeded } from './random.ts'
 import { newSave } from './save.ts'
 import { tuning } from './tuning.ts'
+import type { TwistKind } from './twists.ts'
 import { type Point, World } from './world.ts'
 import { worldKinds } from './worlds.ts'
 
@@ -28,6 +30,7 @@ const coverage = {
   events: new Set<string>(),
   dares: new Set<string>(),
   bullets: new Set<string>(),
+  combos: new Set<string>(),
 }
 
 function nearestThreat(world: World): Point | undefined {
@@ -138,6 +141,16 @@ function play(kind: CharacterKind, seed: number) {
   // Arm about half the weapons, so the bullets of every kind get fired over a group of runs.
   for (const weapon of weaponKinds) if (random() < 0.5) world.arm(weapon)
 
+  // And both halves of two combos, each in turn over the group.
+  const first = characterKinds.indexOf(kind) * 2
+  for (const combo of [first, first + 1]) {
+    for (const half of tuning.combos[comboKinds[combo % comboKinds.length]].halves) {
+      if ((weaponKinds as string[]).includes(half)) world.arm(half as WeaponKind)
+      else world.twists.add(half as TwistKind)
+    }
+  }
+  formCombos(world)
+
   const label = `${kind} seed ${seed}`
   const state = { score: 0, fullFor: {} as Record<string, number> }
   const save = newSave()
@@ -166,6 +179,7 @@ function play(kind: CharacterKind, seed: number) {
     if (frames % FRAMES_PER_SECOND === 0) checkSecond(world, state, label)
     assert.ok(frames < FRAME_LIMIT, `${label} stopped before the goal`)
   }
+  world.combos.forEach((combo) => coverage.combos.add(combo))
   assertFinite(`${label} dares`, tally.best)
   assert.equal(new Set(save.won).size, save.won.length, `${label} a ship won twice`)
 }
@@ -183,6 +197,7 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
   const missing = [
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
+    ...comboKinds.filter((kind) => !coverage.combos.has(kind)),
     ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath', 'bait', 'lasso', 'gate', 'prize'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
     // What a run that never loses and never turns back still meets. Breaths come from elsewhere.

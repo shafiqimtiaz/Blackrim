@@ -184,6 +184,12 @@ export class View {
         case 'twist':
           this.effects.ring(player, palette.accent, 1.6, true)
           break
+        case 'combo':
+          this.addShake(0.3)
+          this.effects.ring(player, palette.accent, 2.8, true)
+          this.effects.ring(player, palette.rim, 1.6, true)
+          this.effects.flash(player, 1.2)
+          break
         case 'death':
           this.addShake(0.8)
           this.breaking = true

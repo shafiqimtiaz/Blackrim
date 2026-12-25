@@ -1,4 +1,5 @@
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
+import type { ComboKind } from './combos.ts'
 import type { CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
 import type { Death, World } from './world.ts'
@@ -43,11 +44,13 @@ export type Save = {
   regions: WorldKind[]
   lastStart: WorldKind | null
   log: Run[]
+  /** Combos ever made. */
+  found: ComboKind[]
 }
 
 export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'needle', won: ['needle'], giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
-  wreck: null, regions: [], lastStart: null, log: [],
+  wreck: null, regions: [], lastStart: null, log: [], found: [],
 })
 
 /** Characters from older builds, and who took their place. */
@@ -70,6 +73,7 @@ export function read(stored: string | null): Save {
   }
   save.character = current(save.character)
   save.regions = save.regions.filter((kind) => worldKinds.includes(kind))
+  save.found = save.found.filter((kind) => Object.hasOwn(tuning.combos, kind))
   const { wreck } = save
   if (wreck) {
     save.wreck = Object.hasOwn(tuning.weapons, wreck.weapon) ? { ...wreck, character: current(wreck.character) } : null

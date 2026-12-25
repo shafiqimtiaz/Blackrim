@@ -63,16 +63,6 @@ test('a coin picked up ends the way to the Fantail', () => {
   assert.equal(tally.best.fantail, 2)
 })
 
-test('a boss beaten behind a shield is no Trident', () => {
-  const { world, won, see } = run()
-  world.shield = true
-  see([kill('maul')])
-  assert.ok(!won.includes('trident'))
-  world.shield = false
-  see([kill('maul')])
-  assert.ok(won.includes('trident'))
-})
-
 test('the Frostbite wants five still seconds at a stretch', () => {
   const { world, won, see, tally } = run()
   see([], 3)

@@ -2,7 +2,8 @@ import {
   Arsenal, type Bullet, type BulletKind, bulletSize, ricochet, type WeaponKind,
 } from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
-import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
+import { bowl, type ComboKind, formCombos, strikePins } from './combos.ts'
+import { type CrowdKind, type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import { crossFork, type Fork, openFork } from './journey.ts'
 import { type Gate, rushTravel, updateGate } from './gates.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
@@ -12,7 +13,8 @@ import type { Wreck } from './save.ts'
 import { tuning } from './tuning.ts'
 import { freezeOnTrail, layTrail, type Moon, moveMoon } from './paths.ts'
 import {
-  type Ally, defect, flyBullet, moveAlly, movePup, offerTwists, pickAt, throwUp, turnCoats, twistPool, type TwistKind,
+  type Ally, defect, flyBullet, moveAlly, movePup, offerTwists, pickAt, recruit, returns, throwUp, turnCoats, twistPool,
+  type TwistKind,
 } from './twists.ts'
 import { Waves } from './waves.ts'
 import { type WorldKind, worldKinds } from './worlds.ts'
@@ -81,6 +83,8 @@ export type GameEvent =
   /** A pick of twists opens. */
   | { type: 'choice' }
   | { type: 'twist'; twist: TwistKind }
+  /** Two halves have fused. */
+  | { type: 'combo'; combo: ComboKind }
   /** The hole throws rocks back from here on its rim. */
   | { type: 'throwUp'; x: number; z: number }
   /** The path has closed on itself. */
@@ -110,13 +114,13 @@ export class World {
   player: Point = { x: 0, z: 0 }
   arsenal = new Arsenal()
   bullets = new Pool<Bullet>(600, () => ({
-    kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, side: 0, power: 1, back: false, struck: [],
+    kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, side: 0, power: 1, back: false, struck: [], mate: false, again: 0, grown: 1,
   }))
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0, weapon: null }))
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'shard', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
     frozen: 0, coins: 0, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0, close: false,
-    captain: false,
+    captain: false, slide: 0,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
   obstacles = new Pool<Obstacle>(48, () => ({
@@ -183,6 +187,11 @@ export class World {
   /** Packs that lost their captain in this step. */
   private broken: number[] = []
   twists = new Set<TwistKind>()
+  combos = new Set<ComboKind>()
+  /** How often what is launched now comes back, see Windbag. */
+  swings = 0
+  /** The last enemies the hole ate, for it to spit up again. */
+  meals: CrowdKind[] = []
   /** While this is open time stands still. */
   choice: TwistKind[] | null = null
   /** Picks earned and not yet opened. */
@@ -248,6 +257,11 @@ export class World {
   /** Fast enough to break a light enemy by flying into it. */
   get ramming() {
     return this.twists.has('ram') && Math.hypot(this.velocity.x, this.velocity.z) > tuning.twists.ram.speed
+  }
+
+  /** A Snowball at full speed, which nothing but a boss stops. */
+  get unstoppable() {
+    return this.combos.has('comet') && this.ramming && this.stopTravel <= 0
   }
 
   /** How many regions lie behind a place. */
@@ -368,7 +382,7 @@ export class World {
     return Object.assign(enemy, {
       kind, x, z, dx, dz, speedX: speedX * (this.hard ? hard.speed : 1), age: 0, untilShot: 0.5, tint: 0, frozen: 0,
       coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0,
-      close: false, captain: false,
+      close: false, captain: false, slide: 0,
     })
   }
 
@@ -401,7 +415,7 @@ export class World {
     const bullet = this.bullets.spawn()
     const { life } = tuning.bullets[kind]
     const [dx, dz] = [Math.sin(angle), -Math.cos(angle)]
-    Object.assign(bullet, { kind, x, z, dx, dz, life, side: 0, power: this.power, back: false })
+    Object.assign(bullet, { kind, x, z, dx, dz, life, side: 0, power: this.power, back: false, mate: false, again: returns(kind) ? this.swings : 0, grown: 1 })
     bullet.struck.length = 0
     return bullet
   }
@@ -424,6 +438,7 @@ export class World {
     this.still = 0
     this.safeTravel = Math.max(this.safeTravel, tuning.twist.safeTravel)
     this.events.push({ type: 'twist', twist })
+    formCombos(this)
     if (twist === 'loan') {
       this.loaned = tuning.twists.loan.picks
       this.picks += this.loaned
@@ -462,12 +477,16 @@ export class World {
   }
 
   /** Reports it gone and returns false, to end a filter with. */
-  swallow({ x, z, kind }: Enemy | Obstacle) {
+  swallow({ x, z, kind }: Enemy | Obstacle, times = 1) {
     this.events.push({ type: 'swallow', x, z, kind })
     // What it threw up and gets back doesn't count, or it would feed itself.
     if (this.twists.has('overfed') && kind !== 'fragment') this.eaten++
+    if (this.twists.has('overfed') && kind in tuning.enemies) {
+      this.meals.push(kind as CrowdKind)
+      if (this.meals.length > tuning.combos.spatBack.most) this.meals.shift()
+    }
     if (this.twists.has('bait') && kind in tuning.enemies) {
-      const points = this.earn(enemyStats[kind as EnemyKind].points)
+      const points = this.earn(enemyStats[kind as EnemyKind].points * times)
       this.events.push({ type: 'bait', x, z, points })
     }
     return false
@@ -482,13 +501,15 @@ export class World {
     const from = { ...this.player }
     this.player.x += x
     const beside = this.obstacleAt(this.player, this.size)
-    if (beside) {
+    if (beside && this.unstoppable) this.damage(beside, Infinity)
+    else if (beside) {
       this.player.x = from.x
       if (this.stopTravel <= 0) lean(beside, x, 0)
     }
     this.player.z += z
     const ahead = this.obstacleAt(this.player, this.size)
-    if (ahead) {
+    if (ahead && this.unstoppable) this.damage(ahead, Infinity)
+    else if (ahead) {
       this.player.z = from.z
       if (this.stopTravel <= 0) lean(ahead, 0, z)
     }
@@ -526,6 +547,7 @@ export class World {
       if (!moveObstacle(this, obstacle, travel)) return this.swallow(obstacle)
       return Math.hypot(obstacle.x - this.player.x, obstacle.z - this.player.z) < tuning.waves.lostBeyond
     })
+    if (this.combos.has('pins')) strikePins(this)
     if (this.eaten >= tuning.twists.overfed.every) {
       this.eaten = 0
       throwUp(this)
@@ -605,10 +627,17 @@ export class World {
   private ramThrough() {
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const enemy = this.enemies.items[i]
-      if (isBoss(enemy.kind) || tuning.enemies[enemy.kind].mass > tuning.twists.ram.mass) continue
+      if (isBoss(enemy.kind) || (!this.unstoppable && tuning.enemies[enemy.kind].mass > tuning.twists.ram.mass)) continue
       if (!overlaps(this.player, this.size, enemy, enemyStats[enemy.kind])) continue
       this.damage(enemy, Infinity, { x: this.velocity.x / 3, z: this.velocity.z / 3 })
     }
+    // A boss's shots can still stop it.
+    if (!this.unstoppable || this.boss) return
+    this.shots.filter((shot) => {
+      if (!overlaps(this.player, this.size, shot, tuning.shot)) return true
+      this.events.push({ type: 'spark', x: shot.x, z: shot.z, from: 'player' })
+      return false
+    })
   }
 
   /** Whether anything touches the player. Whatever only just misses fills the clock, once each. */
@@ -622,7 +651,7 @@ export class World {
       return gap < 0
     }
     return (
-      this.enemies.some((enemy) => leapHeight(enemy) < 0.3 && nears(enemy, enemyStats[enemy.kind])) ||
+      this.enemies.some((enemy) => !enemy.slide && leapHeight(enemy) < 0.3 && nears(enemy, enemyStats[enemy.kind])) ||
       this.shots.some((shot) => nears(shot, tuning.shot))
     )
   }
@@ -754,6 +783,7 @@ export class World {
   arm(weapon: WeaponKind) {
     this.arsenal.add(weapon, this.player)
     this.events.push({ type: 'weapon', weapon })
+    formCombos(this)
   }
 
   private landBullets() {
@@ -767,15 +797,21 @@ export class World {
       for (;;) {
         const target =
           this.enemies.find(
-            (enemy) => overlaps(bullet, size, enemy, enemyStats[enemy.kind]) && !bullet.struck.includes(enemy),
+            (enemy) => !enemy.slide && overlaps(bullet, size, enemy, enemyStats[enemy.kind]) && !bullet.struck.includes(enemy),
           ) ?? this.obstacleAt(bullet, size)
         if (!target) return true
         this.events.push({ type: 'spark', x: bullet.x, z: bullet.z, from: bullet.kind })
         if ('frozen' in target && stats.freeze) this.freeze(target, stats.freeze)
         const push = { x: bullet.dx * stats.push, z: bullet.dz * stats.push }
         if (stats.splash) this.explode(bullet, stats.splash, damage, stats.push)
-        else this.damage(target, damage * shotShare(target, bullet), push)
+        else this.damage(target, damage * shotShare(target, bullet), push, stats.freeze > 0)
+        if (bullet.mate && 'frozen' in target) recruit(this, target)
         if (stats.splash || !('frozen' in target)) return false
+        // A Windbag's volley goes through them all, to come back.
+        if (bullet.again) {
+          bullet.struck.push(target)
+          continue
+        }
         if (stats.bounces) return ricochet(this, bullet, target)
         const light = !isBoss(target.kind) && tuning.enemies[target.kind].mass < stats.through
         if (!stats.pierce && !light) return false
@@ -806,8 +842,13 @@ export class World {
     shove(this, point, radius * tuning.collide.blastReach, push)
   }
 
-  /** The push is a direction and a strength. Heavier enemies move less. */
-  damage(target: Enemy | Obstacle, amount: number, push: Point = { x: 0, z: 0 }) {
+  /** The push is a direction and a strength. Heavier enemies move less. A cold blow leaves a frozen one where it is. */
+  damage(target: Enemy | Obstacle, amount: number, push: Point = { x: 0, z: 0 }, cold = false) {
+    if ('pushX' in target) {
+      // A pin is past harming: it breaks where it stops.
+      if (target.slide) return
+      if (this.combos.has('pins') && !cold && target.frozen > 0 && !isBoss(target.kind)) return bowl(this, target, push)
+    }
     target.hits -= 'pushX' in target && this.led(target) ? amount * tuning.captain.share : amount
     target.tint = tuning.hitTintTravel
     if (target.hits > 0) {

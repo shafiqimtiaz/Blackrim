@@ -3,9 +3,11 @@ import { test } from 'node:test'
 import type { Bullet } from './arsenal.ts'
 import { Flight } from './flight.ts'
 import { characterKinds } from './lobby.ts'
+import { type ComboKind, comboKinds, formCombos } from './combos.ts'
 import { newSave, payRewind } from './save.ts'
 import { tuning } from './tuning.ts'
 import { type TwistKind, twistKinds } from './twists.ts'
+import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import type { World } from './world.ts'
 
 const FRAME = 1 / 60
@@ -96,12 +98,23 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   }
 }
 
+/** Both halves of each, through the flight, so that the replay gets them too. */
+function fuse(flight: Flight, kinds: ComboKind[]) {
+  flight.do((world) => {
+    for (const half of kinds.flatMap((kind) => tuning.combos[kind].halves)) {
+      if ((weaponKinds as string[]).includes(half)) world.arm(half as WeaponKind)
+      else world.twists.add(half as TwistKind)
+    }
+    formCombos(world)
+  })
+}
+
 const stateOf = (world: World) => {
   const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
-  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, choice, picks, marks, rested, aim, trail, moon } = world
+  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, choice, picks, marks, rested, aim, trail, moon, combos, meals } = world
   return structuredClone({
     route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath,
-    bestBreath, choice, picks, marks, rested, aim, trail, moon, gate, gateDue, rush,
+    bestBreath, choice, picks, marks, rested, aim, trail, moon, gate, gateDue, rush, combos, meals,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
@@ -129,6 +142,22 @@ test('the replay ends exactly as the run did, and starts no further back than it
   assert.ok(long > 5, `only ${long} long runs`)
   assert.ok(forked > 5, `only ${forked} runs took every fork`)
   assert.deepEqual([...met].sort(), [...twistKinds, 'breath', 'gate', 'prize'].sort())
+})
+
+test('the replay of runs with combos ends exactly as the run did', () => {
+  const made = new Set<string>()
+  for (let seed = 1; seed <= 8; seed++) {
+    const save = newSave()
+    save.won = [...characterKinds]
+    const flight = new Flight(save, seed)
+    // Two or three at once, and every one in some run.
+    fuse(flight, [comboKinds[seed - 1], comboKinds[seed % comboKinds.length], comboKinds[(seed + 2) % comboKinds.length]])
+    fly(flight, seed % 2 ? seed : 0)
+    flight.world.combos.forEach((kind) => made.add(kind))
+    while (flight.replaying) flight.play(FRAME)
+    assert.deepEqual(stateOf(flight.past), stateOf(flight.world))
+  }
+  assert.equal(made.size, comboKinds.length)
 })
 
 test('a replay costs nothing, and a rewind goes on from its end', () => {
