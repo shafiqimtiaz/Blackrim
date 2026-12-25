@@ -31,14 +31,14 @@ export function writeNumber(target: HTMLElement, value: number) {
   target.replaceChildren(...[...text].map((digit) => Object.assign(document.createElement('i'), { textContent: digit })))
 }
 
-/** A plate that drops in, stays a moment and leaves. A new one takes its place at once. */
+/** Words that drift in, stay a moment and leave. A new one takes its place at once. */
 function flash(target: HTMLElement, title: string, detail = '') {
   target.replaceChildren(
-    Object.assign(document.createElement('b'), { className: target.id === 'worldBanner' ? 'tin card' : 'tin', textContent: title }),
+    Object.assign(document.createElement('b'), { textContent: title }),
     ...(detail ? [Object.assign(document.createElement('small'), { textContent: detail })] : []),
   )
   target.getAnimations().forEach((animation) => animation.cancel())
-  const slide = still.matches ? ['0 0', '0 0', '0 0', '0 0'] : ['-24px 0', '0 0', '0 0', '24px 0']
+  const slide = still.matches ? ['0 0', '0 0', '0 0', '0 0'] : ['-12px 0', '0 0', '0 0', '12px 0']
   target.animate({ opacity: [0, 1, 1, 0], translate: slide, offset: [0, 0.12, 0.85, 1] }, { duration: 1700 })
 }
 
@@ -76,6 +76,8 @@ export class Hud {
     this.save = save
     this.view = view
     write(this.title, appName)
+    // The title is sized by its length, so a new name still fits on one line.
+    this.title.style.setProperty('--letters', String(appName.length))
   }
 
   reset() {
@@ -100,7 +102,7 @@ export class Hud {
     const popup = Object.assign(document.createElement('div'), { className: 'popup', textContent: text })
     popup.style.left = `${x * 100}%`
     popup.style.top = `${y * 100}%`
-    popup.style.borderColor = color
+    popup.style.color = color
     popup.addEventListener('animationend', () => popup.remove())
     this.popups.append(popup)
   }
@@ -152,8 +154,8 @@ export class Hud {
       this.startBest.hidden = !lobby || best === 0
       write(this.startBest, `Best ${best}`)
       write(this.prompt, lobby
-        ? 'Drag to fly. Lift and time stops'
-        : `Drag to carry on. Safe for ${tuning.revive.safeSeconds} seconds`)
+        ? 'Drag to fly. Lift and time stops.'
+        : `Drag to carry on. Safe for ${tuning.revive.safeSeconds} seconds.`)
     }
 
     if (running && stretchAt(world.player.z) > this.stretch) {
@@ -194,12 +196,15 @@ export class Hud {
       label.classList.toggle('locked', pad.kind === 'hard' && !hardOpen(this.save))
       const width = character ? column : 92
       label.style.width = `${width}px`
-      const at = view.project({ x: pad.x, z: pad.z + (character ? (character.length * tuning.lobby.shelfSize) / 2 + 0.06 : 0.2) }, 0)
+      const at = view.project({ x: pad.x, z: pad.z + (character ? (character.length * tuning.lobby.shelfSize) / 2 + 0.06 : pad.kind === 'hard' ? 0.16 : 0.24) }, 0)
       // A label at the edge slides in rather than being cut off.
       const centre = at.x * innerWidth
       const inside = Math.max(width / 2, Math.min(innerWidth - width / 2, centre))
       const x = centre > 0 && centre < innerWidth ? inside : centre
-      label.style.translate = `calc(${x}px - 50%) ${at.y * innerHeight}px`
+      // Nor is one cut off by the bottom while its ship still shows.
+      const y = at.y * innerHeight
+      const lowest = innerHeight - lines.length * 16 - 6
+      label.style.translate = `calc(${x}px - 50%) ${y < innerHeight + 30 ? Math.min(y, lowest) : y}px`
     }
   }
 

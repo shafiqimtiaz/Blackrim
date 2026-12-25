@@ -12,25 +12,33 @@ async function picture(scene: Blob, score: number, character: string): Promise<H
   const context = canvas.getContext('2d')!
   context.drawImage(image, 0, 0)
   const unit = image.width / 100
-  const shade = context.createLinearGradient(0, 0, 0, unit * 70)
-  shade.addColorStop(0, 'rgba(11, 31, 39, 0.92)')
-  shade.addColorStop(1, 'rgba(11, 31, 39, 0)')
-  context.fillStyle = shade
-  context.fillRect(0, 0, image.width, unit * 70)
   const style = getComputedStyle(document.documentElement)
-  const display = style.getPropertyValue('--display')
-  const body = style.getPropertyValue('--body')
-  const [glint, cream, mint] = ['--glint', '--cream', '--mint'].map((name) => style.getPropertyValue(name))
-  await Promise.all([document.fonts.load(`40px ${display}`), document.fonts.load(`600 40px ${body}`)])
+  const [black, ink, dim, accent, display, body] = ['--black', '--ink', '--dim', '--accent', '--display', '--text']
+    .map((name) => style.getPropertyValue(name))
+  const shade = context.createLinearGradient(0, 0, 0, unit * 80)
+  shade.addColorStop(0.55, `${black}f0`)
+  shade.addColorStop(1, `${black}00`)
+  context.fillStyle = shade
+  context.fillRect(0, 0, image.width, unit * 80)
+  await Promise.all(
+    [`300 40px ${display}`, `600 40px ${display}`, `500 40px ${body}`].map((font) => document.fonts.load(font)),
+  )
   context.textAlign = 'center'
-  const line = (text: string, y: number, color: string, font: string) => {
+  const line = (text: string, y: number, color: string, weight: number, size: number, family: string, tracking = 0) => {
     context.fillStyle = color
-    context.font = font
+    context.letterSpacing = `${tracking * size * unit}px`
+    context.font = `${weight} ${size * unit}px ${family}`
+    // A long name shrinks to the width rather than running off it.
+    const wide = context.measureText(text).width
+    if (wide > 90 * unit) context.font = `${weight} ${(size * unit * 90 * unit) / wide}px ${family}`
     context.fillText(text, image.width / 2, y * unit)
   }
-  line(NAME, 13, glint, `${8 * unit}px ${display}`)
-  line(String(score), 33, cream, `${17 * unit}px ${display}`)
-  line(`as the ${character}`, 41, mint, `600 ${5.5 * unit}px ${body}`)
+  line(NAME.toUpperCase(), 14, ink, 300, 9, display, 0.12)
+  context.fillStyle = accent
+  context.fillRect(image.width / 2 - 5 * unit, 18.5 * unit, 10 * unit, 0.4 * unit)
+  line(String(score), 46, ink, 300, 28, display)
+  line(character, 56, accent, 600, 7, display, 0.06)
+  line('Time moves only when you do', 62.5, dim, 500, 4.2, body)
   return canvas
 }
 
