@@ -2,8 +2,8 @@ import {
   type BufferGeometry, Color, Mesh, MeshBasicMaterial, Object3D, RingGeometry, type Scene, TorusGeometry,
 } from 'three'
 import { type BulletKind, bulletKinds } from './arsenal.ts'
-import { bossKinds } from './bosses.ts'
-import { crowdKinds, type Enemy, type EnemyKind } from './enemies.ts'
+import { type BossKind, bossKinds, leapHeight } from './bosses.ts'
+import { crowdKinds, type Enemy, type EnemyKind, isBoss } from './enemies.ts'
 import { type CharacterKind, characterKinds } from './lobby.ts'
 import { hardOpen } from './save.ts'
 import { bossModels } from './models/bosses.ts'
@@ -30,6 +30,16 @@ const MAX_PADS = 24
 const SHOT_HEIGHT = 0.24
 const RECOIL_TRAVEL = 0.14
 const TELEGRAPH_TRAVEL = 0.35
+const charging = new Color()
+/** How each boss gathers itself, at a full wind-up. A turn goes all the way round, so it ends where it began. */
+const POSES: Record<BossKind, { crouch?: number; bow?: number; swell?: number; shake?: number; turn?: number }> = {
+  jackbox: { crouch: 0.25, shake: 0.03 },
+  express: { shake: 0.06 },
+  steamboat: { swell: 0.12 },
+  carousel: { turn: Math.PI * 2 },
+  nutcracker: { bow: 0.3 },
+  clock: { bow: -0.25 },
+}
 
 const mapValues = <K extends string, V, R>(from: Record<K, V>, make: (value: V) => R) =>
   Object.fromEntries(Object.entries<V>(from).map(([key, value]) => [key, make(value)])) as Record<K, R>
@@ -145,7 +155,25 @@ export class Actors {
     const aims = kind in tuning.enemies && kind !== 'helicopter' && tuning.enemies[kind as keyof typeof tuning.enemies].behaviour === 'shoots'
     const swell = aims && untilShot > 0 && untilShot < TELEGRAPH_TRAVEL ? 1.3 - (untilShot / TELEGRAPH_TRAVEL) * 0.3 : 1
     const shade = tint > 0 ? struck : frozen > 0 ? iced : plain
+    if (isBoss(kind)) return this.boss(enemy, kind, shade)
     this.body(kind, enemy, enemy.dx, enemy.dz, age * Math.max(0.6, speedX), 1, shade, swell)
+  }
+
+  /** A boss leans, crouches, shakes or spins up as its attack comes near, and glows with it. */
+  private boss(enemy: Enemy, kind: BossKind, tint: Color) {
+    const { windup, age, speedX, dx, dz } = enemy
+    const { crouch = 0, bow = 0, swell = 0, shake = 0, turn = 0 } = POSES[kind]
+    const bob = this.models[kind].gait === 'swim' ? Math.sin(age * 3) * 0.04 : 0
+    // Lifted as it bows, so the low end stays out of the floor.
+    const clear = Math.abs(Math.sin(bow * windup)) * tuning.bosses[kind].length * 0.4
+    this.stand(enemy, leapHeight(enemy) + bob + clear, dx, dz, 1 + swell * windup)
+    this.dummy.position.x += Math.sin(age * 70) * shake * windup
+    this.dummy.scale.y *= 1 - crouch * windup
+    this.dummy.rotateY(turn * windup * windup)
+    this.dummy.rotateX(bow * windup)
+    this.dummy.updateMatrix()
+    const glow = tint === plain ? charging.setScalar(1 + windup * 0.35) : tint
+    this.bodies[kind].add(this.dummy.matrix, glow, age * Math.max(0.6, speedX))
   }
 
   private placeRest(world: World) {
