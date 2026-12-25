@@ -143,8 +143,8 @@ const eye = (): Model => {
         })),
         color, {}, glow))).flat(),
       // The two arms of the spiral, and thinner ones between.
-      tendril(1.9, 1.15, 0.4, true), tendril(1.9 + Math.PI, 1.15, 0.4, true),
-      ...[0.85, 2.95, 4, 6.1].map((start, i) => tendril(start, i % 2 ? 0.6 : 0.8, 0.26, false)),
+      tendril(1.9, 0.85, 0.36, true), tendril(1.9 + Math.PI, 0.85, 0.36, true),
+      ...[0.85, 2.95, 4, 6.1].map((start, i) => tendril(start, i % 2 ? 0.45 : 0.6, 0.24, false)),
     ]),
     gait: 'hover',
     lights: [{ at: [0, 0.55, 0.18], size: 1.3, color: violet }],
