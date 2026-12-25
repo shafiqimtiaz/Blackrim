@@ -336,7 +336,7 @@ export const tuning = {
   // Past the last region the hole gains on everyone: this many cells/s more after so many seconds.
   collapse: { speed: 8, after: 30 }, // by feel
   restartDelaySeconds: 0.8, // the crash itself, before the replay
-  replay: { seconds: 10, pace: 3 }, // by feel, pace in cells/s
+  replay: { seconds: 10, pace: 3, skipAfter: 1.6 }, // by feel, pace in cells/s
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length
   maxFrameSeconds: 0.05,
 }

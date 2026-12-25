@@ -134,7 +134,9 @@ export class Hud {
     }
     if (!this.combo.hidden) {
       const { x, y } = this.view.project({ x: world.player.x, z: world.rimZ + 0.28 }, 0)
-      this.combo.style.translate = `calc(${x * innerWidth}px - 50%) calc(${y * innerHeight}px - 50%)`
+      // Never off the bottom of a short screen.
+      const down = `min(${y * innerHeight}px, 100vh - env(safe-area-inset-bottom) - 24px)`
+      this.combo.style.translate = `calc(${x * innerWidth}px - 50%) calc(${down} - 50%)`
     }
     const best = bestOf(save, world.hard)
     this.best.hidden = best === 0

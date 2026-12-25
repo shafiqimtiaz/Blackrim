@@ -47,7 +47,8 @@ addEventListener('pointerdown', (event) => {
   sound.unlock()
   // A press on a button is neither a drag nor a tap.
   if ((event.target as Element).closest('button')) return
-  if (flight.replaying && deadFor > tuning.restartDelaySeconds) flight.skip()
+  // Not at once: a finger that was still flying would cut it off.
+  if (flight.replaying && deadFor > tuning.replay.skipAfter) flight.skip()
   fingers.press(event.pointerId, event.clientX, event.clientY, event.timeStamp)
 })
 addEventListener('pointermove', (event) => fingers.move(event.pointerId, event.clientX, event.clientY))
