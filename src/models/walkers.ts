@@ -4,11 +4,11 @@ import type { Motion, Triple } from '../rig.ts'
 import { assemble, gem, loft, pair, part, plate } from '../shape.ts'
 import type { Model } from './model.ts'
 import { post, rivet, rod, spin, tones } from './tin.ts'
-import { chamfered, panel, round, wheel, type Spot } from './toy-parts.ts'
+import { type Spot, chamfered, panel, rim, round } from './toy-parts.ts'
 
 // Toys that march, hop, roll, float or are pulled along.
 
-/** A tin soldier: a tall round hat, broad shoulders with fringes, a rifle and marching boots. */
+/** A tin soldier: a tall dark hat, wide shoulders, crossed straps on his coat and a rifle held across. */
 export function soldier(): Model {
   const { main, shade, cream, ink } = tones('soldier')
   const march = (joint: Triple, reach: number): Motion => ({ joint, turn: [reach, 0, 0], rate: 1.5 })
@@ -17,58 +17,58 @@ export function soldier(): Model {
     altitude: 0,
     geometry: assemble([
       ...pair((side) => {
-        const hip = march([side * 0.07, 0.17, -0.01], side * 0.85)
+        const hip = march([side * 0.07, 0.17, -0.03], side * 0.85)
         return [
-          part(rod([side * 0.07, 0.17, -0.01], [side * 0.075, 0.05, 0], 0.035, 0.03, 4), shade, hip),
-          part(panel(chamfered(0.09, 0.15, side * 0.075, 0.04, 0.03), 0, 0.07, 0.02), ink, hip),
-          part(rod([side * 0.16, 0.29, -0.03], [side * 0.18, 0.15, 0], 0.035, 0.028), main,
-            march([side * 0.16, 0.29, -0.03], side * -0.7)),
-          part(panel(round(0.07, 6, side * 0.16, -0.03, 0.06), 0.28, 0.32, 0.02), cream),
+          part(rod([side * 0.07, 0.17, -0.03], [side * 0.075, 0.05, -0.02], 0.035, 0.03, 4), shade, hip),
+          part(panel(chamfered(0.09, 0.14, side * 0.075, 0.02, 0.03), 0, 0.06, 0), ink, hip),
+          // An arm bent forward to the rifle
+          part(rod([side * 0.18, 0.3, -0.02], [side * 0.23, 0.23, 0.07], 0.045, 0.038, 4), main),
+          part(rod([side * 0.23, 0.23, 0.07], [side * 0.15, 0.24, 0.17], 0.038, 0.03, 4), main),
+          part(gem(0.04).translate(side * 0.14, 0.245, 0.18), cream),
+          part(panel(chamfered(0.09, 0.1, side * 0.17, -0.03, 0), 0.31, 0.345), cream),
+          // A strap from this shoulder to the other hip, lying on the sloping chest
+          part(rod([side * 0.13, 0.345, 0.0], [-side * 0.09, 0.24, 0.15], 0.022, 0.022, 3), cream),
         ]
       }).flat(),
-      part(post(6, [[0.13, 0.19, 0.14], [0.3, 0.29, 0.18], [0.33, 0.2, 0.14]], 0, -0.03), main),
-      part(panel(chamfered(0.17, 0.09, 0, -0.16, 0), 0.17, 0.3), shade),
-      part(post(8, [[0.37, 0.22, 0.23], [0.39, 0.22, 0.23]], 0, 0.02), ink),
-      // A drum of a hat: a pale band round its crown and a plume at the front
-      part(post(8, [[0.3, 0.14], [0.54, 0.19]]), main),
-      part(post(8, [[0.54, 0.22], [0.565, 0.22]]), cream),
-      part(post(6, [[0.565, 0.15], [0.59, 0.11]]), shade),
-      part(gem(0.05).translate(0, 0.63, 0.07), cream),
-      part(gem(0.045).translate(0, 0.47, 0.085), palette.brass),
-      part(rod([0.2, 0.2, -0.17], [0.17, 0.33, 0.24], 0.02, 0.014), palette.bone),
-      part(rod([0.17, 0.33, 0.24], [0.165, 0.35, 0.3], 0.009), ink),
+      part(post(6, [[0.13, 0.2, 0.2], [0.24, 0.3, 0.26], [0.33, 0.38, 0.14]], 0, 0.02), main),
+      part(post(8, [[0.32, 0.14], [0.4, 0.15]], 0, -0.04), cream),
+      // The hat stands well above the coat, narrower than the shoulders
+      part(post(8, [[0.39, 0.19], [0.41, 0.19]], 0, -0.04), ink),
+      part(post(8, [[0.41, 0.15], [0.64, 0.17]], 0, -0.04), ink),
+      part(gem(0.04).translate(0, 0.53, 0.05), palette.brass),
+      part(gem(0.04).translate(0, 0.67, -0.04), main),
+      part(rod([-0.21, 0.22, 0.2], [0.06, 0.25, 0.19], 0.028, 0.02, 4), palette.bone),
+      part(rod([0.06, 0.25, 0.19], [0.27, 0.27, 0.18], 0.012, 0.012, 3), ink),
     ]),
   }
 }
 
-/** A spiral of spring wire standing up from a disc, between two big feet. */
+/** A fat coil spring leaning back on two big feet, with a starred cap on top. */
 export function hopper(): Model {
   const { main, shade, cream } = tones('hopper')
   // The higher up the spring, the further it squashes
   const squash = (share: number): Motion => ({ slide: [0, 0.08 * share, 0], phase: 0.25, rate: 1.4 })
-  const steps = 9
-  // One length of flat wire, winding inwards and up
-  const coil = (i: number) => {
-    const at = (step: number, out: number): Triple => {
-      const angle = (step / steps) * Math.PI * 2
-      const radius = 0.17 - step * 0.0058 + out
-      return [Math.sin(angle) * radius, 0.09 + step * 0.012, Math.cos(angle) * radius - 0.02]
-    }
-    // Its top face and both edges
-    const under = ([x, y, z]: Triple): Triple => [x, y - 0.028, z]
-    const [a, b, c, d] = [at(i, -0.014), at(i, 0.014), at(i + 1, 0.014), at(i + 1, -0.014)]
-    const corners = [a, b, c, a, c, d, b, under(b), under(c), b, under(c), c, d, under(d), under(a), d, under(a), a]
-    return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners.flat(), 3))
+  const [turns, steps] = [4, 7]
+  // The wire climbs and leans back, so from above every turn of it shows in front of the one behind
+  const at = (i: number): Triple => {
+    const share = i / (turns * steps)
+    const angle = (i / steps) * Math.PI * 2
+    const [x, up] = [Math.sin(angle) * 0.14, Math.cos(angle) * 0.11]
+    return [x, 0.09 + share * 0.2 + up * 0.35, 0.1 - share * 0.22 + up]
   }
+  const star = Array.from({ length: 10 }, (_, i): Spot => {
+    const [angle, radius] = [(i / 10) * Math.PI * 2, i % 2 ? 0.04 : 0.105]
+    return [Math.sin(angle) * radius, -0.14 + Math.cos(angle) * radius]
+  })
   return {
     gait: 'hop',
     altitude: 0,
     geometry: assemble([
-      ...pair((side) => part(panel(round(0.07, 8, side * 0.1, 0.09, 0.1), 0, 0.055), shade)),
-      part(panel(round(0.17, 10, 0, -0.02), 0.02, 0.06, 0.02), main),
-      ...Array.from({ length: steps * 2 }, (_, i) => part(coil(i), cream, squash(i / (steps * 2)))),
-      part(post(8, [[0.3, 0.07], [0.34, 0.11], [0.38, 0.05]], 0, -0.02), main, squash(1)),
-      part(gem(0.03).translate(0, 0.4, -0.02), cream, squash(1.2)),
+      ...pair((side) => part(panel(round(0.075, 6, side * 0.1, 0.16, 0.11), 0, 0.06, 0), shade)),
+      ...Array.from({ length: turns * steps }, (_, i) =>
+        part(rod(at(i), at(i + 1), 0.022, 0.022, 3), palette.stone, squash(i / (turns * steps)))),
+      part(panel(round(0.14, 8, 0, -0.14), 0.33, 0.38, 0.02), main, squash(1)),
+      part(plate(star, 0.02).translate(0, 0.392, 0), cream, squash(1)),
     ]),
   }
 }
@@ -199,62 +199,72 @@ export function musicbox(): Model {
   }
 }
 
-/** A stubby toy cannon on two big wheels, a fat cork bobbing out of its mouth. */
+/** A toy cannon: a long flared barrel between two big spoked wheels, its cork out on a string. */
 export function popgun(): Model {
   const { main, shade, cream, ink } = tones('popgun')
-  const pop: Motion = { slide: [0, 0.015, 0.06], rate: 1.8 }
+  const pop: Motion = { slide: [0, 0.01, 0.07], rate: 1.8 }
+  // The wheels lean out at the top, so their spokes show from above
+  const spoked = (side: -1 | 1) => {
+    const [x, lean] = [side * 0.19, side * 0.95]
+    const motion = spin([x, 0.14, -0.04], [Math.cos(lean), Math.sin(lean), 0], 0.8)
+    const stand = (shape: BufferGeometry) => shape.rotateZ(-side * Math.PI / 2 + lean).translate(x, 0.14, -0.04)
+    return [
+      part(stand(rim(round(0.15, 10), round(0.105, 10), -0.025, 0.025)), ink, motion),
+      ...[0, 1, 2].map((i) =>
+        part(stand(panel(chamfered(0.03, 0.23, 0, 0, 0), -0.01, 0.01, 0).rotateY((i * Math.PI) / 3)), palette.bone,
+          motion)),
+      part(stand(gem(0.045)), cream, motion),
+    ]
+  }
   return {
     gait: 'walk',
     altitude: 0,
     geometry: assemble([
       part(loft(8, [
-        { at: [0, 0.18, -0.19], width: 0.09, height: 0.09 },
-        { at: [0, 0.19, -0.15], width: 0.23, height: 0.22 },
-        { at: [0, 0.23, 0.14], width: 0.17, height: 0.16 },
+        { at: [0, 0.18, -0.17], width: 0.09, height: 0.09 },
+        { at: [0, 0.19, -0.12], width: 0.17, height: 0.16 },
+        { at: [0, 0.23, 0.17], width: 0.12, height: 0.12 },
+        { at: [0, 0.25, 0.3], width: 0.24, height: 0.22 },
       ]), main),
-      part(rod([0, 0.225, 0.1], [0, 0.24, 0.19], 0.11, 0.11, 8), cream),
-      part(rod([0, 0.24, 0.18], [0, 0.255, 0.3], 0.065, 0.082, 8), palette.bone, pop),
-      part(rod([0, 0.255, 0.3], [0, 0.257, 0.32], 0.05, 0.035, 8), shade, pop),
-      part(rod([0, 0.21, -0.09], [0, 0.222, -0.02], 0.125, 0.12, 8), cream),
-      part(rod([0, 0.09, -0.08], [0, 0.04, -0.3], 0.035, 0.028), shade),
-      part(panel(round(0.07, 6, 0, -0.31, 0.04), 0, 0.05, 0.015), ink),
-      part(post(8, [[0.29, 0.07], [0.33, 0.085], [0.36, 0.03]], 0, -0.14), ink),
-      ...pair((side) => [
-        ...wheel(side * 0.17, 0.12, -0.02, 0.12, 0.05),
-        part(rivet(side * 0.21, 0.12, -0.02, 0.028), cream),
-      ]).flat(),
+      part(rod([0, 0.249, 0.298], [0, 0.25, 0.304], 0.085, 0.085, 8), ink),
+      part(rod([0, 0.21, -0.05], [0, 0.214, -0.01], 0.092, 0.09, 8), cream),
+      part(gem(0.045).translate(0, 0.18, -0.2), cream),
+      part(rod([0, 0.1, -0.08], [0, 0.03, -0.29], 0.035, 0.028, 4), shade),
+      part(rod([0, 0.25, 0.37], [0, 0.26, 0.45], 0.045, 0.065, 7), palette.bone, pop),
+      part(rod([0.11, 0.27, 0.27], [0.11, 0.27, 0.39], 0.008, 0.008, 3), ink),
+      part(rod([0.11, 0.27, 0.39], [0.03, 0.27, 0.43], 0.008, 0.008, 3), ink, pop),
+      ...pair(spoked).flat(),
     ]),
   }
 }
 
-/** Wind-up chattering teeth: a horseshoe of teeth in each gum, the top jaw hinging fast, on two feet. */
+/** Wind-up chattering teeth: two horseshoe gums hinged at the back and gaping, five big teeth in each. */
 export function chatterer(): Model {
-  const { main, shade, pale, cream, ink } = tones('chatterer')
-  const gum = (width: number, front: number): Spot[] => [
-    [-width * 0.5, -0.2], [width * 0.5, -0.2], [width * 0.5, front - 0.14], [width * 0.3, front],
-    [-width * 0.3, front], [-width * 0.5, front - 0.14],
+  const { main, shade, cream } = tones('chatterer')
+  // Round the horseshoe, from the hinge forward and back
+  const arch: Spot[] = [[-0.14, -0.17], [-0.15, 0.08], [-0.08, 0.2], [0.08, 0.2], [0.15, 0.08], [0.14, -0.17]]
+  const teeth: Spot[] = [[-0.15, 0.05], [-0.095, 0.17], [0, 0.205], [0.095, 0.17], [0.15, 0.05]]
+  const jaw: Motion = { joint: [0, 0.12, -0.18], turn: [-0.25, 0, 0], rate: 2.6 }
+  // The top jaw is built gaping and swings about that
+  const open = (shape: BufferGeometry) => shape.translate(0, -0.12, 0.18).rotateX(-1.4).translate(0, 0.12, -0.18)
+  // Teeth stand up from the bottom gum and hang from the top one
+  const gum = (y: number, towards: -1 | 1, place: (shape: BufferGeometry) => BufferGeometry, motion: Motion) => [
+    ...arch.slice(1).map(([x, z], i) =>
+      part(place(rod([arch[i][0], y, arch[i][1]], [x, y, z], 0.04, 0.04, 5)), main, motion)),
+    ...teeth.map(([x, z]) =>
+      part(place(rod([x, y + towards * 0.02, z], [x * 1.18, y + towards * 0.13, z + 0.035], 0.052, 0.032, 4)), cream,
+        motion)),
+    part(place(plate(arch, 0.01).translate(0, y - towards * 0.02, 0)), shade, motion),
   ]
-  // The top jaw is built already half open, so it swings between shut and wide
-  const open = (shape: BufferGeometry) => shape.translate(0, -0.17, 0.2).rotateX(-0.3).translate(0, 0.17, -0.2)
-  const row = (arch: Spot[], y: number, height: number, motion: Motion, place = (shape: BufferGeometry) => shape) =>
-    arch.flatMap(([x, z]) => pair((side) =>
-      part(place(panel(chamfered(0.052, 0.062, side * x, z, 0), y, y + height, 0.016)), cream, motion)))
-  const jaw: Motion = { joint: [0, 0.17, -0.2], turn: [-0.3, 0, 0], rate: 2.6 }
   return {
     gait: 'walk',
     altitude: 0,
     geometry: assemble([
-      part(panel(gum(0.3, 0.21), 0.06, 0.12), shade),
-      ...row([[0.036, 0.235], [0.106, 0.2], [0.148, 0.12], [0.156, 0.035]], 0.11, 0.06, {}),
-      part(open(panel(gum(0.24, 0.02), 0.2, 0.28, 0.06)), main, jaw),
-      ...row([[0.034, 0.035], [0.098, 0.005], [0.114, -0.075]], 0.16, 0.075, jaw, open),
-      // The winding drum at the hinge
-      part(rod([-0.17, 0.15, -0.2], [0.17, 0.15, -0.2], 0.05, 0.05, 8), shade),
-      ...pair((side) => [
-        part(rivet(side * 0.18, 0.15, -0.2, 0.03), pale),
-        part(panel(round(0.06, 6, side * 0.11, 0.06, 0.1), 0, 0.05, 0.02), ink,
-          { slide: [0, 0, side * 0.07], rate: 1.6 }),
-      ]).flat(),
+      ...gum(0.09, 1, (shape) => shape, {}),
+      ...gum(0.21, -1, open, jaw),
+      part(rod([-0.17, 0.12, -0.18], [0.17, 0.12, -0.18], 0.045, 0.045, 6), shade),
+      ...pair((side) => part(panel(round(0.055, 6, side * 0.19, 0.04, 0.085), 0, 0.055, 0), cream,
+        { slide: [0, 0, side * 0.07], rate: 1.6 })),
     ]),
   }
 }

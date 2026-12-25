@@ -1,8 +1,9 @@
+import { palette } from '../palette.ts'
 import type { Triple } from '../rig.ts'
 import { assemble, gem, loft, pair, part, plate } from '../shape.ts'
 import type { Model } from './model.ts'
 import { post, rivet, rod, spin, tones } from './tin.ts'
-import { chamfered, panel, round, wheel } from './toy-parts.ts'
+import { chamfered, panel, rim, round, wheel } from './toy-parts.ts'
 
 // Everything that rolls. Colours repeat among them, so their outlines from above must do the telling apart.
 
@@ -99,32 +100,34 @@ export function truck(): Model {
   }
 }
 
-/** One huge drum in front, wider than everything behind it. */
+/** One huge pale ribbed drum in front, wider than everything behind it. */
 export function steamroller(): Model {
   const { main, shade, pale, cream, ink } = tones('steamroller')
-  const roll = spin([0, 0.19, 0.26], [1, 0, 0], 1 / (2 * Math.PI * 0.19))
-  const band = (i: number) => {
-    const angle = (i / 5) * Math.PI * 2
-    const [y, z] = [0.19 + Math.cos(angle) * 0.188, 0.26 + Math.sin(angle) * 0.188]
-    return part(rod([-0.335, y, z], [0.335, y, z], 0.022, 0.022, 3), cream, roll)
+  const roll = spin([0, 0.18, 0.24], [1, 0, 0], 1 / (2 * Math.PI * 0.18))
+  const rib = (i: number) => {
+    const angle = (i / 6) * Math.PI * 2
+    const [y, z] = [0.18 + Math.cos(angle) * 0.178, 0.24 + Math.sin(angle) * 0.178]
+    return part(rod([-0.385, y, z], [0.385, y, z], 0.02, 0.02, 3), main, roll)
   }
   return {
     gait: 'walk',
     altitude: 0,
     geometry: assemble([
-      part(rod([-0.33, 0.19, 0.26], [0.33, 0.19, 0.26], 0.19, 0.19, 9), main, roll),
-      ...[0, 1, 2, 3, 4].map(band),
+      part(rod([-0.38, 0.18, 0.24], [0.38, 0.18, 0.24], 0.175, 0.175, 8), pale, roll),
+      ...[0, 1, 2, 3, 4, 5].map(rib),
+      // The straight fork that holds the drum
+      part(rod([-0.42, 0.2, 0.02], [0.42, 0.2, 0.02], 0.028, 0.028, 4), ink),
       ...pair((side) => [
-        part(rod([side * 0.34, 0.19, 0.26], [side * 0.36, 0.19, 0.26], 0.08, 0.05, 6), ink),
-        part(rod([side * 0.33, 0.21, 0.26], [side * 0.2, 0.3, -0.02], 0.035, 0.035, 4), shade),
+        part(rod([side * 0.42, 0.2, 0], [side * 0.42, 0.2, 0.25], 0.028, 0.028, 4), ink),
+        part(rod([side * 0.385, 0.18, 0.24], [side * 0.41, 0.18, 0.24], 0.09, 0.06, 6), shade),
         part(rod([side * 0.15, 0.3, -0.29], [side * 0.17, 0.46, -0.29], 0.025, 0.025, 4), ink),
-        ...wheel(side * 0.25, 0.15, -0.3, 0.15, 0.1),
+        ...wheel(side * 0.24, 0.15, -0.3, 0.15, 0.1),
       ]).flat(),
-      part(panel(chamfered(0.34, 0.5, 0, -0.18, 0.08), 0.16, 0.34, 0.05), shade),
-      part(panel(chamfered(0.42, 0.3, 0, -0.29, 0.09), 0.44, 0.5, 0.045), main),
-      part(panel(chamfered(0.24, 0.13, 0, -0.29, 0), 0.5, 0.52, 0.02), pale),
-      part(post(6, [[0.3, 0.1], [0.5, 0.09], [0.52, 0.14], [0.57, 0.14]], 0, -0.02), ink),
-      part(gem(0.06).translate(0, 0.68, -0.05), cream, { slide: [0, 0.07, -0.05], rate: 1.6 }),
+      part(panel(chamfered(0.24, 0.5, 0, -0.19, 0.08), 0.16, 0.34, 0.05), main),
+      part(panel(chamfered(0.42, 0.28, 0, -0.3, 0.09), 0.44, 0.5, 0.045), main),
+      part(panel(chamfered(0.24, 0.12, 0, -0.3, 0), 0.5, 0.52, 0.02), cream),
+      part(post(6, [[0.3, 0.1], [0.5, 0.09], [0.52, 0.14], [0.57, 0.14]], 0, -0.04), ink),
+      part(gem(0.06).translate(0, 0.68, -0.07), cream, { slide: [0, 0.07, -0.05], rate: 1.6 }),
     ]),
   }
 }
@@ -161,62 +164,63 @@ export function bulldozer(): Model {
   }
 }
 
-/** A round car inside a fat rubber ring, with a tall pole and its contact flag behind. */
+/** A dodgem: a thick pale rubber ring right round, an open seat with its wheel, headlights in front. */
 export function bumper(): Model {
   const { main, shade, pale, cream, ink } = tones('bumper')
-  const whip = { joint: [0, 0.2, -0.18] as Triple, turn: [0.1, 0, 0.3] as Triple, rate: 1.8 }
+  const whip = { joint: [0, 0.2, -0.24] as Triple, turn: [0.1, 0, 0.3] as Triple, rate: 1.8 }
+  const steer = { joint: [0, 0.27, 0.06] as Triple, turn: [0, 0.8, 0] as Triple, rate: 1.3 }
   return {
     gait: 'walk',
     altitude: 0,
     geometry: assemble([
-      part(panel(round(0.23, 12, 0, 0, 0.28), 0.02, 0.13, 0.04), ink),
-      part(panel(round(0.18, 12, 0, 0, 0.23), 0.1, 0.21, 0.05), main),
-      part(panel(round(0.1, 8, 0, -0.05), 0.21, 0.225, 0), shade),
-      part(panel(chamfered(0.16, 0.08, 0, -0.14, 0.025), 0.2, 0.3), pale),
-      part(panel([[-0.05, 0.08], [0.05, 0.08], [0.02, 0.215], [-0.02, 0.215]], 0.2, 0.225, 0), cream),
-      part(panel(round(0.05, 8, 0, 0.04), 0.27, 0.29, 0), cream, {
-        joint: [0, 0.28, 0.04], turn: [0, 0.8, 0], rate: 1.3,
-      }),
-      part(rod([0, 0.21, 0.04], [0, 0.28, 0.04], 0.012), ink),
-      ...pair((side) => part(gem(0.028).translate(side * 0.11, 0.17, 0.215), cream)),
-      part(rod([0, 0.2, -0.18], [0, 0.55, -0.27], 0.012), ink, whip),
-      part(gem(0.045).translate(0, 0.57, -0.275), cream, whip),
+      part(rim(round(0.25, 12, 0, 0, 0.3), round(0.17, 12, 0, 0, 0.21), 0.05, 0.17), cream),
+      part(panel(round(0.18, 12, 0, 0, 0.22), 0.03, 0.14, 0), main),
+      // The nose with its dashboard, and the seat back behind
+      part(panel([[-0.14, 0.09], [0.14, 0.09], [0.07, 0.2], [-0.07, 0.2]], 0.14, 0.24, 0.04), main),
+      part(panel(chamfered(0.19, 0.12, 0, -0.09, 0.04), 0.14, 0.16, 0), shade),
+      part(panel(chamfered(0.22, 0.06, 0, -0.17, 0.025), 0.14, 0.3, 0.025), shade),
+      part(rim(round(0.085, 8, 0, 0.06), round(0.062, 8, 0, 0.06), 0.26, 0.285), ink, steer),
+      part(panel(chamfered(0.15, 0.022, 0, 0.06, 0), 0.265, 0.285, 0), ink, steer),
+      part(rod([0, 0.22, 0.09], [0, 0.27, 0.06], 0.015, 0.015, 4), ink),
+      ...pair((side) => part(panel(round(0.038, 6, side * 0.11, 0.25), 0.15, 0.2, 0.01), palette.brass)),
+      part(rod([0, 0.17, -0.25], [0, 0.45, -0.3], 0.01, 0.01, 4), ink, whip),
+      part(plate([[0, -0.3], [0.11, -0.33], [0, -0.36]], 0.015).translate(0, 0.45, 0), pale, whip),
     ]),
   }
 }
 
-/** A boxing glove far out on a folding spring, on a small cart. */
+/** A huge boxing glove far out on a folding spring, pushed by a small wheeled box. */
 export function puncher(): Model {
   const { main, shade, pale, cream } = tones('puncher')
-  const punch = (share: number) => ({ slide: [0, 0, 0.09 * share] as Triple, rate: 1.2 })
-  // The spring is a zigzag of two crossed rails, stretching further the nearer it is to the glove
+  const punch = (share: number) => ({ slide: [0, 0, 0.08 * share] as Triple, rate: 1.2 })
+  // Crossed rails, stretching further the nearer they are to the glove
   const spring = [0, 1, 2].flatMap((i) => {
-    const [near, far] = [-0.11 + i * 0.07, -0.04 + i * 0.07]
-    return pair((side) => part(rod([side * 0.07, 0.2, near], [-side * 0.07, 0.2, far], 0.016, 0.016, 4), cream,
+    const [near, far] = [-0.17 + i * 0.07, -0.1 + i * 0.07]
+    return pair((side) => part(rod([side * 0.07, 0.2, near], [-side * 0.07, 0.2, far], 0.016, 0.016, 4), palette.stone,
       punch((i + 0.5) / 3)))
   })
   return {
     gait: 'walk',
     altitude: 0,
     geometry: assemble([
-      part(panel(chamfered(0.28, 0.24, 0, -0.19, 0.06), 0.07, 0.17, 0.03), shade),
-      part(panel(chamfered(0.18, 0.14, 0, -0.2, 0.04), 0.17, 0.23, 0.02), main),
+      part(panel(chamfered(0.2, 0.15, 0, -0.24, 0.025), 0.07, 0.19, 0.025), shade),
+      part(panel(chamfered(0.1, 0.07, 0, -0.24, 0), 0.19, 0.22, 0), pale),
       ...spring,
-      part(panel(chamfered(0.17, 0.07, 0, 0.11, 0.025), 0.13, 0.27, 0.02), cream, punch(1)),
+      part(panel(chamfered(0.26, 0.09, 0, 0.07, 0.025), 0.12, 0.27, 0.025), cream, punch(1)),
       part(loft(8, [
-        { at: [0, 0.2, 0.12], width: 0.2, height: 0.17 },
-        { at: [0, 0.21, 0.23], width: 0.35, height: 0.24 },
-        { at: [0, 0.2, 0.33], width: 0.29, height: 0.2 },
-        { at: [0, 0.18, 0.37], width: 0.13, height: 0.1 },
+        { at: [0.02, 0.2, 0.1], width: 0.22, height: 0.17 },
+        { at: [0.04, 0.22, 0.2], width: 0.38, height: 0.24 },
+        { at: [0.04, 0.22, 0.32], width: 0.36, height: 0.23 },
+        { at: [0.03, 0.2, 0.41], width: 0.18, height: 0.12 },
       ]), main, punch(1)),
-      // The thumb
+      // The thumb stands clear of the mitten
       part(loft(6, [
-        { at: [-0.14, 0.24, 0.13], width: 0.08, height: 0.08 },
-        { at: [-0.19, 0.24, 0.23], width: 0.11, height: 0.1 },
-        { at: [-0.13, 0.24, 0.31], width: 0.05, height: 0.05 },
+        { at: [-0.11, 0.21, 0.11], width: 0.1, height: 0.11 },
+        { at: [-0.21, 0.23, 0.23], width: 0.13, height: 0.14 },
+        { at: [-0.19, 0.23, 0.38], width: 0.07, height: 0.08 },
       ]), shade, punch(1)),
-      part(panel(chamfered(0.03, 0.14, 0.02, 0.25, 0.01), 0.31, 0.33, 0), pale, punch(1)),
-      ...pair((side) => wheel(side * 0.17, 0.08, -0.19, 0.08, 0.055)).flat(),
+      part(panel(chamfered(0.24, 0.025, 0.04, 0.19, 0), 0.32, 0.345, 0), cream, punch(1)),
+      ...pair((side) => wheel(side * 0.13, 0.07, -0.24, 0.07, 0.05)).flat(),
     ]),
   }
 }
