@@ -25,6 +25,7 @@ function strengthOf(event: GameEvent): Strength | null {
       // Every rocket makes a small blast. Only the big ones are felt.
       return event.radius > 1.5 ? 'medium' : null
     case 'boss':
+    case 'combo':
     case 'death':
     case 'stop':
     case 'gate':

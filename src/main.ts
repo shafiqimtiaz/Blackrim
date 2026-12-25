@@ -74,8 +74,8 @@ const steer = () => {
 }
 addEventListener('pointerdown', (event) => {
   sound.unlock()
-  // A press on a button is neither a drag nor a tap.
-  if ((event.target as Element).closest('button')) return
+  // A press on a button or in the book is neither a drag nor a tap.
+  if ((event.target as Element).closest('button, #book')) return
   // Not at once: a finger that was still flying would cut it off.
   if (flight.replaying && deadFor > tuning.replay.skipAfter) flight.skip()
   fingers.press(event.pointerId, event.clientX, event.clientY, event.timeStamp)
@@ -148,6 +148,16 @@ function handle(event: GameEvent) {
       store(save)
       hud.announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
       break
+    case 'combo': {
+      const { name, text } = tuning.combos[event.combo]
+      const fresh = !save.found.includes(event.combo)
+      if (fresh) {
+        save.found.push(event.combo)
+        store(save)
+      }
+      hud.announce(name, text, fresh ? 'New combo' : '')
+      break
+    }
     case 'poor':
       hud.announce(`${event.price} coins`, `You have ${save.coins}`)
       break

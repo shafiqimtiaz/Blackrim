@@ -391,6 +391,17 @@ body[data-place='lobby'] #banner {
 #banner small {
   font-size: 17px;
 }
+/* A combo can fuse as the next pick opens. */
+#banner {
+  z-index: 3;
+}
+#banner em {
+  width: 100%;
+  color: var(--accent);
+  font: 600 18px/1.2 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
 
 #start {
   position: fixed;
@@ -439,9 +450,13 @@ body[data-place='run'] #prompt {
 }
 
 /* Quiet, at the very bottom, and big enough for a thumb. */
-#copyLog {
+#foot {
   position: fixed;
   bottom: calc(env(safe-area-inset-bottom) + 4px);
+  display: flex;
+  gap: 8px;
+}
+#foot button {
   min-height: 44px;
   padding: 0 16px;
   color: #c9ccd6;
@@ -590,6 +605,93 @@ body[data-place='run'] #prompt {
   background: rgba(7, 7, 12, 0.85);
   text-shadow: none;
 }
+/* What would make a combo, under a card or a weapon adrift. */
+.makes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--accent);
+  font: 600 14px/1.2 var(--text);
+}
+svg.unknown {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.makes svg {
+  width: 13px;
+  height: 13px;
+}
+
+#book {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  overflow-y: auto;
+  padding: calc(var(--top) + 8px) 20px calc(env(safe-area-inset-bottom) + 20px);
+  background: var(--black);
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#book h2 {
+  margin: 0 0 12px;
+  font: 300 36px/1.1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+#book ul {
+  width: min(100%, 360px);
+  margin: 0 auto 14px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+#book li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 80px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+}
+#book li svg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  fill: var(--accent);
+}
+#book li svg.unknown {
+  fill: none;
+  stroke-width: 1;
+}
+#book li b,
+#book li span,
+#book li small {
+  display: block;
+}
+#book li b {
+  font: 600 24px/1.15 var(--display);
+  letter-spacing: 0.04em;
+}
+#book .found b {
+  color: var(--ink);
+}
+#book li span {
+  font-size: 16px;
+  line-height: 1.2;
+}
+#book li small {
+  margin-top: 2px;
+  font-size: 14px;
+}
+#book p {
+  color: var(--dim);
+  font-size: 15px;
+}
+
 #twists button:disabled {
   opacity: 0.5;
 }
