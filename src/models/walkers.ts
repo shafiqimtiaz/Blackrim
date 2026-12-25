@@ -66,7 +66,7 @@ export function hopper(): Model {
     geometry: assemble([
       ...pair((side) => part(panel(round(0.075, 6, side * 0.1, 0.16, 0.11), 0, 0.06, 0), shade)),
       ...Array.from({ length: turns * steps }, (_, i) =>
-        part(rod(at(i), at(i + 1), 0.022, 0.022, 3), palette.stone, squash(i / (turns * steps)))),
+        part(rod(at(i), at(i + 1), 0.022, 0.022, 3), palette.steel, squash(i / (turns * steps)))),
       part(panel(round(0.14, 8, 0, -0.14), 0.33, 0.38, 0.02), main, squash(1)),
       part(plate(star, 0.02).translate(0, 0.392, 0), cream, squash(1)),
     ]),

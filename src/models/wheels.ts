@@ -196,7 +196,7 @@ export function puncher(): Model {
   // Crossed rails, stretching further the nearer they are to the glove
   const spring = [0, 1, 2].flatMap((i) => {
     const [near, far] = [-0.17 + i * 0.07, -0.1 + i * 0.07]
-    return pair((side) => part(rod([side * 0.07, 0.2, near], [-side * 0.07, 0.2, far], 0.016, 0.016, 4), palette.stone,
+    return pair((side) => part(rod([side * 0.07, 0.2, near], [-side * 0.07, 0.2, far], 0.016, 0.016, 4), palette.steel,
       punch((i + 0.5) / 3)))
   })
   return {
