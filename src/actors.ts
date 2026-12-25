@@ -51,7 +51,7 @@ const mooned = new Color(2.6, 1.6, 0.8)
 const lassoLine = new Color(0x70482e)
 const rope = new Color(0x6a6f80)
 const trailIce = new Color(palette.ice).multiplyScalar(0.25)
-const cometIce = new Color(palette.ice).multiplyScalar(0.5)
+const cometIce = new Color(0x4fa8ff).multiplyScalar(0.6)
 /** A Sulky moon is black: it shows against its own halo and the ring round it. */
 const sulking = new Color(0.04, 0.03, 0.05)
 const sulkRing = new Color(palette.accent)
@@ -394,7 +394,7 @@ export class Actors {
     }
     const comet = world.combos.has('comet')
     if (twists.has('coldTrail')) {
-      path(coldness(world).length, tuning.twists.coldTrail.width * (comet ? 0.8 : 0.45), comet ? cometIce : trailIce)
+      path(coldness(world).length, tuning.twists.coldTrail.width * (comet ? 0.55 : 0.45), comet ? cometIce : trailIce)
     }
     if (twists.has('lasso')) path(tuning.twists.lasso.length, 0.025, lassoLine)
     if (moon) {
@@ -470,7 +470,7 @@ export class Actors {
     world.bullets.each((bullet) => {
       poseBullet(this.stand(bullet, 0, bullet.dx, bullet.dz), bullet)
       const weighty = bullet.power > 1
-      if (weighty) this.dummy.scale.multiplyScalar(1 + Math.min(3, bullet.power - 1) * 0.3)
+      if (weighty) this.dummy.scale.multiplyScalar((1 + Math.min(3, bullet.power - 1) * 0.3) * bullet.grown)
       this.bullets[bullet.kind].add(this.dummy, weighty ? heavy : quiet, travel, 1, weighty ? 1 : 0.5)
     })
     world.shots.each((shot) => this.rest.shot.add(this.stand(shot), plain, travel))

@@ -210,6 +210,29 @@ The ships won are in `Save.won`, taken over by the world as the run starts, so t
 swap are inputs like a drag, so they go through the flight. The coins are paid by the page, never by the replay. The
 numbers are in `tuning.ts`, the rules in `twists.ts`, and in `paths.ts` for those that follow where you have flown.
 
+## Combos
+
+Some pairs of twists and weapons fuse into something absurd as soon as both halves are held, and the halves keep working.
+It is checked after any twist or weapon is gained. Three of the eight need a ship won.
+
+| Combo | Halves | What it does |
+| --- | --- | --- |
+| Messy eater | Little one, Mine bots | A mine after every meal |
+| Ninepins | Ice, Rocket | A frozen enemy that is hit slides off and breaks what it runs into. The ice shot itself does not set it off |
+| Sulky moon | Wrecking moon, Gravity well | The moon is black, twice the size and drags enemies in, never shots |
+| Press gang | Mutiny, Helper | What the helper's shots or an ally break joins the allies, up to 6 |
+| Snowball | Battering ram, Cold trail | At ramming speed only a boss and its shots stop you, and the ice is longer |
+| Indigestion | Overfed, Mutiny | With its rocks the hole spits up the last 4 enemies it ate, on your side |
+| Big catch | Lasso, Bait | A loop's catch pays double, and 5 or more throw up coins |
+| Windbag | Held breath, Nothing wasted | A volley on a full held breath comes back three times, bigger each time |
+
+- A card or a weapon adrift that would make one says so, with the name only once it has been found.
+- When a card not held would make one, a pick deals it in half of the time.
+- Those found are kept in `Save.found`, written by the page from the `combo` event. The book on the start screen shows
+  them, and one half of each of the others. Finding two wins the Trident.
+
+The rules are in `combos.ts` and beside each half, the book and its marks in `book.ts`.
+
 ## One breath
 
 What is done in one stroke counts up: every kill and near miss. The breath is let out once no drag has come for 0.4 s,
@@ -235,9 +258,9 @@ rides the rush too.
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `journey.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `paths.ts`, `gates.ts`, `dares.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `journey.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `paths.ts`, `gates.ts`, `combos.ts`, `dares.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
-`rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
+`rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `book.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
 
 ### Models

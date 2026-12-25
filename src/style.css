@@ -901,6 +901,11 @@ svg.unknown {
   #banner b {
     font-size: 28px;
   }
+  /* Beside the name, or a third line would reach the ship. */
+  #banner em {
+    width: auto;
+    font-size: 15px;
+  }
   #finalScore {
     font-size: 80px;
   }

@@ -204,7 +204,7 @@ async function book(page: any, scope: string, { touch, up, tap, shot }: any) {
     const box = (await locator.boundingBox())!
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
-  check(scope, 'the start screen offers the book', (await button.textContent())?.startsWith('Combos 0/') === true)
+  check(scope, 'the start screen offers the book', /^Combos \d\/8$/.test((await button.textContent()) ?? ''))
   await page.evaluate(() => (window as any).save.found.push('pins'))
   const before = await read(page)
   await tap(await spot(button))
