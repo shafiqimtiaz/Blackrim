@@ -22,6 +22,8 @@ export type Shard = {
   asleep: boolean
 }
 
+/** Longer edges are halved before cutting, or a long facet would fly off as a needle. */
+const LONGEST_EDGE = 0.17
 const GRAVITY = 7
 const BOUNCE = 0.4
 /** Slower than this against the floor it stops bouncing and lies down. */
@@ -36,7 +38,8 @@ const INSIDE_SHADE = 0.7
  * Cuts a triangle soup into about `count` chunks by position, and closes each one: every edge on its open border
  * gets a triangle to a point inside.
  */
-export function cut(positions: ArrayLike<number>, colors: ArrayLike<number>, count: number): Chunk[] {
+export function cut(skin: ArrayLike<number>, paint: ArrayLike<number>, count: number): Chunk[] {
+  const [positions, colors] = refine(skin, paint)
   const faces = positions.length / 9
   const middles = Array.from({ length: faces }, (_, f): Triple => {
     const at = (axis: number) => (positions[f * 9 + axis] + positions[f * 9 + 3 + axis] + positions[f * 9 + 6 + axis]) / 3
@@ -46,13 +49,14 @@ export function cut(positions: ArrayLike<number>, colors: ArrayLike<number>, cou
   return cluster(middles, Math.min(count, faces)).map((group) => {
     const inside = mean(group.map((f) => middles[f]))
     // A point a little further in than the skin gives a patch of hide some depth.
-    const depth = Math.min(0.3, 0.08 / (distance(inside, body) || 1))
+    const depth = Math.min(0.3, 0.08 / (Math.sqrt(apart(inside, body)) || 1))
     for (let axis = 0; axis < 3; axis++) inside[axis] += (body[axis] - inside[axis]) * depth
 
     const out: number[] = []
     const shades: number[] = []
     const edges = new Map<string, { from: number; to: number }>()
-    const key = (at: number) => `${positions[at].toFixed(4)},${positions[at + 1].toFixed(4)},${positions[at + 2].toFixed(4)}`
+    const step = (value: number) => Math.round(value * 1e4)
+    const key = (at: number) => `${step(positions[at])},${step(positions[at + 1])},${step(positions[at + 2])}`
     for (const f of group) {
       for (let i = f * 9; i < f * 9 + 9; i++) {
         out.push(positions[i])
@@ -75,6 +79,34 @@ export function cut(positions: ArrayLike<number>, colors: ArrayLike<number>, cou
   })
 }
 
+/** The same skin with no long edges. Both sides of an edge halve it at the same spot, so nothing gaps. */
+function refine(positions: ArrayLike<number>, colors: ArrayLike<number>): [number[], number[]] {
+  const out: number[] = []
+  const shades: number[] = []
+  // A corner is x, y, z, r, g, b.
+  const add = (a: number[], b: number[], c: number[]) => {
+    const [ab, bc, ca] = [apart(a, b), apart(b, c), apart(c, a)]
+    const longest = Math.max(ab, bc, ca)
+    if (longest <= LONGEST_EDGE * LONGEST_EDGE) {
+      for (const corner of [a, b, c]) {
+        out.push(corner[0], corner[1], corner[2])
+        shades.push(corner[3], corner[4], corner[5])
+      }
+      return
+    }
+    // Turned so that the longest edge runs from p to q, with the winding kept.
+    const [p, q, r] = longest === ab ? [a, b, c] : longest === bc ? [b, c, a] : [c, a, b]
+    const middle = p.map((value, i) => (value + q[i]) / 2)
+    add(p, middle, r)
+    add(middle, q, r)
+  }
+  const corner = (at: number) => [
+    positions[at], positions[at + 1], positions[at + 2], colors[at], colors[at + 1], colors[at + 2],
+  ]
+  for (let i = 0; i < positions.length; i += 9) add(corner(i), corner(i + 3), corner(i + 6))
+  return [out, shades]
+}
+
 /** A triangle soup as a chunk: moved to the middle of its bounds. */
 export function solid(positions: ArrayLike<number>, colors: ArrayLike<number>): Chunk {
   const low: Triple = [Infinity, Infinity, Infinity]
@@ -92,7 +124,9 @@ export function solid(positions: ArrayLike<number>, colors: ArrayLike<number>): 
   }
 }
 
-const distance = (a: Triple, b: Triple) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+/** Squared, and without Math.hypot: this runs while the game does. */
+const apart = (a: ArrayLike<number>, b: ArrayLike<number>) =>
+  (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])
 
 const mean = (points: Triple[]): Triple => {
   const sum: Triple = [0, 0, 0]
@@ -103,18 +137,24 @@ const mean = (points: Triple[]): Triple => {
 /** K-means, started from points far apart so the same model always breaks the same way. */
 function cluster(points: Triple[], count: number) {
   const seeds = [points[0]]
-  const far = points.map((point) => distance(point, seeds[0]))
+  const far = points.map((point) => apart(point, seeds[0]))
   while (seeds.length < count) {
     const next = points[far.indexOf(Math.max(...far))]
     seeds.push(next)
-    points.forEach((point, i) => (far[i] = Math.min(far[i], distance(point, next))))
+    points.forEach((point, i) => (far[i] = Math.min(far[i], apart(point, next))))
   }
   let groups: number[][] = []
   for (let round = 0; round < 5; round++) {
     groups = seeds.map(() => [])
     points.forEach((point, i) => {
       let best = 0
-      for (let s = 1; s < seeds.length; s++) if (distance(point, seeds[s]) < distance(point, seeds[best])) best = s
+      let nearest = apart(point, seeds[0])
+      for (let s = 1; s < seeds.length; s++) {
+        const gap = apart(point, seeds[s])
+        if (gap >= nearest) continue
+        best = s
+        nearest = gap
+      }
       groups[best].push(i)
     })
     groups.forEach((group, s) => group.length && (seeds[s] = mean(group.map((i) => points[i]))))
@@ -236,8 +276,8 @@ export class Shards {
       const outX = centre[0] - middle[0]
       const outZ = centre[2] - middle[2]
       const out = Math.atan2(outX * cos + outZ * sin, outZ * cos - outX * sin) + (random() - 0.5) * 1.2
-      const speed = (0.5 + random() * 1.5) * heft
-      const blow = Math.min(1.8, push) * (0.3 + random() * 0.7) * heft
+      const speed = (0.3 + random() * 1.2) * heft
+      const blow = Math.min(1.3, push) * (0.3 + random() * 0.7) * heft
       const spin = (4 + random() * 8) * heft
       Object.assign(piece, {
         id,
@@ -245,7 +285,7 @@ export class Shards {
         y: y + centre[1],
         z: z + centre[2] * cos - centre[0] * sin,
         vx: Math.sin(out) * speed + towardX * blow,
-        vy: (1.5 + random() * 2.4) * heft,
+        vy: (1.4 + random() * 2.3) * heft,
         vz: Math.cos(out) * speed + towardZ * blow,
         qx: 0, qy: Math.sin(yaw / 2), qz: 0, qw: Math.cos(yaw / 2),
         wx: (random() - 0.5) * 2 * spin,
@@ -253,7 +293,7 @@ export class Shards {
         wz: (random() - 0.5) * 2 * spin,
         hx: half[0], hy: half[1], hz: half[2],
         age: 0,
-        life: kept ? Infinity : 6 + random() * 3,
+        life: kept ? Infinity : 3 + random() * 1.5,
         kept,
         asleep: false,
       })
@@ -270,8 +310,10 @@ export class Shards {
       piece.age += travel
       for (let i = 0; i < steps && !piece.asleep; i++) move(piece, travel / steps)
     }
+    // Only movement is taped, so winding back never waits on pieces that were lying still.
+    if (this.rewinding || this.tape.length >= TAPE_LENGTH || this.kept.every((piece) => piece.asleep)) return
     this.untaped += travel
-    if (!this.kept.length || this.rewinding || this.untaped < TAPE_STEP || this.tape.length >= TAPE_LENGTH) return
+    if (this.untaped < TAPE_STEP) return
     this.untaped = 0
     this.tape.push(this.frame())
   }

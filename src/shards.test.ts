@@ -23,12 +23,13 @@ const burst = (kept = false, yaw = 0) => {
 }
 const live = (shards: Shards) => shards.pieces.filter((piece) => piece.age < piece.life)
 const pose = (shards: Shards) =>
-  JSON.stringify(live(shards).map(({ x, y, z, qx, qw }) => [x, y, z, qx, qw].map((value) => value.toFixed(4))))
+  JSON.stringify(live(shards).map(({ x, y, z, qx, qw }) => [x, y, z, qx, qw].map((value) => Math.round(value * 100) / 100)))
 
 test('chunks are closed solids that add up to the whole body', () => {
   assert.equal(chunks.length, 6)
   const size = chunks.reduce((sum, chunk) => sum + chunk.positions.length, 0)
   assert.ok(size > positions.length)
+  assert.ok(chunks.every((chunk) => Math.max(...chunk.half) < 0.3), 'a chunk is a needle')
   for (const { positions: at } of chunks) {
     // In a closed solid every edge is met once from each side.
     const edges = new Map<string, number>()

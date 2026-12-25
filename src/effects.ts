@@ -11,9 +11,8 @@ import type { BodyKind, GameEvent, Point } from './world.ts'
 
 const PIECES = 700
 /** Room for the chunks of every body. It grows if the models turn out bigger. */
-const VERTICES = 90_000
-const BRASS = 0xd9a32e
-const STEEL = 0x8d99a6
+const VERTICES = 260_000
+const STEEL = 0x596673
 const GOLD = 0xffc23d
 const CHIPS = 240
 const CHIP_TRAVEL = 0.45
@@ -105,6 +104,8 @@ export class Effects {
   private pieces: BatchedMesh
   private room = VERTICES
   private bodies = new Map<BodyKind, Body>()
+  /** Kinds still to be cut, one a frame, so that the first of each to break costs nothing. */
+  private uncut: BodyKind[]
   /** The loose clockwork that falls out of any toy. */
   private clockwork: Cut[]
   private modelOf: (kind: BodyKind) => Model
@@ -124,8 +125,9 @@ export class Effects {
   private size = new Vector3()
   private tint = new Color()
 
-  constructor(scene: Scene, modelOf: (kind: BodyKind) => Model) {
+  constructor(scene: Scene, modelOf: (kind: BodyKind) => Model, kinds: BodyKind[]) {
     this.modelOf = modelOf
+    this.uncut = [...kinds]
     const skin = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide })
     this.pieces = new BatchedMesh(PIECES, VERTICES, 1, skin)
     this.pieces.castShadow = true
@@ -134,17 +136,17 @@ export class Effects {
     this.pieces.perObjectFrustumCulled = false
     this.pieces.sortObjects = false
     this.clockwork = [
-      metal(cog(0.085, 7, 0.03), BRASS),
-      metal(spring(0.045, 0.16, 3), STEEL),
-      metal(cog(0.055, 6, 0.025), BRASS),
-      metal(spring(0.035, 0.11, 3), BRASS),
+      metal(cog(0.085, 7, 0.03), palette.brass),
+      metal(spring(0.052, 0.18, 3), STEEL),
+      metal(cog(0.055, 6, 0.025), palette.brass),
+      metal(spring(0.035, 0.11, 3), palette.brass),
     ].map((chunk) => this.upload(chunk))
     // The first instance exists from the start so the shader can be compiled before the first kill.
     this.pieces.addInstance(this.clockwork[0].id)
     this.pieces.setColorAt(0, this.tint.setScalar(1))
     this.pieces.setVisibleAt(0, false)
 
-    this.chipMesh = new InstancedMesh(new TetrahedronGeometry(0.05), new MeshBasicMaterial(), CHIPS)
+    this.chipMesh = new InstancedMesh(new TetrahedronGeometry(0.065), new MeshBasicMaterial(), CHIPS)
     this.chipMesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.chipMesh.frustumCulled = false
     this.chipMesh.setColorAt(0, this.tint)
@@ -160,12 +162,12 @@ export class Effects {
       return { mesh, age: life, life, radius: 0, opacity, size, own: false }
     }
     // A jagged wave, not a soft round one.
-    const jagged = outline(24, (i) => (i % 2 ? 0.84 : 1), 0.84)
+    const jagged = outline(24, (i) => (i % 2 ? 0.88 : 1), 0.94)
     for (let i = 0; i < RINGS; i++) {
       this.waves.push(ring(jagged, 0.04, RING_TRAVEL, 0.85, (spread) => 1 - (1 - spread) ** 2))
     }
     const disc = new CircleGeometry(1, 9).rotateX(-Math.PI / 2)
-    this.flashDisc = ring(disc, 0.05, FLASH_TRAVEL, 0.7, (spread) => 0.6 + spread * 0.4)
+    this.flashDisc = ring(disc, 0.05, FLASH_TRAVEL, 0.55, (spread) => 0.6 + spread * 0.4)
     const sliver = flat([-0.5, 0, 0, 0, 0, 0.03, 0.5, 0, 0, -0.5, 0, 0, 0.5, 0, 0, 0, 0, -0.03])
     this.line = ring(sliver, 0.2, STREAK_TRAVEL, 0.95, (spread) => 0.5 + spread)
     const points = outline(12, (i) => (i % 2 ? 0.34 : i % 4 ? 0.7 : 1))
@@ -239,6 +241,8 @@ export class Effects {
 
   /** Travel is the world's clock, own is the player's, which also runs during a Full Stop. */
   update(travel: number, own: number) {
+    const next = this.uncut.pop()
+    if (next) this.body(next)
     this.shards.step(travel)
     this.drawPieces()
     this.drawChips(travel)
@@ -266,7 +270,7 @@ export class Effects {
     return { id: this.pieces.addGeometry(shape), centre: chunk.centre, half: chunk.half }
   }
 
-  /** Cut the first time a kind breaks, so that nothing is paid at the start. */
+  /** Cut once, and at once if a kind breaks before its turn. */
   private body(kind: BodyKind) {
     let body = this.bodies.get(kind)
     if (body) return body
@@ -294,8 +298,8 @@ export class Effects {
       this.turn.set(piece.qx, piece.qy, piece.qz, piece.qw)
       this.size.setScalar(Math.min(1, (piece.life - piece.age) / 0.6))
       mesh.setMatrixAt(i, this.matrix.compose(this.place, this.turn, this.size))
-      // The blow flashes white for an instant.
-      mesh.setColorAt(i, this.tint.setScalar(1 + Math.max(0, 1 - piece.age / 0.1) * 1.4))
+      // The blow flashes white for an instant. What lies still turns pale, so it is never taken for a threat.
+      mesh.setColorAt(i, this.tint.setScalar(piece.asleep && !piece.kept ? 1.5 : 1 + Math.max(0, 1 - piece.age / 0.1) * 1.4))
     })
   }
 
