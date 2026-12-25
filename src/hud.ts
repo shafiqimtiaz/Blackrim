@@ -1,4 +1,5 @@
 import { appName } from '../capacitor.config.json'
+import { dares } from './dares.ts'
 import { isBoss } from './enemies.ts'
 import { wayOf } from './journey.ts'
 import { type CharacterKind, type Pad } from './lobby.ts'
@@ -266,6 +267,7 @@ export class Hud {
     while (labels.childElementCount > (pads?.count ?? 0)) labels.lastElementChild!.remove()
     if (!pads) return
     // Only one character says what it does, or the rows fill with words: the one close by, else the player's own.
+    // Dares are said by the nearest row that has any left, so that some are on screen from the start.
     let near: CharacterKind = world.character
     let nearest = 1
     for (let i = 0; i < pads.count; i++) {
@@ -273,12 +275,19 @@ export class Hud {
       const away = Math.hypot(pad.x - world.player.x, pad.z - world.player.z)
       if (away < nearest && pad.kind in tuning.characters) [near, nearest] = [pad.kind as CharacterKind, away]
     }
+    const locked = (kind: Pad['kind']): kind is keyof typeof dares => kind in dares && !this.save.won.includes(kind as CharacterKind)
+    let row = Infinity
+    pads.each(({ kind, z }) => {
+      if (locked(kind) && Math.abs(z - world.player.z) < Math.abs(row - world.player.z)) row = z
+    })
     const column = Math.floor(tuning.lobby.characterSpacing * view.cellPixels) - 3
     for (let i = 0; i < pads.count; i++) {
       const pad = pads.items[i]
       const label = (labels.children[i] ?? labels.appendChild(document.createElement('div'))) as HTMLElement
       const character = pad.kind in tuning.characters ? tuning.characters[pad.kind as CharacterKind] : null
-      const lines = this.linesOf(pad, pad.kind === near)
+      const lines = locked(pad.kind)
+        ? [tuning.characters[pad.kind].name, ...(pad.z === row ? [dares[pad.kind].say] : [])]
+        : this.linesOf(pad, pad.kind === near)
       const key = lines.join('|')
       if (label.dataset.key !== key) {
         label.dataset.key = key
@@ -286,8 +295,8 @@ export class Hud {
           Object.assign(document.createElement(row ? 'span' : 'b'), { textContent: line })))
       }
       label.classList.toggle('near', pad.kind === near)
-      label.classList.toggle('price', pad.kind === 'weapon' || pad.kind === 'pod')
-      label.classList.toggle('locked', pad.kind === 'hard' && !hardOpen(this.save))
+      label.classList.toggle('price', pad.kind === 'weapon')
+      label.classList.toggle('locked', locked(pad.kind) || (pad.kind === 'hard' && !hardOpen(this.save)))
       const width = character ? column : 92
       label.style.width = `${width}px`
       const at = view.project({ x: pad.x, z: pad.z + (character ? 0.4 : pad.kind === 'hard' ? 0.16 : 0.24) }, 0)
@@ -297,23 +306,21 @@ export class Hud {
       const x = centre > 0 && centre < innerWidth ? inside : centre
       // Nor is one cut off by the bottom while its ship still shows.
       const y = at.y * innerHeight
-      const lowest = innerHeight - lines.length * 16 - 6
+      const lowest = innerHeight - label.offsetHeight - 6
       label.style.translate = `calc(${x}px - 50%) ${y < innerHeight + 30 ? Math.min(y, lowest) : y}px`
     }
   }
 
-  /** The name, then what it costs or how long it lasts. */
+  /** The name, then what it costs or does. */
   private linesOf({ kind, weapon }: Pad, near: boolean): string[] {
     const { save } = this
     if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
-    if (kind === 'pod') return ['Hangar', String(tuning.pod.price)]
     if (kind === 'gift') return ['Gift', 'Free']
     if (kind === 'hard') {
       const locked = `${tuning.hard.atBest.toLocaleString('en')} best`
       return ['Hard mode', hardOpen(save) ? (save.hard ? 'On' : 'Off') : locked]
     }
     const { name, attack } = tuning.characters[kind]
-    const runs = save.runs[kind]
-    return [name, ...(near ? [attack] : []), ...(runs ? [`${runs} left`] : [])]
+    return [name, ...(near ? [attack] : [])]
   }
 }

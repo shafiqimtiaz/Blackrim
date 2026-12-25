@@ -490,22 +490,6 @@ test('a weapon pad sells once, and only to those who can pay', () => {
   assert.equal(world.lobby!.pads.count, pads - 1)
 })
 
-test('a pod gives a character for three runs', () => {
-  const { save, world } = inLobby({ coins: 250, giftAt: Infinity })
-  driveOnto(world, 'pod')
-  assert.equal(save.coins, 150)
-  assert.equal(world.character, 'halo')
-  assert.equal(save.runs.halo, 3)
-  for (let left = 2; left >= 0; left--) {
-    const next = new World(() => 0, new Lobby(save, () => 0))
-    assert.equal(next.character, 'halo')
-    run(next, 4, { x: 0, z: -1 })
-      assert.equal(save.runs.halo, left)
-  }
-  assert.equal(save.character, 'needle')
-  assert.equal(new Lobby(save).pads.find((pad) => pad.kind === 'halo'), undefined)
-})
-
 test('the gift pays once, then waits', () => {
   const { save, world } = inLobby()
   driveOnto(world, 'gift')

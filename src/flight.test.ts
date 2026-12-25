@@ -53,9 +53,9 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   }
 }
 
-const stateOf = ({ route, fork, player, horizonZ, travel, score, death, enemies, shots, bullets, pickups, obstacles, arsenal, allies, pup, shave, twists }: World) =>
+const stateOf = ({ route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups, obstacles, arsenal, allies, pup, shave, twists }: World) =>
   structuredClone({
-    route, fork, player, horizonZ, travel, score, death, levels: arsenal.levels, pup, shave, twists,
+    route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
