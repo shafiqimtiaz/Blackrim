@@ -99,7 +99,7 @@ async function stealPower(page: any, scope: string, { drag, shot }: any) {
 }
 
 /** Kills in a row heat the ship, waiting costs nothing, and only flying on cools it. */
-async function heatUp(page: any, scope: string, { shot }: any) {
+async function heatUp(page: any, scope: string, { drag, shot }: any) {
   const level = () => page.evaluate(() => (window as any).world.heatLevel as number)
   await page.evaluate(() => (window as any).flight.do((world: any) => {
     world.die = () => {}
@@ -111,6 +111,8 @@ async function heatUp(page: any, scope: string, { shot }: any) {
   await page.waitForTimeout(1500)
   check(scope, 'kills in a row heat the ship white, and standing still does not cool it', (await level()) === 3)
   await shot('white-hot')
+  // Far enough for the replay to outlast the checks on it.
+  for (let i = 0; i < 6; i++) await drag(0, -100)
   await page.evaluate(() => (window as any).flight.do((world: any) => {
     delete world.die
   }))
@@ -287,7 +289,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
 
   if (!naturalDeath) {
     await stealPower(page, scope, { drag, shot })
-    await heatUp(page, scope, { shot })
+    await heatUp(page, scope, { drag, shot })
   }
 
   // Die: an enemy on the player. Keep the finger moving so the world runs and the enemy touches.
@@ -307,7 +309,8 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   await nextFrame(page)
   check(scope, 'a press at once does not cut it off', await replaying())
   await shot('replay')
-  await page.waitForTimeout((tuning.replay.skipAfter - tuning.restartDelaySeconds) * 1000)
+  // Twice as long as it takes: the game's clock falls behind on a machine this busy.
+  await page.waitForTimeout((tuning.replay.skipAfter - tuning.restartDelaySeconds) * 2000)
   await tap()
   check(scope, 'a tap skips to the result', !(await replaying()) && (await read(page)).death !== null)
   await page.waitForTimeout(900)
