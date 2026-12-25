@@ -266,10 +266,10 @@ export const recipes = {
     const mouth = filter('low', 4)
     add(out, 0, 2, 0.8, (t) => {
       const fall = (1 - t / 2.1) ** 2
-      return (Math.tanh(mouth(wave(), 350 + 3000 * fall) * 5) * 0.7 + under(32 + 60 * fall) * (0.7 + 0.3 * tear(9))) * swell(t, 2, 0.02, 0.35)
+      return (Math.tanh(mouth(wave(), 350 + 3000 * fall) * 5) * 0.7 + under(32 + 60 * fall) * (0.3 + 0.15 * tear(9))) * swell(t, 2, 0.02, 0.35)
     })
     sweep(out, 0, 1.9, 6000, 200, 2.5, 5, 0.7)
-    drop(out, 1.85, 0.3, 120, 30, 1)
+    drop(out, 1.85, 0.3, 160, 40, 0.7)
   }],
   horn: [1.8, (out) => {
     // The one clash that is meant: two blasts a half step apart.
