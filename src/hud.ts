@@ -1,0 +1,222 @@
+import { isBoss } from './enemies.ts'
+import { type CharacterKind, type Pad } from './lobby.ts'
+import { bestOf, hardOpen, type Save } from './save.ts'
+import { tuning } from './tuning.ts'
+import type { View } from './view.ts'
+import type { Point, World } from './world.ts'
+import { stretchAt, worldAt, type WorldKind } from './worlds.ts'
+
+const worldNames: Record<WorldKind, string> = {
+  savanna: 'Golden Plain', reef: 'Tide Flats', jungle: 'Fern Valley', sky: 'Cloud Tops', tundra: 'White Silence',
+  city: 'The Stopped City',
+}
+
+export const element = (id: string) => document.getElementById(id)!
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+
+/** A short swell, for a number that has just changed. */
+function kick(target: HTMLElement, size = 1.18) {
+  if (still.matches || target.getAnimations().length) return
+  target.animate({ scale: [String(size), '1'] }, { duration: 180, easing: 'ease-out' })
+}
+
+// Writing to the page costs a layout even when nothing changed, so only write changes.
+export function write(target: HTMLElement, text: string) {
+  if (target.textContent !== text) target.textContent = text
+}
+
+/** The display face has no tabular figures, so every digit gets a cell of its own and the number never jumps. */
+export function writeNumber(target: HTMLElement, value: number) {
+  const text = String(value)
+  if (target.dataset.value === text) return
+  target.dataset.value = text
+  target.ariaLabel = text
+  target.replaceChildren(...[...text].map((digit) => Object.assign(document.createElement('i'), { textContent: digit })))
+}
+
+/** A plate that drops in, stays a moment and leaves. A new one takes its place at once. */
+function flash(target: HTMLElement, title: string, detail = '') {
+  target.replaceChildren(
+    Object.assign(document.createElement('b'), { textContent: title }),
+    ...(detail ? [Object.assign(document.createElement('small'), { textContent: detail })] : []),
+  )
+  target.getAnimations().forEach((animation) => animation.cancel())
+  const slide = still.matches ? ['0 0', '0 0', '0 0', '0 0'] : ['-24px 0', '0 0', '0 0', '24px 0']
+  target.animate({ opacity: [0, 1, 1, 0], translate: slide, offset: [0, 0.12, 0.85, 1] }, { duration: 1700 })
+}
+
+/** Everything on top of the picture while the player is on their feet. */
+export class Hud {
+  private score = element('score')
+  private combo = element('combo')
+  private coins = element('coins')
+  private coinCount = element('coinCount')
+  private best = element('best')
+  private hardTag = element('hardTag')
+  private boss = element('boss')
+  private bossName = element('bossName')
+  private bossHits = element('bossHits')
+  private safe = element('safe')
+  private vignette = element('vignette')
+  private stopped = element('stopped')
+  private stopLeft = element('stopLeft')
+  private hint = element('hint')
+  private start = element('start')
+  private title = element('title')
+  private prompt = element('prompt')
+  private startBest = element('startBest')
+  private labels = element('labels')
+  private popups = element('popups')
+  private banner = element('banner')
+  private worldBanner = element('worldBanner')
+  private save: Save
+  private view: View
+  private shownScore = 0
+  private stretch = -1
+  private hinting = false
+
+  constructor(save: Save, view: View) {
+    this.save = save
+    this.view = view
+  }
+
+  reset() {
+    this.shownScore = 0
+    this.stretch = -1
+    this.hinting = false
+    this.popups.replaceChildren()
+    for (const banner of [this.banner, this.worldBanner]) banner.replaceChildren()
+  }
+
+  announce(title: string, detail = '') {
+    flash(this.banner, title, detail)
+  }
+
+  showHint() {
+    this.hinting = true
+  }
+
+  popUp(at: Point, text: string, color: string) {
+    if (this.popups.childElementCount > 12) return
+    const { x, y } = this.view.project(at, 0.5)
+    const popup = Object.assign(document.createElement('div'), { className: 'popup', textContent: text })
+    popup.style.left = `${x * 100}%`
+    popup.style.top = `${y * 100}%`
+    popup.style.borderColor = color
+    popup.addEventListener('animationend', () => popup.remove())
+    this.popups.append(popup)
+  }
+
+  update(world: World) {
+    const { save } = this
+    const { boss, death, lobby, multiplier, stopTravel } = world
+    const running = !lobby && !death
+    document.body.dataset.place = lobby ? 'lobby' : death ? 'dead' : 'run'
+
+    writeNumber(this.coinCount, save.coins)
+    this.coins.ariaLabel = `${save.coins} coins`
+    if (world.score > this.shownScore) {
+      this.shownScore += Math.ceil((world.score - this.shownScore) / 4)
+      kick(this.score, 1.1)
+    }
+    writeNumber(this.score, this.shownScore)
+    const tier = `×${multiplier}`
+    this.combo.hidden = multiplier === 1
+    if (this.combo.textContent !== tier) {
+      this.combo.textContent = tier
+      this.combo.dataset.tier = String(multiplier)
+      kick(this.combo, 1.6)
+    }
+    const best = bestOf(save, world.hard)
+    this.best.hidden = best === 0
+    write(this.best, `Best ${best}`)
+    this.best.classList.toggle('passed', world.score > best)
+    this.hardTag.hidden = !world.hard
+
+    this.boss.hidden = !boss
+    if (boss && isBoss(boss.kind)) {
+      write(this.bossName, tuning.bosses[boss.kind].name)
+      this.bossHits.style.scale = `${boss.hits / boss.fullHits} 1`
+    }
+    const safe = running && world.started && world.safeSeconds > 0
+    this.safe.hidden = !safe
+    if (safe) write(this.safe, `Safe ${Math.ceil(world.safeSeconds)}`)
+
+    this.vignette.style.opacity = world.danger.toFixed(2)
+    this.stopped.hidden = !running || stopTravel <= 0
+    if (!this.stopped.hidden) this.stopLeft.style.scale = `${stopTravel / tuning.stop.travel} 1`
+    if (world.charge < 1) this.hinting = false
+    this.hint.hidden = !running || !this.hinting
+
+    this.start.hidden = death !== null || world.started
+    if (!this.start.hidden) {
+      this.title.hidden = !lobby
+      this.startBest.hidden = !lobby || save.best === 0
+      write(this.startBest, `Best ${save.best}`)
+      write(this.prompt, lobby
+        ? 'Drag to run. Time moves when you do'
+        : `Drag to carry on. Safe for ${tuning.revive.safeSeconds} seconds`)
+    }
+
+    if (running && stretchAt(world.player.z) > this.stretch) {
+      this.stretch = stretchAt(world.player.z)
+      flash(this.worldBanner, worldNames[worldAt(world.player.z)])
+    }
+    this.showLabels(world)
+  }
+
+  /** Names and prices that stay on their pads as the floor moves. */
+  private showLabels(world: World) {
+    const { labels, view } = this
+    const pads = world.lobby?.pads
+    while (labels.childElementCount > (pads?.count ?? 0)) labels.lastElementChild!.remove()
+    if (!pads) return
+    // Only one character says what it does, or the rows fill with words: the one close by, else the player's own.
+    let near: CharacterKind = world.character
+    let nearest = 1
+    for (let i = 0; i < pads.count; i++) {
+      const pad = pads.items[i]
+      const away = Math.hypot(pad.x - world.player.x, pad.z - world.player.z)
+      if (away < nearest && pad.kind in tuning.characters) [near, nearest] = [pad.kind as CharacterKind, away]
+    }
+    const column = Math.floor(tuning.lobby.characterSpacing * view.cellPixels) - 3
+    for (let i = 0; i < pads.count; i++) {
+      const pad = pads.items[i]
+      const label = (labels.children[i] ?? labels.appendChild(document.createElement('div'))) as HTMLElement
+      const character = pad.kind in tuning.characters ? tuning.characters[pad.kind as CharacterKind] : null
+      const lines = this.linesOf(pad, pad.kind === near)
+      const key = lines.join('|')
+      if (label.dataset.key !== key) {
+        label.dataset.key = key
+        label.replaceChildren(...lines.map((line, row) =>
+          Object.assign(document.createElement(row ? 'span' : 'b'), { textContent: line })))
+      }
+      label.classList.toggle('near', pad.kind === near)
+      label.classList.toggle('price', pad.kind === 'weapon' || pad.kind === 'pod')
+      label.classList.toggle('locked', pad.kind === 'hard' && !hardOpen(this.save))
+      const width = character ? column : 92
+      label.style.width = `${width}px`
+      const at = view.project({ x: pad.x, z: pad.z + (character ? character.length / 2 : 0.2) }, 0)
+      // A label at the edge slides in rather than being cut off.
+      const centre = at.x * innerWidth
+      const inside = Math.max(width / 2, Math.min(innerWidth - width / 2, centre))
+      const x = centre > 0 && centre < innerWidth ? inside : centre
+      label.style.translate = `calc(${x}px - 50%) ${at.y * innerHeight}px`
+    }
+  }
+
+  /** The name, then what it costs or how long it lasts. */
+  private linesOf({ kind, weapon }: Pad, near: boolean): string[] {
+    const { save } = this
+    if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
+    if (kind === 'pod') return ['Mystery pod', String(tuning.pod.price)]
+    if (kind === 'gift') return ['Gift', 'Free']
+    if (kind === 'hard') {
+      const locked = `${tuning.hard.atBest.toLocaleString('en')} best`
+      return ['Hard mode', hardOpen(save) ? (save.hard ? 'On' : 'Off') : locked]
+    }
+    const { name, attack } = tuning.characters[kind]
+    const runs = save.runs[kind]
+    return [name, ...(near ? [attack] : []), ...(runs ? [`${runs} left`] : [])]
+  }
+}

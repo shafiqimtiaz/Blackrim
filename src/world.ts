@@ -44,6 +44,8 @@ export type GameEvent =
   | { type: 'start' }
   | { type: 'poor'; price: number }
   | { type: 'gift' }
+  /** The hard mode pad was touched. */
+  | { type: 'hard'; locked: boolean }
   | { type: 'character'; character: CharacterKind }
 export type SparkKind = BulletKind | 'shot' | 'player'
 

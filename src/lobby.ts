@@ -1,6 +1,6 @@
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import { Pool } from './pool.ts'
-import type { Save } from './save.ts'
+import { hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
 
@@ -9,7 +9,7 @@ export const characterKinds = Object.keys(tuning.characters) as CharacterKind[]
 export const starter: CharacterKind = 'hare'
 const podKinds = characterKinds.filter((kind) => kind !== starter)
 
-export const padKinds = ['weapon', 'pod', 'gift', ...characterKinds] as const
+export const padKinds = ['weapon', 'pod', 'gift', 'hard', ...characterKinds] as const
 export type Pad = Point & {
   kind: (typeof padKinds)[number]
   weapon: WeaponKind
@@ -19,27 +19,30 @@ export type Pad = Point & {
 
 /** The floor before the first line. Driving onto a pad uses it, crossing the line starts the run. */
 export class Lobby {
-  pads = new Pool<Pad>(16, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
+  pads = new Pool<Pad>(24, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
   readonly save: Save
+  /** How far back the player can go, past the last row of animals. */
+  private reachBack = tuning.lobby.reachBack
 
   constructor(save: Save, random: () => number = Math.random) {
     this.save = save
-    const { weaponPads, sideX, firstRowZ, rowSpacing } = tuning.lobby
+    const { weaponPads, sideX, firstRowZ, rowSpacing, hardZ } = tuning.lobby
     const offers = [...weaponKinds]
     for (let i = 0; i < weaponPads; i++) {
       const [weapon] = offers.splice(Math.floor(random() * offers.length), 1)
       this.addPad('weapon', -sideX, firstRowZ + i * rowSpacing, weapon)
     }
     this.addPad('pod', sideX, firstRowZ)
+    this.addPad('hard', sideX, hardZ)
     if (Date.now() >= save.giftAt) this.addPad('gift', sideX, firstRowZ + rowSpacing)
     this.lineUpCharacters()
   }
 
   update(world: World) {
     const { player } = world
-    const { reachX, reachBack, pad: size } = tuning.lobby
+    const { reachX, pad: size } = tuning.lobby
     player.x = Math.max(-reachX, Math.min(reachX, player.x))
-    player.z = Math.min(reachBack, player.z)
+    player.z = Math.min(this.reachBack, player.z)
     world.darknessZ = player.z + tuning.darkness.startBehind
     this.pads.filter((pad) => {
       // One size for all, or a pod that changes the player's size would press itself again.
@@ -72,9 +75,18 @@ export class Lobby {
         this.become(world, kind)
         return true
       }
-      default:
-        if (world.character !== pad.kind) this.become(world, pad.kind)
+      case 'hard': {
+        const locked = !hardOpen(save)
+        if (!locked) save.hard = !save.hard
+        world.events.push({ type: 'hard', locked })
         return true
+      }
+      default: {
+        // Heading for the line passes through the rows without swapping, so the one walked back to stays.
+        const { x, z } = world.velocity
+        if (world.character !== pad.kind && !(-z > Math.abs(x))) this.become(world, pad.kind)
+        return true
+      }
     }
   }
 
@@ -102,13 +114,17 @@ export class Lobby {
   }
 
   private lineUpCharacters() {
-    const { characterSpacing, characterZ } = tuning.lobby
+    const { characterSpacing, characterRowSpacing, characterStagger, characterZ, perRow, reachBack } = tuning.lobby
     const ready = characterKinds.filter((kind) => kind === starter || this.save.runs[kind])
     ready.forEach((kind, i) => {
-      const x = (i - (ready.length - 1) / 2) * characterSpacing
+      const row = Math.floor(i / perRow)
+      const column = i % perRow
+      const x = (column - (Math.min(perRow, ready.length - row * perRow) - 1) / 2) * characterSpacing
+      const z = characterZ + row * characterRowSpacing + (column % 2) * characterStagger
       const pad = this.pads.find((pad) => pad.kind === kind)
-      if (pad) pad.x = x
-      else this.addPad(kind, x, characterZ)
+      if (pad) Object.assign(pad, { x, z })
+      else this.addPad(kind, x, z)
+      this.reachBack = Math.max(reachBack, z + 0.4)
     })
   }
 

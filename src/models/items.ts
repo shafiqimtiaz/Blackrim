@@ -45,12 +45,19 @@ export const pickupModels: Record<Pickup['kind'], BufferGeometry> = {
 }
 
 /** What stands on a pad in the start area. The characters stand on theirs in person. */
-export const padModels: Record<'weapon' | 'gift' | 'pod', BufferGeometry> = {
+export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', BufferGeometry> = {
   weapon: pickupModels.weapon,
   gift: assemble([0, 1, 2].map((i) => part(coin().translate(0, 0.08 + i * 0.09, 0), pickupColor.coin))),
   pod: assemble([
     part(new CylinderGeometry(0.19, 0.19, 0.16, 7).translate(0, 0.12, 0), player),
     part(boulder(0.19, 1).translate(0, 0.26, 0), cream),
+  ]),
+  // A horned stake, for hard mode.
+  hard: assemble([
+    part(spike(0.2, 0.2, 5), ink),
+    part(gem(0.14).translate(0, 0.33, 0), behaviourColor.straight),
+    part(spike(0.055, 0.2).rotateZ(0.75).translate(-0.08, 0.36, 0), behaviourColor.straight),
+    part(spike(0.055, 0.2).rotateZ(-0.75).translate(0.08, 0.36, 0), behaviourColor.straight),
   ]),
 }
 export type StandingPad = keyof typeof padModels

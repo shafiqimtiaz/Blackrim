@@ -1,4 +1,6 @@
 import type { CharacterKind } from './lobby.ts'
+import { tuning } from './tuning.ts'
+import type { World } from './world.ts'
 
 const KEY = 'time-sprint'
 
@@ -15,10 +17,12 @@ export type Save = {
   /** Hard mode opens once the best score is high enough, and keeps its own best. */
   hard: boolean
   bestHard: number
+  /** Times the hint on how to stop time has been shown. */
+  stopHints: number
 }
 
 export const newSave = (): Save => ({
-  coins: 0, best: 0, muted: false, character: 'hare', runs: {}, giftAt: 0, hard: false, bestHard: 0,
+  coins: 0, best: 0, muted: false, character: 'hare', runs: {}, giftAt: 0, hard: false, bestHard: 0, stopHints: 0,
 })
 
 /** Characters from builds before the animals, and who took over their runs. */
@@ -31,6 +35,32 @@ export function read(stored: string | null): Save {
   save.character = heirs[save.character] ?? save.character
   save.runs = Object.fromEntries(Object.entries(save.runs).map(([kind, runs]) => [heirs[kind] ?? kind, runs]))
   return save
+}
+
+export const hardOpen = (save: Save) => save.best >= tuning.hard.atBest
+
+export const bestOf = (save: Save, hard: boolean) => (hard ? save.bestHard : save.best)
+
+/** Hard runs keep their own best. Returns whether this score beat it. */
+export function record(save: Save, score: number, hard: boolean): boolean {
+  if (score <= bestOf(save, hard)) return false
+  save[hard ? 'bestHard' : 'best'] = score
+  return true
+}
+
+export const collectCoin = (save: Save, hard: boolean) => (save.coins += hard ? tuning.hard.coins : 1)
+
+/** Why the lost run can't be rewound, or nothing if it can. */
+export function rewindRefusal(save: Save, world: World): string {
+  if (world.revived) return 'Only once a run'
+  const { price } = tuning.revive
+  return save.coins < price ? `Needs ${price} coins, you have ${save.coins}` : ''
+}
+
+export function rewind(save: Save, world: World) {
+  if (!world.death || rewindRefusal(save, world)) return
+  save.coins -= tuning.revive.price
+  world.revive()
 }
 
 export const load = () => read(localStorage.getItem(KEY))
