@@ -94,8 +94,6 @@ class Music {
   private context: AudioContext
   private output: AudioNode
   private input: GainNode
-  private wow: GainNode
-  private flutter: GainNode
   private muffle: BiquadFilterNode
   private volume: GainNode
   readonly duck: GainNode
@@ -115,25 +113,11 @@ class Music {
     this.input = context.createGain()
     // Room for every layer at once, so the limiter doesn't pump.
     this.input.gain.value = 0.75
-    // A tired spring can't hold its speed: two slow waves on a short delay bend the pitch.
-    const delay = context.createDelay(0.1)
-    delay.delayTime.value = 0.02
-    const wave = (frequency: number) => {
-      const oscillator = context.createOscillator()
-      oscillator.frequency.value = frequency
-      const depth = context.createGain()
-      depth.gain.value = 0
-      oscillator.connect(depth).connect(delay.delayTime)
-      oscillator.start()
-      return depth
-    }
-    this.wow = wave(0.8)
-    this.flutter = wave(7.3)
     this.muffle = context.createBiquadFilter()
     this.muffle.frequency.value = 18000
     this.duck = context.createGain()
     this.volume = context.createGain()
-    this.input.connect(delay).connect(this.muffle).connect(this.duck).connect(this.volume).connect(output)
+    this.input.connect(this.muffle).connect(this.duck).connect(this.volume).connect(output)
   }
 
   /** The first room's loops and the shared ones, one after another so decoding never piles up. */
@@ -163,7 +147,7 @@ class Music {
 
   update(mood: Mood, seconds: number) {
     const mix = mixOf(mood)
-    this.turn(mood, mix.rate, seconds)
+    this.turn(mood.place, mix.rate, seconds)
 
     if (mood.world !== this.asked) {
       this.asked = mood.world
@@ -206,7 +190,7 @@ class Music {
   }
 
   /** Moves the tape towards its speed. Every loop gets the same change at the same moment, so none drifts. */
-  private turn({ place }: Mood, target: number, seconds: number) {
+  private turn(place: Mood['place'], target: number, seconds: number) {
     const slowing = target < this.tape.rate
     const settle = place === 'dead' ? 0.5 : slowing ? 0.18 : 0.12
     let rate = this.tape.rate + (target - this.tape.rate) * (1 - Math.exp(-seconds / settle))
@@ -215,9 +199,6 @@ class Music {
     const at = this.next()
     this.tape.change(rate, at)
     for (const { source } of this.stems.values()) source.playbackRate.setValueAtTime(rate, at)
-    const tired = place === 'lobby' ? 0 : 1 - ramp(rate, SLOWEST, 1)
-    this.wow.gain.setTargetAtTime(tired * 0.005, at, 0.2)
-    this.flutter.gain.setTargetAtTime(tired * 0.00018, at, 0.2)
   }
 
   /** Joins a loop where the song is now. */
@@ -257,7 +238,7 @@ class Music {
     }
   }
 
-  /** Time stops: the last moment of the music hangs, played backwards over and over, while a clock ticks. */
+  /** Time stops: the last moment of the music hangs, played backwards over and over, over a slow deep beat. */
   private freeze() {
     const gain = this.context.createGain()
     gain.gain.value = 0
@@ -276,10 +257,10 @@ class Music {
     }
     const bed = this.buffers.get(`bed-${this.world}`)
     if (bed) hold(this.held(bed), 0.8)
-    const ticking = renderSound('ticking')
-    const clock = this.context.createBuffer(1, ticking.length, RATE)
-    clock.copyToChannel(ticking, 0)
-    hold(clock, 0.2)
+    const stasis = renderSound('stasis')
+    const beat = this.context.createBuffer(1, stasis.length, RATE)
+    beat.copyToChannel(stasis, 0)
+    hold(beat, 0.35)
     this.frozen = { gain, sources }
   }
 
@@ -312,27 +293,32 @@ class Music {
   }
 }
 
-/** Kinds of shot that sound like something other than the pop-gun. */
+/** Kinds of shot that sound like something other than the gun. */
 const shots: Partial<Record<string, SoundName>> = {
-  homing: 'zip', blade: 'zip', beam: 'zap', ice: 'glint', pulse: 'glint', disc: 'twang', tether: 'twang', claw: 'twang',
-  crescent: 'whoosh', rocket: 'whoosh', missile: 'whoosh', helix: 'whoosh', shell: 'whoosh', star: 'thump',
-  slug: 'thump', wave: 'thump', mine: 'thump', well: 'thump',
+  homing: 'bolt', blade: 'bolt', helix: 'bolt', beam: 'beam', ice: 'ice', pulse: 'ring', disc: 'ring', tether: 'arc',
+  claw: 'arc', crescent: 'slash', rocket: 'launch', missile: 'launch', shell: 'launch', star: 'heavy', slug: 'heavy',
+  wave: 'heavy', mine: 'heavy', well: 'well',
 }
 
 /** The least time between two of a sound, so a big fight stays clean. */
 const GAPS: Partial<Record<SoundName, number>> = {
-  pop: 0.07, zip: 0.07, zap: 0.08, glint: 0.09, twang: 0.08, whoosh: 0.12, thump: 0.1, enemyShot: 0.1, hit: 0.05,
-  tick: 0.12, kill: 0.04, small: 0.05, mid: 0.08, big: 0.12, wood: 0.1, thud: 0.12, boom: 0.25, close: 0.09, coin: 0.05,
+  gun: 0.07, bolt: 0.07, beam: 0.08, ice: 0.09, ring: 0.1, arc: 0.08, slash: 0.12, launch: 0.12, heavy: 0.1, well: 0.3,
+  enemyShot: 0.1, hit: 0.05, tick: 0.12, knock: 0.15, kill: 0.04, swallow: 0.2, crystal: 0.06, rock: 0.1, small: 0.05,
+  mid: 0.08, big: 0.12, burst: 0.12, boom: 0.25, close: 0.09, coin: 0.05,
 }
 const VOICES = 20
 /** Small sounds give way first. */
 const SMALL_VOICES = 12
 
+/** Bodies of crystal ring like glass when they go. */
+const CRYSTAL = new Set<BodyKind>(['shard', 'hauler', 'mote', 'geode'])
+
 function bodySound(kind: BodyKind): SoundName {
-  if (kind in tuning.obstacles) return 'wood'
-  const bodies: Partial<Record<string, { width: number; length: number }>> =
-    { ...tuning.characters, ...tuning.enemies, ...tuning.bosses }
+  if (kind === 'asteroid' || kind === 'fragment') return 'rock'
   if (kind in tuning.bosses) return 'huge'
+  if (CRYSTAL.has(kind)) return 'crystal'
+  const bodies: Partial<Record<string, { width: number; length: number }>> =
+    { ...tuning.characters, ...tuning.enemies, hulk: tuning.obstacles.hulk }
   const { width, length } = bodies[kind] ?? { width: 0.4, length: 0.6 }
   const area = width * length
   return area < 0.2 ? 'small' : area < 0.45 ? 'mid' : 'big'
@@ -402,7 +388,7 @@ export class SoundEngine {
   private playOne(event: GameEvent) {
     switch (event.type) {
       case 'shoot':
-        return this.sound(shots[event.bullet] ?? 'pop', 0.16)
+        return this.sound(shots[event.bullet] ?? 'gun', event.bullet in shots ? 0.16 : 0.11)
       case 'enemyShoot':
         return this.sound('enemyShot', 0.12)
       case 'hit':
@@ -413,10 +399,10 @@ export class SoundEngine {
       case 'break': {
         const name = bodySound(event.kind)
         if (name === 'huge') this.duck()
-        return this.sound(name, name === 'huge' ? 0.8 : name === 'small' ? 0.16 : 0.24)
+        return this.sound(name, name === 'huge' ? 0.8 : name === 'small' || name === 'crystal' ? 0.16 : 0.24)
       }
       case 'blast':
-        if (event.radius < 1.5) return this.sound('thud', 0.28)
+        if (event.radius < 1.5) return this.sound('burst', 0.28)
         this.duck()
         return this.sound('boom', 0.6)
       case 'kill':
@@ -428,7 +414,7 @@ export class SoundEngine {
         return this.sound('horn', 0.5)
       case 'death':
         this.duck()
-        return this.sound(event.cause === 'hole' ? 'lightsOut' : 'unwind', 0.6)
+        return this.sound(event.cause === 'hole' ? 'devoured' : 'wrecked', 0.6)
       case 'bomb':
         return this.sound('bomb', 0.5)
       case 'shieldBreak':
@@ -437,9 +423,9 @@ export class SoundEngine {
       case 'character':
         return this.sound('fanfare', 0.4)
       case 'knock':
-        return this.sound('wood', 0.16)
+        return this.sound('knock', 0.16)
       case 'swallow':
-        return this.sound('thud', 0.12)
+        return this.sound('swallow', 0.16)
       case 'close':
         return this.sound('close', 0.22)
       case 'hard':

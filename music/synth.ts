@@ -51,6 +51,12 @@ export function saw(frequency: number, phase = 0): () => number {
   }
 }
 
+/** A pulse wave: two saws apart by `width` of a cycle. */
+export function square(frequency: number, width = 0.5, phase = 0): () => number {
+  const [one, two] = [saw(frequency, phase), saw(frequency, phase + width)]
+  return () => one() - two()
+}
+
 /** A sine whose frequency may be changed from sample to sample. */
 export function sine(phase = 0): (frequency: number, bend?: number) => number {
   return (frequency, bend = 0) => {
@@ -66,7 +72,7 @@ export function fm(frequency: number, ratio: number, index: number, ring: number
   return (t) => carrier(frequency, modulator(frequency * ratio) * index * Math.exp((-6.9 * t) / ring))
 }
 
-/** Struck bars, tines, tin and glass: each partial is [ratio, loudness, seconds it rings]. */
+/** Struck metal and glass: each partial is [ratio, loudness, seconds it rings]. */
 export function modal(frequency: number, partials: [number, number, number][]): Voice {
   const bank = partials
     .filter(([ratio]) => frequency * ratio < RATE * 0.45)
@@ -87,28 +93,5 @@ export function filter(kind: 'low' | 'band' | 'high', q = 0.7): (input: number, 
     const low = g * band + two
     two = g * band + low
     return kind === 'low' ? low : kind === 'band' ? band * k : high
-  }
-}
-
-/** A plucked string (Karplus-Strong). `bright` from 0 to 1 sets how hard the pick is. */
-export function pluck(frequency: number, ring: number, bright: number, seed: number): Voice {
-  // Half a sample of the delay is the averaging filter's own.
-  const delay = RATE / frequency - 0.5
-  const line = new Float32Array(Math.ceil(delay) + 2)
-  const random = noise(seed)
-  const soften = filter('low')
-  for (let i = 0; i < line.length; i++) line[i] = soften(random(), 800 + bright * 7000)
-  const keep = 10 ** (-3 / (frequency * ring))
-  let write = 0
-  const read = (ago: number) => {
-    const from = (write - ago + line.length * 2) % line.length
-    const i = Math.floor(from)
-    return line[i] + (line[(i + 1) % line.length] - line[i]) * (from - i)
-  }
-  return () => {
-    const value = read(delay)
-    line[write] = ((value + read(delay + 1)) / 2) * keep
-    write = (write + 1) % line.length
-    return value
   }
 }
