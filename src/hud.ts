@@ -156,6 +156,10 @@ export class Hud {
       write(this.prompt, lobby
         ? 'Drag to fly. Lift and time stops.'
         : `Drag to carry on. Safe for ${tuning.revive.safeSeconds} seconds.`)
+      // The first line crosses the screen near the title. The words below it stay clear of it.
+      const { x, z } = world.player
+      const line = this.view.project({ x, z: z - tuning.waves.firstLineAhead }, 0).y * innerHeight
+      this.prompt.style.marginTop = `${Math.max(0, line + 28 - this.title.getBoundingClientRect().bottom)}px`
     }
 
     if (running && stretchAt(world.player.z) > this.stretch) {
@@ -165,7 +169,7 @@ export class Hud {
     this.showLabels(world)
   }
 
-  /** Names and prices that stay on their pads as the floor moves. */
+  /** Names and prices that stay on their pads as space moves past. */
   private showLabels(world: World) {
     const { labels, view } = this
     const pads = world.lobby?.pads
@@ -196,7 +200,7 @@ export class Hud {
       label.classList.toggle('locked', pad.kind === 'hard' && !hardOpen(this.save))
       const width = character ? column : 92
       label.style.width = `${width}px`
-      const at = view.project({ x: pad.x, z: pad.z + (character ? (character.length * tuning.lobby.shelfSize) / 2 + 0.06 : pad.kind === 'hard' ? 0.16 : 0.24) }, 0)
+      const at = view.project({ x: pad.x, z: pad.z + (character ? 0.4 : pad.kind === 'hard' ? 0.16 : 0.24) }, 0)
       // A label at the edge slides in rather than being cut off.
       const centre = at.x * innerWidth
       const inside = Math.max(width / 2, Math.min(innerWidth - width / 2, centre))

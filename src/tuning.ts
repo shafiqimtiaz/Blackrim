@@ -98,7 +98,7 @@ export const tuning = {
   // The Needle keeps the size and gun the game was tuned with.
   characters: {
     needle: { name: 'Needle', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
-    halo: { name: 'Halo', attack: 'Ricochet rings', width: 0.5, length: 0.52, every: 0.75 },
+    halo: { name: 'Circlet', attack: 'Ricochet rings', width: 0.5, length: 0.52, every: 0.75 },
     frost: { name: 'Frostbite', attack: 'Ice shards', width: 0.3, length: 0.42, every: 0.4 },
     pulsar: { name: 'Pulsar', attack: 'Rings all round', width: 0.34, length: 0.4, every: 0.9 },
     fantail: { name: 'Fantail', attack: 'Fan of blades', width: 0.4, length: 0.5, every: 0.95 },
@@ -121,17 +121,17 @@ export const tuning = {
   lobby: {
     weaponPads: 3,
     pad: { width: 0.4, length: 0.4 },
+    padSize: 0.82,
     sideX: 0.98,
     firstRowZ: -0.55,
     rowSpacing: 0.95,
     hardZ: -1.45,
-    // Owned toys stand in rows behind the pads, every other one set back so their names don't touch.
-    characterZ: 2.35,
-    characterSpacing: 0.56,
+    // Owned ships wait in rows behind the pads, clear of the hole's rim.
+    characterZ: 2.05,
+    characterSpacing: 0.78,
     characterRowSpacing: 1.15,
-    characterStagger: 0.32,
-    perRow: 5,
-    shelfSize: 0.7, // toys waiting in the rows are drawn smaller, so wide ones don't run into each other
+    perRow: 3,
+    shelfSize: 0.7, // ships waiting in the rows are drawn smaller, so wide ones don't run into each other
     reachX: 1.8,
     reachBack: 2.5, // at least; more rows reach further
   },
@@ -294,7 +294,7 @@ export const tuning = {
   },
   coins: { minPerWave: 2, maxPerWave: 14, perCarrier: 5 },
   weaponChance: 0.5, // a wave without a weapon is always followed by one with
-  // Shield and bomb crates lie on the floor.
+  // Shield and bomb crates hang in space.
   crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
   combo: { windowTravel: 1.2, killsPerTier: 10, maxMultiplier: 3 }, // by feel, one pitch per step in audio.ts
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel

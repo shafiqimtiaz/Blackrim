@@ -27,6 +27,10 @@ export const palette = {
   iron: 0x4a5268,
   slate: 0x3f4d66,
   night: 0x27303f,
+  // Dark hulls that lean towards the colour of what they do.
+  teal: 0x2f6f8c,
+  moss: 0x35704f,
+  plum: 0x6a4580,
   /** Red crystal in its shade, and the dark plates round it. */
   garnet: 0x9b1d38,
   umber: 0x39222f,
