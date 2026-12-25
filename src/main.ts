@@ -238,7 +238,8 @@ function frame(now: number) {
       store(save)
       const { name, attack } = tuning.characters[ship]
       const twist = joins(ship)
-      hud.announce(`${name} is yours`, twist ? `${attack}, and ${twist}` : attack)
+      // What won it often has words of its own, such as a combo's name. They come first.
+      setTimeout(() => hud.announce(`${name} is yours`, twist ? `${attack}, and ${twist}` : attack), 1500)
     }
     buzz(world.events)
     // The crash as it happened, then the end of the run once more. That is where the picture stays.

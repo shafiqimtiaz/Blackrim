@@ -311,10 +311,14 @@ export class Hud {
     while (offers.childElementCount > count) offers.lastElementChild!.remove()
   }
 
-  /** Where each way leads and what it brings. Above the screen until its marker comes into view. */
-  private showFork({ fork, borders, player, death }: World) {
+  /**
+   * Where each way leads and what it brings. Above the screen until its marker comes into view. The boss's weapons come
+   * first: both at once would be words over words.
+   */
+  private showFork({ fork, borders, player, pickups, death }: World) {
     const { ways, view } = this
-    const offered = death ? [] : fork?.ways ?? []
+    const weighing = pickups.some(({ kind, z }) => kind === 'weapon' && z < player.z)
+    const offered = death || weighing ? [] : fork?.ways ?? []
     while (ways.childElementCount > offered.length) ways.lastElementChild!.remove()
     offered.forEach(({ x, region, prize, weapon }, i) => {
       const label = (ways.children[i] ?? ways.appendChild(document.createElement('div'))) as HTMLElement
