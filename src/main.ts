@@ -1,5 +1,6 @@
 import { appName } from '../capacitor.config.json'
 import { moodOf, SoundEngine } from './audio.ts'
+import { enemyStats } from './enemies.ts'
 import { Fingers } from './fingers.ts'
 import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
@@ -80,15 +81,13 @@ const gameOver = new GameOver({
 function handle(event: GameEvent) {
   switch (event.type) {
     case 'kill':
-      if (event.points > 1) {
+      // The small fry only count up in the corner.
+      if (enemyStats[event.kind].points >= 4) {
         hud.popUp(event, `+${event.points}`, `#${enemyColor(event.kind).toString(16).padStart(6, '0')}`)
       }
       break
     case 'close':
       hud.popUp(event, 'Close', `#${palette.accent.toString(16)}`)
-      break
-    case 'wave':
-      hud.announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
       break
     case 'boss':
       hud.announce(tuning.bosses[event.boss].name, 'is coming for you')

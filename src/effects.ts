@@ -154,7 +154,7 @@ export class Effects {
       : enemy ? tuning.enemies[kind as keyof typeof tuning.enemies].mass
         : rock ? tuning.obstacles[kind].mass : 1
     const heft = Math.max(0.6, Math.min(1.12, mass ** -0.18))
-    this.shards.burst(this.body(kind).cuts, x, FLIGHT, z, Math.atan2(dx, dz), pushX, pushZ, heft, Math.random, kept)
+    this.shards.burst(this.body(kind).cuts, x, FLIGHT, z, Math.atan2(dx, dz), pushX, pushZ, heft, Math.random, kept, boss ? 5 : 1.1)
 
     const color = enemy ? enemyColor(kind as keyof typeof tuning.enemies) : rock ? ROCK : palette.accent
     const hot = enemy ? color : palette.needle
@@ -200,13 +200,13 @@ export class Effects {
 
   /** Thin quick slivers in the colour of what struck. */
   spark({ x, z }: Point, color: ColorRepresentation) {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2; i++) {
       const angle = Math.random() * Math.PI * 2
-      const far = 0.2 + Math.random() * 0.35
+      const far = 0.2 + Math.random() * 0.25
       this.splinter(x, LOW, z, Math.sin(angle) * far, 0.1, Math.cos(angle) * far,
         i ? color : palette.needle, 0.16, 0.014, 0.18)
     }
-    this.light(x, UNDER, z, 0.45, color, 1.2, 0.1)
+    this.light(x, UNDER, z, 0.35, color, 0.8, 0.1)
   }
 
   /** A blast: a flash, a wave, and everything loose thrown outwards. */
@@ -277,9 +277,10 @@ export class Effects {
 
   private burst(x: number, z: number, size: number, color: number, hot: number, delay: number) {
     this.light(x, UNDER, z, 0.8 * size, palette.needle, 2.6, 0.14, delay)
-    this.light(x, UNDER, z, 1.9 * size, color, 0.9, 0.34, delay)
-    this.wave(x, z, 0.1, 0.8 * size, hot, 0.6, 0.4, delay)
-    this.fling(x, z, Math.round(9 * size), size, color, hot, delay)
+    this.light(x, UNDER, z, 1.5 * size, color, 0.7, 0.28, delay)
+    // Only something heavy is worth a wave.
+    if (size > 1.3) this.wave(x, z, 0.1, 0.8 * size, hot, 0.6, 0.4, delay)
+    this.fling(x, z, Math.round(5 * size), size, color, hot, delay)
   }
 
   /** Splinters in the body's colour, a few of them white-hot, and embers that drift off to the hole. */
@@ -399,9 +400,8 @@ export class Effects {
       if (!alive) continue
       mesh.setGeometryIdAt(at, piece.id)
       this.turn.set(piece.qx, piece.qy, piece.qz, piece.qw)
-      // Debris dwindles a little as it cools, and to nothing at the end of its life.
-      const worn = piece.kept ? 1 : 1 - 0.25 * Math.min(1, piece.age)
-      this.size.setScalar(worn * Math.min(1, (piece.life - piece.age) / 2))
+      // Debris dwindles to nothing over its life.
+      this.size.setScalar(piece.kept ? 1 : 1 - (piece.age / piece.life) ** 2)
       this.matrix.compose(this.place.set(0, 0, 0), this.turn, this.size)
       const pull = Math.hypot(piece.px, piece.pz)
       if (pull > 0.1) {
@@ -412,8 +412,8 @@ export class Effects {
       const sunk = piece.kept ? 0 : Math.min(0.3, piece.age)
       mesh.setMatrixAt(at, this.matrix.setPosition(piece.x, piece.y - sunk, piece.z))
       // Hot from the break, then cooling to darker than a living body, so it is never taken for a threat.
-      const heat = Math.max(0, 1 - piece.age / 0.8) ** 2
-      const cold = piece.kept ? 1 : Math.max(0.4, 0.75 - piece.age * 0.4)
+      const heat = Math.max(0, 1 - piece.age / 0.4) ** 2
+      const cold = piece.kept ? 1 : Math.max(0.18, 0.6 - piece.age * 1.2)
       mesh.setColorAt(at, this.tint.setRGB(cold + 2.2 * heat, cold + 1.2 * heat, cold + 0.8 * heat))
     }
   }

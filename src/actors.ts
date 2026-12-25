@@ -24,6 +24,8 @@ import type { BodyKind, Pickup, Point, World } from './world.ts'
 // Instance colours multiply the model's own, so above 1 brightens it.
 const plain = new Color(1, 1, 1)
 const struck = new Color(4, 4, 4)
+/** The player's own shots stay behind what they are fired at. */
+const quiet = new Color(0.35, 0.35, 0.38)
 /** Under steady fire a boss flashes all the time, so faintly, or it would lose its own colour. */
 const bossStruck = new Color(1.25, 1.2, 1.15)
 const iced = new Color(0.5, 1.2, 2)
@@ -368,7 +370,7 @@ export class Actors {
     })
     world.bullets.each((bullet) => {
       poseBullet(this.stand(bullet, 0, bullet.dx, bullet.dz), bullet)
-      this.bullets[bullet.kind].add(this.dummy, plain, travel)
+      this.bullets[bullet.kind].add(this.dummy, quiet, travel, 1, 0.5)
     })
     world.shots.each((shot) => this.rest.shot.add(this.stand(shot), plain, travel))
     world.pickups.each((pickup) => {

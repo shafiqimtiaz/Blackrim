@@ -132,10 +132,10 @@ export class View {
           break
         }
         case 'kill':
-          this.addShake(isBoss(event.kind) ? 0.9 : 0.12)
+          if (isBoss(event.kind)) this.addShake(0.9)
           break
         case 'blast':
-          this.addShake(event.radius > 3 ? 1 : 0.3)
+          this.addShake(event.radius > 3 ? 1 : 0.15)
           this.effects.blast(event, event.radius)
           this.scenery.ripple(event, event.radius)
           break
