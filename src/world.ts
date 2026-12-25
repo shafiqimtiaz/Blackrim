@@ -53,6 +53,8 @@ export type GameEvent =
   | { type: 'weapon'; weapon: WeaponKind }
   /** A pack comes in behind a captain. */
   | { type: 'captain' }
+  /** The captain fell, and its pack with it. */
+  | { type: 'rout' }
   | { type: 'death'; cause: Death }
   | { type: 'start' }
   | { type: 'poor'; price: number }
@@ -554,6 +556,7 @@ export class World {
 
   private breakPacks() {
     for (const pack of this.broken) {
+      this.events.push({ type: 'rout' })
       for (let i = this.enemies.count - 1; i >= 0; i--) {
         const enemy = this.enemies.items[i]
         if (enemy.pack === pack) this.damage(enemy, enemy.hits)

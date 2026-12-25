@@ -472,6 +472,39 @@ body[data-place='run'] #prompt {
   font: 600 22px/1.2 var(--display);
   white-space: nowrap;
 }
+#goals {
+  width: min(100%, 340px);
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+}
+#goals li {
+  display: grid;
+  grid-template-columns: 1fr auto 44px;
+  align-items: baseline;
+  gap: 10px;
+  line-height: 1.5;
+  text-align: left;
+}
+#goals b {
+  color: var(--dim);
+  font-weight: 600;
+}
+#goals i {
+  font-style: normal;
+  font-weight: 600;
+  text-align: right;
+}
+#goals i::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+}
 #ways {
   gap: 8px;
   padding: 56px 24px calc(env(safe-area-inset-bottom) + 20px);

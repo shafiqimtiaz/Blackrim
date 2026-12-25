@@ -3,6 +3,7 @@ import { moodOf, SoundEngine } from './audio.ts'
 import { enemyStats } from './enemies.ts'
 import { Fingers } from './fingers.ts'
 import { GameOver } from './gameover.ts'
+import { countTowards } from './goals.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
 import { Lobby } from './lobby.ts'
@@ -79,6 +80,10 @@ const gameOver = new GameOver({
 
 /** What the page itself says and saves. The view and the sound answer the same events on their own. */
 function handle(event: GameEvent) {
+  for (const { text, reward } of countTowards(save, event)) {
+    hud.announce(text, `Goal reached, +${reward} coins`)
+    store(save)
+  }
   switch (event.type) {
     case 'kill':
       // The small fry only count up in the corner.

@@ -59,6 +59,8 @@ and nothing lived long enough to matter. These rules keep it readable and make i
   line is what gets you hit.
 - **Captains.** One of a pack may wear a ring. While it lives the others take half the harm. When it falls they all do.
 - **Bosses** rest less once they are below half.
+- **Goals.** Three are open at a time, shown when a run ends (`goals.ts`). Each pays coins and comes back harder.
+- **Steady music.** Its pitch holds while you move, however you stroke, and sinks an octave when the finger stays off.
 - **Quiet wreckage.** Broken pieces go dark at once and are gone within a cell or so. Only heavy bodies send out a wave.
 
 ## The cast
@@ -140,7 +142,7 @@ dim and slow, so nothing down there is taken for a threat.
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `lobby.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `lobby.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
