@@ -226,7 +226,7 @@ i {
   align-items: baseline;
   gap: 10px;
 }
-/* How far the score has come towards the next pick. */
+/* How far the score has come towards the next twists. */
 #ring {
   flex: none;
   align-self: center;
@@ -361,18 +361,22 @@ button:focus-visible {
   pointer-events: none;
 }
 #worldBanner {
-  /* Below the boss bar on short screens. */
-  top: calc(env(safe-area-inset-top) + max(20%, 148px));
+  top: calc(env(safe-area-inset-top) + 92px);
 }
 #banner {
-  top: calc(env(safe-area-inset-top) + max(27%, 196px));
+  /* Under a region's name, and in one line to stay well over the ship. */
+  top: calc(env(safe-area-inset-top) + 134px);
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 10px;
 }
 /* In the start area that is where the pads are. */
 body[data-place='lobby'] #banner {
   top: 58%;
 }
 #banner b {
-  font: 600 34px/1.1 var(--display);
+  font: 600 26px/1.1 var(--display);
   letter-spacing: 0.02em;
 }
 #worldBanner b {
@@ -389,16 +393,12 @@ body[data-place='lobby'] #banner {
   background: var(--accent);
 }
 #banner small {
-  font-size: 17px;
-}
-/* A combo can fuse as the next pick opens. */
-#banner {
-  z-index: 3;
+  font: 500 15px/1.2 var(--text);
+  text-wrap: balance;
 }
 #banner em {
-  width: 100%;
   color: var(--accent);
-  font: 600 18px/1.2 var(--display);
+  font: 600 15px/1.2 var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -566,46 +566,7 @@ body[data-place='run'] #prompt {
   }
 }
 
-/* The scene stays, dimmed, with the cards down where a thumb reaches them. */
-#twists {
-  position: fixed;
-  z-index: 2;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  padding: 0 20px calc(env(safe-area-inset-bottom) + 24px);
-  background: rgba(7, 7, 12, 0.6);
-}
-#twists h2 {
-  margin: 0 0 8px;
-  font: 300 36px/1.1 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-#twists h2::after {
-  content: '';
-  display: block;
-  width: 32px;
-  height: 1px;
-  margin: 6px auto 0;
-  background: var(--accent);
-}
-#twists button {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  width: min(100%, 360px);
-  min-height: 76px;
-  padding: 8px 14px;
-  border: 1px solid rgba(238, 241, 246, 0.45);
-  background: rgba(7, 7, 12, 0.85);
-  text-shadow: none;
-}
-/* What would make a combo, under a card or a weapon adrift. */
+/* What would make a combo, under a weapon or a twist adrift. */
 .makes {
   display: flex;
   align-items: center;
@@ -613,6 +574,15 @@ body[data-place='run'] #prompt {
   gap: 4px;
   color: var(--accent);
   font: 600 14px/1.2 var(--text);
+}
+/* What a twist does. Only there to read once time stands still. */
+.does {
+  display: none;
+  color: var(--dim);
+  font: 500 14px/1.2 var(--text);
+}
+body[data-still] .does {
+  display: block;
 }
 svg.unknown {
   fill: none;
@@ -690,31 +660,6 @@ svg.unknown {
 #book p {
   color: var(--dim);
   font-size: 15px;
-}
-
-#twists button:disabled {
-  opacity: 0.5;
-}
-#twists b {
-  font: 600 26px/1.15 var(--display);
-  letter-spacing: 0.04em;
-}
-#twists span {
-  color: var(--dim);
-  font: 500 16px/1.2 var(--text);
-  text-wrap: balance;
-}
-
-#twists #swap {
-  width: auto;
-  min-height: 44px;
-  margin-top: 6px;
-  padding: 8px 22px;
-  font: 600 19px/1 var(--display);
-  letter-spacing: 0.04em;
-}
-#twists #swap[hidden] {
-  display: none;
 }
 
 #gameover {
@@ -890,21 +835,6 @@ svg.unknown {
   }
   #worldBanner b {
     font-size: 30px;
-  }
-  /* One line, to stay clear of the ship. */
-  #banner {
-    flex-flow: row wrap;
-    justify-content: center;
-    align-items: baseline;
-    column-gap: 10px;
-  }
-  #banner b {
-    font-size: 28px;
-  }
-  /* Beside the name, or a third line would reach the ship. */
-  #banner em {
-    width: auto;
-    font-size: 15px;
   }
   #finalScore {
     font-size: 80px;

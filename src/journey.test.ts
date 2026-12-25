@@ -36,7 +36,6 @@ const beatBoss = (world: World) => {
 function onward(world: World, side: number) {
   beatBoss(world)
   const fork = world.fork!
-  world.choice = null
   world.pickups.count = 0
   world.player.x = fork.mid + side * 0.5
   world.player.z = world.borders.at(-1)! + 0.1
@@ -54,7 +53,6 @@ test('a run flies six different regions, the way crossed each time, then collaps
       assert.equal(world.regionAt(world.player.z), way.region)
       assert.equal(world.fork, null)
       assert.ok(world.events.some((event) => event.type === 'region' && event.kind === way.region))
-      world.choice = null
     }
     assert.equal(new Set(world.route).size, worldKinds.length)
     beatBoss(world)
@@ -70,7 +68,7 @@ test('two ways, one either side, to regions not yet flown, and one in the middle
   const [left, right] = world.fork!.ways
   assert.deepEqual([left.x, right.x], [-tuning.fork.aside, tuning.fork.aside])
   assert.notEqual(left.region, right.region)
-  assert.notEqual(left.prize, right.prize)
+  assert.equal([left, right].filter(({ prize }) => prize === 'twist').length, 1)
   assert.ok(![left.region, right.region].includes('drift'))
 
   const last = emptyWorld()
@@ -87,17 +85,16 @@ test('a way pays its prize once, and no shield is offered to a ship that has one
     world.shield = seed % 2 === 0
     beatBoss(world)
     const fork = world.fork!
-    for (const { prize, weapon } of fork.ways) {
+    for (const { prize, weapon, twist } of fork.ways) {
       assert.ok(!(world.shield && prize === 'shield'))
       assert.equal(prize === 'weapon', weapon !== null)
+      assert.equal(prize === 'twist', twist !== null)
     }
-    const { prize } = fork.ways[0]
+    const { prize, twist } = fork.ways[0]
     seen.add(prize)
-    world.choice = null
-    // The boss's own pick, and the score's, are not what is looked at here.
-    world.picks = 0
+    // The score's own twists are not what is looked at here.
+    world.owed = false
     world.marks = 100
-    world['pickWait'] = 0
     world.pickups.count = 0
     const dropped: string[] = []
     const drop = world.drop.bind(world)
@@ -107,13 +104,12 @@ test('a way pays its prize once, and no shield is offered to a ship that has one
     }
     world.player = { x: fork.mid - 0.5, z: world.borders[0] + 0.1 }
     drive(world, -1, 0.5)
-    assert.equal(world.choice !== null, prize === 'pick')
-    world.choice = null
+    assert.equal(world.twists.has(twist!), prize === 'twist')
     drive(world, -1, 1)
-    const expected = prize === 'coins' ? Array(tuning.fork.coins).fill('coin') : prize === 'pick' ? [] : [prize]
+    const expected = prize === 'coins' ? Array(tuning.fork.coins).fill('coin') : prize === 'twist' ? [] : [prize]
     assert.deepEqual(dropped, expected)
   }
-  assert.deepEqual([...seen].sort(), ['coins', 'hourglass', 'pick', 'shield', 'weapon'])
+  assert.deepEqual([...seen].sort(), ['coins', 'hourglass', 'shield', 'twist', 'weapon'])
 })
 
 test('bosses take their hits from their place in the run, whoever they are', () => {

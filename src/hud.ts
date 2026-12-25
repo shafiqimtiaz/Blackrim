@@ -3,15 +3,15 @@ import { bookLabel, makes, openBook } from './book.ts'
 import { dares } from './dares.ts'
 import { isBoss } from './enemies.ts'
 import { wayOf } from './journey.ts'
-import { type CharacterKind, type Pad } from './lobby.ts'
+import type { CharacterKind, Lobby, Pad } from './lobby.ts'
 import { regions } from './palette.ts'
 import { bestOf, hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
-import { twistPool } from './twists.ts'
+import { type TwistKind, twistPool } from './twists.ts'
 import type { View } from './view.ts'
 import type { Point, World } from './world.ts'
 
-const prizeNames = { shield: 'Shield', weapon: 'Weapon', hourglass: 'Time crystal', coins: `${tuning.fork.coins} coins`, pick: 'Extra twist' }
+const prizeNames = { shield: 'Shield', hourglass: 'Time crystal', coins: `${tuning.fork.coins} coins` }
 /** Pixels: how wide a way's label is, and the highest it goes, under the score. */
 const WAY_WIDTH = 120
 const WAY_TOP = 124
@@ -51,6 +51,10 @@ function flash(target: HTMLElement, title: string, detail = '', over = '') {
   target.animate({ opacity: [0, 1, 1, 0], translate: slide, offset: [0, 0.12, 0.85, 1] }, { duration: 1700 })
 }
 
+/** What a twist does, which only shows while time stands still and there is time to read. */
+const does = (twist: TwistKind) =>
+  Object.assign(document.createElement('small'), { className: 'does', textContent: tuning.twists[twist].text })
+
 /** Everything on top of the picture while the player is on their feet. */
 export class Hud {
   private score = element('score')
@@ -85,27 +89,20 @@ export class Hud {
   private offers = element('offers')
   private banner = element('banner')
   private worldBanner = element('worldBanner')
-  private twists = element('twists')
-  private cards = [...this.twists.querySelectorAll('button')].filter((button) => button.id !== 'swap')
-  private swapButton = element('swap') as HTMLButtonElement
-  private pickRing = element('ring')
+  private markRing = element('ring')
   private ringFill = element('ringFill')
   private shownMarks = 0
-  private shownChoice: World['choice'] = null
   private save: Save
   private view: View
   private shownScore = 0
   private stretch = -1
   private hinting = false
 
-  constructor(save: Save, view: View, pick: (index: number) => void, swap: () => void) {
-    this.cards.forEach((card, i) => card.addEventListener('click', () => pick(i)))
-    this.swapButton.addEventListener('click', swap)
+  constructor(save: Save, view: View) {
     const book = element('book')
     this.bookButton.addEventListener('click', () => openBook(book, save))
     // A drag that scrolls it is no click.
     book.addEventListener('click', () => (book.hidden = true))
-    write(this.swapButton, `Swap for ${tuning.twist.swap} coins`)
     this.save = save
     this.view = view
     write(this.title, appName)
@@ -178,6 +175,7 @@ export class Hud {
     const { save } = this
     const { boss, death, lobby, multiplier, stopTravel } = world
     const running = !lobby && !death
+    document.body.toggleAttribute('data-still', !world.velocity.x && !world.velocity.z)
     document.body.dataset.place = lobby ? 'lobby' : death ? 'dead' : 'run'
 
     writeNumber(this.coinCount, save.coins)
@@ -187,10 +185,10 @@ export class Hud {
       kick(this.score, 1.1)
     }
     writeNumber(this.score, this.shownScore)
-    this.pickRing.style.display = lobby || !twistPool(world).length ? 'none' : ''
-    this.ringFill.style.strokeDashoffset = String(1 - world.pickShare)
+    this.markRing.style.display = lobby || !twistPool(world).length ? 'none' : ''
+    this.ringFill.style.strokeDashoffset = String(1 - world.markShare)
     // It has just filled.
-    if (world.marks > this.shownMarks) kick(this.pickRing, 1.6)
+    if (world.marks > this.shownMarks) kick(this.markRing, 1.6)
     this.shownMarks = world.marks
     const tier = `×${multiplier}`
     this.combo.hidden = multiplier === 1 || !running
@@ -227,7 +225,7 @@ export class Hud {
     this.rush.hidden = !running || world.rush <= 0 || stopTravel > 0
     if (!this.rush.hidden) this.rushLeft.style.scale = `${world.rush / tuning.gate.seconds} 1`
     if (world.charge < 1) this.hinting = false
-    this.hint.hidden = !running || !this.hinting || world.choice !== null
+    this.hint.hidden = !running || !this.hinting
 
     this.countUp()
     this.start.hidden = death !== null || world.started
@@ -257,52 +255,27 @@ export class Hud {
     this.showFork(world)
     this.showGate(world)
     this.showOffers(world)
-    this.showTwists(world)
-    this.swapButton.hidden = !world.canSwap || save.coins < tuning.twist.swap
   }
 
-  /** A pick of twists. Its cards are dead for a moment, so a finger still dragging can't press one. */
-  private showTwists(world: World) {
-    const { choice } = world
-    if (choice === this.shownChoice) return
-    this.shownChoice = choice
-    this.twists.hidden = !choice
-    if (!choice) return
-    this.swapButton.disabled = true
-    this.cards.forEach((card, i) => {
-      const twist = choice[i]
-      card.hidden = !twist
-      card.disabled = true
-      if (!twist) return
-      const [name, text] = card.children
-      write(name as HTMLElement, tuning.twists[twist].name)
-      write(text as HTMLElement, tuning.twists[twist].text)
-      card.querySelector('.makes')?.remove()
-      const line = makes(world, twist, this.save)
-      if (line) card.append(line)
-    })
-    setTimeout(() => {
-      for (const button of [...this.cards, this.swapButton]) button.disabled = false
-    }, tuning.twist.deadSeconds * 1000)
-  }
-
-  /** What each weapon adrift is, so that the two can be weighed up while time stands still. */
+  /** What each weapon and twist adrift is, so that the two can be weighed up while time stands still. */
   private showOffers(world: World) {
     const { pickups, arsenal } = world
     const { offers, view } = this
     let count = 0
-    pickups.each(({ kind, weapon, x, z }) => {
-      if (!weapon) return
+    pickups.each(({ kind, weapon, twist, x, z }) => {
+      const half = weapon ?? twist
+      if (!half) return
       const label = (offers.children[count] ?? offers.appendChild(document.createElement('div'))) as HTMLElement
       count++
-      const level = arsenal.levels[weapon]
       const wrecked = kind === 'wreck'
+      const level = weapon && arsenal.levels[weapon]
       const detail = wrecked ? 'Your last ship' : level ? `Level ${level + 1}` : 'New'
-      const line = makes(world, weapon, this.save)
-      const key = `${tuning.weapons[weapon].name}\n${detail}${line?.textContent ?? ''}`
+      const text = weapon ? `${tuning.weapons[weapon].name}\n${detail}` : tuning.twists[twist!].name
+      const line = makes(world, half, this.save)
+      const key = text + (line?.textContent ?? '')
       if (label.dataset.key !== key) {
         label.dataset.key = key
-        label.replaceChildren(`${tuning.weapons[weapon].name}\n${detail}`, ...(line ? [line] : []))
+        label.replaceChildren(text, ...(line ? [line] : []), ...(twist ? [does(twist)] : []))
       }
       // A whole ship is longer than a weapon.
       const at = view.project({ x, z: z + (wrecked ? 0.45 : 0.26) }, 0)
@@ -312,23 +285,24 @@ export class Hud {
   }
 
   /**
-   * Where each way leads and what it brings. Above the screen until its marker comes into view. The boss's weapons come
-   * first: both at once would be words over words.
+   * Where each way leads and what it brings. Above the screen until its marker comes into view. A weapon or a twist
+   * adrift comes first: both at once would be words over words.
    */
-  private showFork({ fork, borders, player, pickups, death }: World) {
+  private showFork({ fork, borders, player, offering, death }: World) {
     const { ways, view } = this
-    const weighing = pickups.some(({ kind, z }) => kind === 'weapon' && z < player.z)
-    const offered = death || weighing ? [] : fork?.ways ?? []
+    const offered = death || offering ? [] : fork?.ways ?? []
     while (ways.childElementCount > offered.length) ways.lastElementChild!.remove()
-    offered.forEach(({ x, region, prize, weapon }, i) => {
+    offered.forEach(({ x, region, prize, weapon, twist }, i) => {
       const label = (ways.children[i] ?? ways.appendChild(document.createElement('div'))) as HTMLElement
       const { name } = regions[region]
-      const brings = weapon ? tuning.weapons[weapon].name : prizeNames[prize]
+      const brings = weapon ? tuning.weapons[weapon].name
+        : twist ? tuning.twists[twist].name : prizeNames[prize as keyof typeof prizeNames]
       if (label.dataset.key !== name + brings) {
         label.dataset.key = name + brings
         label.replaceChildren(
           Object.assign(document.createElement('b'), { textContent: name }),
-          Object.assign(document.createElement('span'), { textContent: brings }))
+          Object.assign(document.createElement('span'), { textContent: brings }),
+          ...(twist ? [does(twist)] : []))
       }
       // The one the player is headed for.
       label.classList.toggle('near', i === wayOf(fork!, player.x))
@@ -383,7 +357,7 @@ export class Hud {
       const character = pad.kind in tuning.characters ? tuning.characters[pad.kind as CharacterKind] : null
       const lines = locked(pad.kind)
         ? [tuning.characters[pad.kind].name, ...(pad.z === row ? [dares[pad.kind].say] : [])]
-        : this.linesOf(pad, pad.kind === near)
+        : this.linesOf(pad, pad.kind === near, world.lobby!)
       const key = lines.join('|')
       if (label.dataset.key !== key) {
         label.dataset.key = key
@@ -409,10 +383,11 @@ export class Hud {
   }
 
   /** The name, then what it costs or does. */
-  private linesOf({ kind, weapon }: Pad, near: boolean): string[] {
+  private linesOf({ kind, weapon }: Pad, near: boolean, lobby: Lobby): string[] {
     const { save } = this
     if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
     if (kind === 'gift') return ['Gift', 'Free']
+    if (kind === 'twist') return [tuning.twists[lobby.twist].name, 'Free twist']
     if (kind === 'hard') {
       const locked = `${tuning.hard.atBest.toLocaleString('en')} best`
       return ['Hard mode', hardOpen(save) ? (save.hard ? 'On' : 'Off') : locked]

@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { characterKinds } from './lobby.ts'
 import { Flight } from './flight.ts'
 import { newSave, read } from './save.ts'
 import { tuning } from './tuning.ts'
-import { pickAt, twistKinds, twistPool } from './twists.ts'
+import { markAt, offerTwists, twistKinds, twistPool } from './twists.ts'
 import { moonSize } from './paths.ts'
 import { World } from './world.ts'
-import { worldKinds } from './worlds.ts'
 
 const FRAME = 1 / 60
 
@@ -24,53 +22,44 @@ function emptyWorld(...twists: (typeof twistKinds)[number][]) {
   world.waves.update = () => {}
   world.arsenal.update = () => {}
   for (const twist of twists) world.twists.add(twist)
-  // Past every mark, so that no score opens a pick.
+  // Past every mark, so that no score brings twists.
   world.marks = 100
   run(world, 0.1, 0, -0.1)
   return world
 }
 
 const count = (world: World, type: string) => world.events.filter((event) => event.type === type).length
-const beatBoss = (world: World) => world.damage(world.addEnemy('maul', 5, world.player.z - 3, 0), Infinity)
 
-test('a beaten boss opens a pick of three, and time stands still until one is taken', () => {
+const adrift = (world: World) =>
+  world.pickups.items.slice(0, world.pickups.count).filter(({ kind }) => kind === 'twist')
+
+test('two twists drift in ahead, time runs on, and flying through one takes it and sends the other off', () => {
   const world = emptyWorld()
-  beatBoss(world)
-  run(world, 0.5, 0, -1)
-  assert.equal(world.choice, null)
+  offerTwists(world)
+  const [left, right] = adrift(world).map((pickup) => ({ ...pickup }))
+  assert.notEqual(left.twist, right.twist)
+  assert.deepEqual([left.x, right.x], [-tuning.twist.aside, tuning.twist.aside])
+  assert.ok(left.z < world.player.z - 4)
+  const { travel } = world
   run(world, 1, 0, -1)
-  assert.equal(new Set(world.choice).size, 3)
-
-  const enemy = world.addEnemy('hauler', 0, world.player.z - 3, 1)
-  const { travel, horizonZ, player } = world
-  const at = { ...player, enemy: enemy.z }
-  world.charge = 1
-  world.stopTime()
-  run(world, 2, 0, -1)
-  assert.deepEqual([world.travel, world.horizonZ, world.stopTravel], [travel, horizonZ, 0])
-  assert.deepEqual({ ...world.player, enemy: enemy.z }, at)
-
-  const [first] = world.choice!
-  world.choose(3)
+  assert.ok(world.travel > travel + 0.8)
   assert.equal(world.twists.size, 0)
-  world.choose(0)
-  assert.deepEqual([...world.twists], [first])
-  assert.equal(world.choice, null)
-  assert.equal(world.safeTravel, tuning.twist.safeTravel)
+  world.player = { x: right.x, z: right.z + 0.5 }
+  run(world, 0.6, 0, -1)
+  assert.deepEqual([...world.twists], [right.twist])
+  assert.equal(adrift(world).length, 0)
   assert.equal(count(world, 'twist'), 1)
 })
 
-test('a pick after each boss but the last, none twice', () => {
+test('there is room to fly between two twists, and they are gone behind', () => {
   const world = emptyWorld()
-  for (let i = 1; i <= worldKinds.length; i++) {
-    beatBoss(world)
-    run(world, tuning.twist.apart + 0.5, 0, -1)
-    if (i < worldKinds.length) {
-      assert.ok(world.choice!.every((twist) => !world.twists.has(twist)))
-      world.choose(world.choice!.findIndex((twist) => twist !== 'loan'))
-    } else assert.equal(world.choice, null)
-  }
-  assert.equal(world.twists.size, 5)
+  offerTwists(world)
+  const [{ z }] = adrift(world)
+  run(world, 8, 0, -1)
+  assert.ok(world.player.z < z - 2)
+  assert.equal(world.twists.size, 0)
+  run(world, 4, 0, -1)
+  assert.equal(adrift(world).length, 0)
 })
 
 test('overfed: the tenth thing swallowed brings rocks up from the rim, clear of the player', () => {
@@ -193,7 +182,7 @@ test('close shave: near misses shrink the ship, down to a floor, until a shield 
 
 test('neither the little one nor an ally touches the wreck', () => {
   const world = emptyWorld('pup', 'mutiny')
-  world.drop('wreck', { x: 2, z: world.player.z - 2 }, 0, 'ice')
+  world.drop('wreck', { x: 2, z: world.player.z - 2 }, 0, { weapon: 'ice' })
   const [wreck] = world.pickups.items
   const at = { x: wreck.x, z: wreck.z }
   world.pup = { ...at, rest: 0 }
@@ -208,64 +197,52 @@ function score(world: World, points: number) {
   world['earn'](points)
 }
 
-test('score opens a pick at each mark, which doubles past the last', () => {
+test('score brings a pair at each mark, which doubles past the last', () => {
   const { at } = tuning.twist
   const last = at[at.length - 1]
-  assert.deepEqual([...at.keys(), at.length, at.length + 1].map(pickAt), [...at, last * 2, last * 4])
+  assert.deepEqual([...at.keys(), at.length, at.length + 1].map(markAt), [...at, last * 2, last * 4])
   const world = emptyWorld()
   world.marks = 0
   score(world, at[0] / 2)
   run(world, 0.1, 0, -1)
-  assert.equal(world.choice, null)
-  assert.equal(world.pickShare, 0.5)
+  assert.equal(adrift(world).length, 0)
+  assert.equal(world.markShare, 0.5)
   score(world, at[0] / 2)
   run(world, 0.1, 0, -1)
-  assert.equal(world.choice!.length, 3)
-  assert.equal(world.pickShare, 0)
+  assert.equal(adrift(world).length, 2)
+  assert.equal(world.markShare, 0)
 })
 
-test('no pick opens during a Full Stop, nor close on the last', () => {
+test('a pair waits for room: far from the last one, no weapon about, and never two at once', () => {
   const world = emptyWorld()
   world['die'] = () => {}
   world.marks = 0
-  world.charge = 1
-  world.stopTime()
-  score(world, 200)
-  run(world, 1, 0, -1)
-  assert.equal(world.choice as unknown, null)
-  run(world, 4, 0, -1)
-  assert.ok(world.choice)
-  world.choose(world.choice!.findIndex((twist) => twist !== 'loan'))
-  run(world, tuning.twist.apart - 0.2, 0, -1)
-  assert.equal(world.choice as unknown, null)
-  run(world, 0.4, 0, -1)
-  assert.ok(world.choice)
+  world.drop('weapon', { x: 3, z: world.player.z }, 0, { weapon: 'twin' })
+  score(world, tuning.twist.at[1])
+  run(world, 0.5, 0, -1)
+  assert.equal(adrift(world).length, 0)
+  world.pickups.count = 0
+  run(world, 0.1, 0, -1)
+  // Two marks were passed at once.
+  assert.equal(adrift(world).length, 2)
+  world.pickups.count = 0
+  score(world, 1000)
+  world.gateDue = Infinity
+  const from = world.player.z
+  while (!adrift(world).length) run(world, 0.1, 0, -2)
+  assert.ok(from - world.player.z > tuning.twist.apart - 0.5)
 })
 
-test('swap draws three others, once a pick', () => {
-  const world = emptyWorld()
-  assert.equal(world.canSwap, false)
-  beatBoss(world)
-  run(world, 1.5, 0, -1)
-  const first = world.choice!
-  assert.ok(world.canSwap)
-  world.swap()
-  assert.equal(world.choice!.length, 3)
-  assert.ok(world.choice!.every((twist) => !first.includes(twist)))
-  const second = world.choice
-  world.swap()
-  assert.equal(world.choice, second)
-  assert.equal(world.canSwap, false)
-})
-
-test('swap is not there when no other twist is left', () => {
-  const world = emptyWorld(...twistKinds)
-  world.twists.delete('pup')
-  world.won = [...characterKinds]
-  beatBoss(world)
-  run(world, 1.5, 0, -1)
-  assert.deepEqual(world.choice, ['pup'])
-  assert.equal(world.canSwap, false)
+test('a boss keeps away while there is something to choose', () => {
+  const world = new World(() => 0.5)
+  world['die'] = () => {}
+  world.player.z = -tuning.region.bossAfter - 1
+  offerTwists(world)
+  run(world, 0.2, 0, -1)
+  assert.equal(world.waves.coming, null)
+  world.pickups.count = 0
+  run(world, 0.2, 0, -1)
+  assert.ok(world.waves.coming)
 })
 
 test('a twist with a ship is drawn only once that ship is won, and the replay knows the same', () => {
@@ -393,16 +370,11 @@ test('bait: what the hole eats pays', () => {
   assert.equal(count(world, 'bait'), 1)
 })
 
-test('loan: two more picks at once, and the hole stays closer', () => {
+test('loan: two more twists at once, and the hole stays closer', () => {
   const world = emptyWorld()
-  world.choice = ['loan', 'pup', 'bait']
-  world.choose(0)
-  assert.equal(world.choice!.length, 3)
-  world.choose(world.choice!.findIndex((twist) => twist !== 'loan'))
-  assert.ok(world.choice)
-  world.choose(0)
-  assert.equal(world.choice, null)
+  world.gain('loan')
   assert.equal(world.twists.size, 3)
+  assert.equal(count(world, 'twist'), 1)
   world.horizonZ = world.player.z + 9
   run(world, 0.1, 0, -1)
   assert.ok(world.horizonZ - world.player.z <= tuning.hole.maxBehind[0] * tuning.twists.loan.lead)

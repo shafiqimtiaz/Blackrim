@@ -20,9 +20,7 @@ function run(world: World, seconds: number, speed = { x: 0, z: 0 }, frame = FRAM
 
 function withoutWaves() {
   const world = new World(() => 0.5)
-  world['openPick'] = () => {}
   world.waves.update = () => {}
-  world['openPick'] = () => {}
   return world
 }
 
@@ -32,7 +30,6 @@ function addEnemy(world: World, x: number, z: number, speedX = 0) {
 
 test('nothing runs before the first drag', () => {
   const world = new World()
-  world['openPick'] = () => {}
   run(world, 5)
   assert.equal(world.horizonZ, tuning.hole.startBehind)
   assert.equal(world.travel, 0)
@@ -189,7 +186,6 @@ test('lines pay 10 points from wave 3, then 10 more each wave', () => {
 
 test('lines come 10 to 20 cells apart, and early waves hold only early enemies', () => {
   const world = new World()
-  world['openPick'] = () => {}
   world['die'] = () => {}
   world.waves['updateBoss'] = () => {}
   const lines: number[] = []
@@ -337,7 +333,6 @@ test('carriers drop coins and a weapon, which the player picks up', () => {
 
 test('a weapon carrier comes at least every second wave, coins every wave', () => {
   const world = new World()
-  world['openPick'] = () => {}
   world['die'] = () => {}
   const seen = new Map<number, { weapons: number; coins: number }>()
   const plan = world.waves['planCarriers'].bind(world.waves)
@@ -350,10 +345,7 @@ test('a weapon carrier comes at least every second wave, coins every wave', () =
       coins: carriers.reduce((sum, carrier) => sum + carrier.coins, 0),
     })
   }
-  while (world.waves.wave < 12) {
-    run(world, 1, { x: 0, z: -5 })
-    world.choose(0)
-  }
+  while (world.waves.wave < 12) run(world, 1, { x: 0, z: -5 })
   for (let wave = 1; wave < 12; wave++) {
     const { coins } = seen.get(wave)!
     assert.ok(coins >= tuning.coins.minPerWave && coins <= tuning.coins.maxPerWave)
@@ -363,7 +355,6 @@ test('a weapon carrier comes at least every second wave, coins every wave', () =
 
 test('a region ends with its boss, announced about 4 cells of travel ahead', () => {
   const world = new World(() => 0.99)
-  world['openPick'] = () => {}
   world['die'] = () => {}
   world.drag(0, -0.01)
   world.update(FRAME)
@@ -391,13 +382,13 @@ test('every boss keeps after a player who runs away', () => {
   }
 })
 
-test('a beaten boss drops a weapon and coins', () => {
+test('a beaten boss drops coins, and its other rewards are on the ways on', () => {
   const world = withoutWaves()
   world.addEnemy('matriarch', 0, -3, 0).coins = tuning.boss.coins
   world.damage(world.boss!, 9999)
   assert.equal(world.boss, undefined)
-  // Two weapons to choose from.
-  assert.equal(world.pickups.count, tuning.boss.coins + 2)
+  assert.equal(world.pickups.count, tuning.boss.coins)
+  assert.equal(world.fork!.ways.length, 2)
   assert.equal(world.score, tuning.bosses.matriarch.points)
 })
 
@@ -476,13 +467,20 @@ test('the start area has no darkness or enemies until the line is crossed', () =
   assert.equal(world.waves.wave, 0)
   run(world, 2, { x: 0, z: -1 })
   assert.equal(world.lobby, null)
-  // A pick opens at the line, before the first enemy.
-  assert.equal(world.choice!.length, 3)
-  assert.equal(world.enemies.count + world.waves.wave, 0)
-  while (world.choice) world.choose(0)
+  // Nothing to choose and nothing that stops it.
+  assert.equal(world.offering, false)
   run(world, 1, { x: 0, z: -1 })
   assert.equal(world.waves.wave, 1)
   assert.ok(world.horizonZ - world.player.z > 3)
+})
+
+test('the free twist waits on its pad, for whoever flies over it', () => {
+  const { world } = inLobby()
+  const { twist } = world.lobby!
+  assert.ok(!('ship' in tuning.twists[twist]))
+  driveOnto(world, 'twist')
+  assert.ok(world.twists.has(twist))
+  assert.equal(world.lobby!.pads.find(({ kind }) => kind === 'twist'), undefined)
 })
 
 test('a weapon pad sells once, and only to those who can pay', () => {

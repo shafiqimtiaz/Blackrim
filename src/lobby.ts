@@ -3,12 +3,13 @@ import { startRegion } from './journey.ts'
 import { Pool } from './pool.ts'
 import { hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
+import { type TwistKind, twistsOpen } from './twists.ts'
 import { overlaps, type Point, type World } from './world.ts'
 import type { WorldKind } from './worlds.ts'
 
 export type CharacterKind = keyof typeof tuning.characters
 export const characterKinds = Object.keys(tuning.characters) as CharacterKind[]
-const padKinds = ['weapon', 'gift', 'hard', ...characterKinds] as const
+const padKinds = ['weapon', 'gift', 'twist', 'hard', ...characterKinds] as const
 export type Pad = Point & {
   kind: (typeof padKinds)[number]
   weapon: WeaponKind
@@ -22,6 +23,8 @@ export class Lobby {
   readonly save: Save
   /** Where the run will start, so that the start area already lies in it. */
   readonly region: WorldKind
+  /** The one waiting on its pad, for whoever wants one. */
+  readonly twist: TwistKind
   /** How far back the player can go, past the last row of ships. */
   private reachBack = tuning.lobby.reachBack
 
@@ -34,6 +37,9 @@ export class Lobby {
       const [weapon] = offers.splice(Math.floor(random() * offers.length), 1)
       this.addPad('weapon', -sideX, firstRowZ + i * rowSpacing, weapon)
     }
+    const twists = twistsOpen(save.won)
+    this.twist = twists[Math.floor(random() * twists.length)]
+    this.addPad('twist', sideX, firstRowZ + rowSpacing)
     this.addPad('hard', sideX, hardZ)
     if (Date.now() >= save.giftAt) this.addPad('gift', sideX, firstRowZ)
     this.lineUpCharacters()
@@ -67,6 +73,9 @@ export class Lobby {
         save.coins += tuning.gift.coins
         save.giftAt = Date.now() + tuning.gift.everyHours * 3_600_000
         world.events.push({ type: 'gift' })
+        return false
+      case 'twist':
+        world.gain(this.twist)
         return false
       case 'hard': {
         const locked = !hardOpen(save)
@@ -102,9 +111,6 @@ export class Lobby {
     world.hard = save.hard
     if (world.hard) world.waves.wave = tuning.hard.startWave
     world.wreck = save.wreck && { ...save.wreck }
-    world.won = [...save.won]
-    // The first pick opens at once.
-    world.picks = 1
     save.lastStart = this.region
     world.lobby = null
     world.events.push({ type: 'start' }, { type: 'region', kind: this.region })

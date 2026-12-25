@@ -170,8 +170,9 @@ A run has a route of its own: six regions, none twice, then the collapse.
 - **Start.** Any region open to the player, not the last run's. The drift, the belt and the nebula are open from the
   beginning, each other one once flown into. A first run starts in the drift. The start area already lies in it.
 - **The fork.** A beaten boss opens two ways on at the border six cells ahead, each marked with its region and its prize.
-  The half you cross in decides. No card and no pause. With one region left there is one way, after the last boss none.
-- **Prizes,** two different ones: a shield, a named weapon, a time crystal, 15 coins or an extra twist.
+  The half you cross in decides. Nothing stops the ship. With one region left there is one way, after the last boss none.
+- **Prizes.** One way brings a named twist, the other a shield, a named weapon, a time crystal or 15 coins. This is a boss's
+  whole reward besides its coins, so there is one thing to choose and not three.
 - **Place, not name.** Boss hits, the hole's speed and the collapse go by how far the run has come.
 - **A gentle start anywhere.** In a first region other than the drift or the nebula, hunters come one at a time and less often. With
   their full packs a bare ship lasted half as long there or less.
@@ -180,12 +181,22 @@ The route and the fork are in `journey.ts`.
 
 ## Twists
 
-A run opens with a pick of three rule-benders at the first line. From then on the score fills a thin ring beside it, and
-each full ring opens another. So does each boss but the last. Letting the hole come close pays into the ring, which is why
-a near miss now fills a quarter of the clock and the hole is never more than 4.5 cells back. A pick waits out a Full
-Stop and keeps its distance from the one before. The cards are dead for a moment, so a dragging finger can't press one,
-and for 10 coins three others can be drawn, once a pick. A twist changes where or when you want to move. None is plain
-extra damage or another steady stream of shots, and enemy shots stay the brightest thing.
+A twist is a rule-bender to fly through. Nothing ever stops the ship for one: in 4.1 a card did every eleven seconds,
+and that was the first thing said about it. Two drift in side by side with their names, wide enough apart to fly
+between. What each does shows under it while time stands still. Flying through one takes it and the other goes.
+
+- One waits on a pad in the start area, free, for whoever wants it.
+- The score fills a thin ring beside it. At 100, 500, 1,000 and on doubling, a pair comes in once there is room.
+- One of the two ways after a boss brings one, named on its label. It is had at the border.
+- Coming out of a risky gate alive brings a pair.
+
+There is room when no boss, fork, gate, weapon or other twist is about and the last twists are 30 cells back. A boss is not
+called while there is something to choose. When a twist or weapon not held would make a combo, a pair always has one.
+That comes to about one in half a minute of flying. A near miss fills a quarter of the clock and the hole is never more than
+4.5 cells back.
+
+A twist changes where or when you want to move. None is plain extra damage or another steady stream of shots, and
+enemy shots stay the brightest thing.
 
 | Twist | What it bends | Open from |
 | --- | --- | --- |
@@ -198,7 +209,7 @@ extra damage or another steady stream of shots, and enemy shots stay the brighte
 | Nothing wasted | A shot that misses swings round and comes back once, twice as hard | start |
 | Tailgater | A near miss fires one of your volleys from that spot | start |
 | Bait | What the hole swallows pays like a kill | start |
-| Loan | Two more picks at once, and the hole's lead is a quarter shorter for good | start |
+| Loan | Two more twists at once, drawn for you, and the hole's lead is a quarter shorter for good | start |
 | Close shave | Each near miss shrinks your ship, down to 60%, until a shield breaks | Circlet won |
 | Lasso | A closed loop of your path drops the small things inside it into the hole | Tether won |
 | Wrecking moon | A rock on a line swings behind you, breaks what it hits and grows with every kill | Graviton won |
@@ -206,8 +217,7 @@ extra damage or another steady stream of shots, and enemy shots stay the brighte
 | Loose cannon | You fire the way you fly | Helix won |
 | Cold trail | The ice you leave behind freezes what touches it | Frostbite won |
 
-The ships won are in `Save.won`, taken over by the world as the run starts, so that the replay has the same. A pick and a
-swap are inputs like a drag, so they go through the flight. The coins are paid by the page, never by the replay. The
+The ships won are in `Save.won`, taken over by the world as the run starts, so that the replay has the same. The
 numbers are in `tuning.ts`, the rules in `twists.ts`, and in `paths.ts` for those that follow where you have flown.
 
 ## Combos
@@ -226,8 +236,7 @@ It is checked after any twist or weapon is gained. Three of the eight need a shi
 | Big catch | Lasso, Bait | A loop's catch pays double, and 5 or more throw up coins |
 | Windbag | Held breath, Nothing wasted | A volley on a full held breath comes back three times, bigger each time |
 
-- A card or a weapon adrift that would make one says so, with the name only once it has been found.
-- When a card not held would make one, a pick deals it in half of the time.
+- A twist or a weapon adrift that would make one says so, with the name only once it has been found.
 - Those found are kept in `Save.found`, written by the page from the `combo` event. The book on the start screen shows
   them, and one half of each of the others. Finding two wins the Trident.
 
@@ -236,7 +245,7 @@ The rules are in `combos.ts` and beside each half, the book and its marks in `bo
 ## One breath
 
 What is done in one stroke counts up: every kill and near miss. The breath is let out once no drag has come for 0.4 s,
-so a finger can be put back down, and at death. A Full Stop holds it. From 3 it rings out over the ship, pays through
+so a finger can be put back down, and at death. A Full Stop holds it. From 5 it rings out over the ship, pays through
 the multiplier (count squared, up to a cap, times a half) and its count climbs in notes and buzzes. Kill notes and
 buzz chains start over with each breath. While the ship moves nothing extra shows. The longest one stands in the results.
 
@@ -246,9 +255,9 @@ the foot of the start screen copies them as lines of text.
 ## Risky gates
 
 Now and then a tall ring drifts in well to one side of the player's line, pale and orange with a hand of cards turning
-in it: an extra pick. Flying past costs nothing. Fly through and for 8 s the world runs on at 1.3 cells a second whether
-the finger moves or not, faster drags still faster. Come out alive and the pick opens at once. Inside, a Full Stop still
-works and holds the rush's clock, other picks wait, the breath is not let out and no boss is called.
+in it: a pair of twists. Flying past costs nothing. Fly through and for 8 s the world runs on at 1.3 cells a second whether
+the finger moves or not, faster drags still faster. Come out alive and two twists drift in. Inside, a Full Stop still
+works and holds the rush's clock, other twists wait, the breath is not let out and no boss is called.
 
 A first gate is due 25 cells into a run, each next one 20 to 60 cells after the last. A due one waits for a fair place:
 no boss or fork about, a little past a border and short of the next boss line. With the waits that comes to about one

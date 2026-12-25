@@ -64,53 +64,47 @@ const settle = (page: any) =>
       }),
   )
 
-/** Takes the first card of whatever pick is open, so that a drag has a world to move. */
-async function clearPicks(page: any) {
-  const open = () => page.evaluate(() => (window as any).world.choice !== null)
-  while (await open()) await page.locator('#twists button:not(#swap):enabled').first().click()
-}
-
-/** Checks the pick that opens at the start line: only a tap picks a twist, and coins draw three others. */
-async function pickTwist(page: any, scope: string, { touch, down, up, tap, drag, shot }: any) {
-  const state = () => page.evaluate(() => {
-    const { world, save } = window as any
-    return {
-      open: world.choice !== null, held: world.twists.size, z: world.player.z, coins: save.coins,
-      cards: (world.choice ?? []).join(),
-    }
+/** Two twists drift in, are named, say more once time stands, and one is taken by flying through it. Nothing stops the ship. */
+async function takeTwist(page: any, scope: string, { drag, shot }: any) {
+  const offers = page.locator('#offers')
+  const spot = await page.evaluate(() => {
+    const { flight, view } = window as any
+    let at: any
+    flight.do((world: any) => {
+      world.die = () => {}
+      world.nearMiss = () => {}
+      world.enemies.count = world.shots.count = world.obstacles.count = world.pickups.count = 0
+      world.horizonZ = world.player.z + 6
+      const twists = ['bait', 'pup']
+      twists.forEach((twist, i) => world.drop('twist', { x: world.player.x + (i * 2 - 1) * 0.75, z: world.player.z - 2 }, 0, { twist }))
+      at = world.pickups.items.slice(0, 2).map(({ x, z }: any) => ({ x: x - world.player.x, z: z - world.player.z }))
+    })
+    return { at, cell: view.cellPixels }
   })
-  const card = page.locator('#twists button').first()
-  const swap = page.locator('#swap')
-  check(scope, 'a pick opens at the start line', (await state()).open)
-  await card.waitFor()
-  check(scope, 'no swap without the coins', !(await swap.isVisible()))
-  // Slide one finger onto a card and lift.
-  const box = (await card.boundingBox())!
-  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  await down()
-  await touch('touchMove', [middle])
-  await up()
-  await nextFrame(page)
-  check(scope, 'a held finger does not press a twist', (await state()).held === 0 && (await state()).open)
-  await page.evaluate(() => ((window as any).save.coins = 25))
-  await swap.waitFor()
-  await page.waitForFunction(() => !document.querySelector('#twists button:disabled'))
+  await settle(page)
   await shot('twists')
-  const before = await state()
-  const at = (await swap.boundingBox())!
-  await tap({ x: at.x + at.width / 2, y: at.y + at.height / 2 })
-  await page.waitForFunction(() => !document.querySelector('#twists button:disabled'))
-  const after = await state()
-  check(scope, 'swap costs its coins and draws others', after.coins === before.coins - tuning.twist.swap &&
-    after.cards !== before.cards, `${before.cards} then ${after.cards}, ${after.coins} coins`)
-  check(scope, 'swap is offered once', !(await swap.isVisible()))
-  await tap(middle)
-  await nextFrame(page)
-  check(scope, 'a tap picks one twist', (await state()).held === 1)
-  await clearPicks(page)
-  const { z } = await state()
-  await drag(0, -60)
-  check(scope, 'the run goes on', (await state()).z < z)
+  const does = offers.locator('.does').first()
+  check(scope, 'two twists are named, and say what they do once time stands', (await offers.locator('> div').count()) === 2 &&
+    (await does.isVisible()), (await offers.innerText()).replaceAll('\n', ' '))
+  const from = await read(page)
+  await drag(spot.at[1].x * spot.cell, spot.at[1].z * spot.cell)
+  await settle(page)
+  const after = await page.evaluate(() => [...(window as any).world.twists])
+  check(scope, 'flying through one takes it, and the ship never stops', after.includes('pup') && !after.includes('bait') &&
+    (await read(page)).z < from.z - 1.5, after.join())
+  check(scope, 'the other is gone', !(await offers.innerText()).includes('Bait'))
+  await shot('twist-taken')
+  // Its words stay clear of the ship and of the clock round it.
+  const clear = await page.evaluate(() => {
+    const { world, view } = window as any
+    const nose = view.project({ x: world.player.x, z: world.player.z - 0.5 }, 0).y * innerHeight
+    return nose - document.getElementById('banner')!.getBoundingClientRect().bottom
+  })
+  check(scope, 'its banner stays clear of the ship', clear > 0, `${Math.round(clear)} px`)
+  await page.evaluate(() => (window as any).flight.do((world: any) => {
+    delete world.die
+    delete world.nearMiss
+  }))
 }
 
 /** A breath holds over a lifted finger and rings out once the ship stands. */
@@ -145,12 +139,12 @@ async function breathe(page: any, scope: string, { touch, shot }: any) {
   }, on)
   await drawing(false)
   await press()
-  await kill(2)
+  await kill(3)
   await lift()
   await page.waitForTimeout(200)
   await press()
-  await kill(1)
-  check(scope, 'a breath holds over a lifted finger', (await held()) === 3, `${await held()}`)
+  await kill(2)
+  check(scope, 'a breath holds over a lifted finger', (await held()) === 5, `${await held()}`)
   await drawing(true)
   await lift()
   await page.waitForFunction(() => (window as any).world.breath === 0)
@@ -158,7 +152,7 @@ async function breathe(page: any, scope: string, { touch, shot }: any) {
   const tally = () => page.locator('#breath').evaluate((element: HTMLElement) =>
     ({ text: element.textContent ?? '', shown: element.getAnimations().length > 0 }))
   const small = await tally()
-  check(scope, 'it rings out once the ship stands', small.shown && small.text.startsWith('3 in one breath+'), small.text)
+  check(scope, 'it rings out once the ship stands', small.shown && small.text.startsWith('5 in one breath+'), small.text)
   await shot('breath-small')
   await press()
   await kill(14)
@@ -322,22 +316,17 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   await drag(0, -(toLine.z + 2.9) * toLine.cellPixels)
   check(scope, 'driving over the start line starts the run', !(await read(page)).lobby)
   await shot('crossed')
-  await pickTwist(page, scope, { touch, down, up, tap, drag, shot })
 
   // Run for a few seconds, dragging up the screen.
   const runStart = await read(page)
   const runClock = Date.now()
-  while (Date.now() - runClock < 3000 && !(await read(page)).death) {
-    await clearPicks(page)
-    await drag(0, -10)
-  }
+  while (Date.now() - runClock < 3000 && !(await read(page)).death) await drag(0, -10)
   const ran = await read(page)
   const naturalDeath = ran.death
   await shot('running')
   check(scope, 'the run moves the player up the screen', ran.z < runStart.z,
     `z ${runStart.z.toFixed(2)} to ${ran.z.toFixed(2)}`)
   if (!naturalDeath) {
-    await clearPicks(page)
     const before = await read(page)
     await drag(0, -120)
     await settle(page)
@@ -348,11 +337,13 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
       `want ${want.toFixed(2)}, got ${(after.z - before.z).toFixed(2)}`)
   }
 
-  if (!naturalDeath) await breathe(page, scope, { touch, shot })
+  if (!naturalDeath) {
+    await takeTwist(page, scope, { drag, shot })
+    await breathe(page, scope, { touch, shot })
+  }
 
   // Die: an enemy on the player. Keep the finger moving so the world runs and the enemy touches.
   if (!(await read(page)).death) {
-    await clearPicks(page)
     await page.evaluate(() => {
       const { world } = window as any
       world.addEnemy('shard', world.player.x, world.player.z, 0)

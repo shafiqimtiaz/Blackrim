@@ -1,5 +1,5 @@
 import { Color } from 'three'
-import { dares, type Tally } from './dares.ts'
+import { dares, joins, type Tally } from './dares.ts'
 import { isBoss } from './enemies.ts'
 import { element, write, writeNumber } from './hud.ts'
 import type { CharacterKind } from './lobby.ts'
@@ -87,12 +87,12 @@ export class GameOver {
     this.quarry.hidden = !kind
     if (!kind) return
     const won = save.won.includes(kind)
-    const { name } = tuning.characters[kind]
+    const { name, attack } = tuning.characters[kind]
     const { say, goal } = dares[kind]
     write(element('quarryName'), won ? `Yours: ${name}` : name)
     // Something done once has no half way.
     const far = goal > 1 ? ` · ${Math.min(goal, Math.floor(tally.best[kind] ?? 0))} of ${goal}` : ''
-    write(element('quarryDare'), won ? tuning.characters[kind].attack : say + far)
+    write(element('quarryDare'), won ? [attack, joins(kind)].filter(Boolean).join(', and ') : say + far)
     this.quarry.classList.toggle('won', won)
     const key = `${kind}${won}`
     if (this.drawn === key) return
