@@ -1,4 +1,4 @@
-import { type BossKind, bossKinds, moveBoss } from './bosses.ts'
+import { type BossKind, type BossPhase, bossKinds, moveBoss } from './bosses.ts'
 import { turnTowards } from './steer.ts'
 import { tuning } from './tuning.ts'
 import type { Point, World } from './world.ts'
@@ -35,6 +35,10 @@ export type Enemy = Point & {
   pushZ: number
   /** Already counted as a near miss. */
   close: boolean
+  /** What a boss is doing. */
+  phase: BossPhase
+  /** How close the attack is, from 0 to 1. */
+  windup: number
 }
 
 export function moveEnemy(world: World, enemy: Enemy, travel: number) {

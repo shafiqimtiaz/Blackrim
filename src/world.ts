@@ -1,5 +1,5 @@
 import { Arsenal, type Bullet, type BulletKind, moveBullet, type WeaponKind, weaponKinds } from './arsenal.ts'
-import type { BossKind } from './bosses.ts'
+import { type BossKind, landed } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy } from './enemies.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { Pool } from './pool.ts'
@@ -69,7 +69,7 @@ export class World {
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'warthog', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
-    frozen: 0, coins: 0, pack: 0, slot: 0, pushX: 0, pushZ: 0, close: false,
+    frozen: 0, coins: 0, pack: 0, slot: 0, pushX: 0, pushZ: 0, close: false, phase: 'roam', windup: 0,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
   obstacles = new Pool<Obstacle>(24, () => ({ kind: 'rock', x: 0, z: 0, hits: 0, tint: 0 }))
@@ -178,7 +178,7 @@ export class World {
     const toughened = hits === 1 ? 1 : Math.round(hits * (1 + extra) * (this.hard ? hard.hits : 1))
     return Object.assign(this.enemies.spawn(), {
       kind, x, z, dx, dz, speedX: speedX * (this.hard ? hard.speed : 1), age: 0, untilShot: 0.5, tint: 0, frozen: 0,
-      coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, pushX: 0, pushZ: 0, close: false,
+      coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, pushX: 0, pushZ: 0, close: false, phase: 'roam', windup: 0,
     })
   }
 
@@ -419,7 +419,7 @@ export class World {
 
   /** The push is a direction and a strength. Heavier enemies move less. */
   damage(target: Enemy | Obstacle, amount: number, push: Point = { x: 0, z: 0 }) {
-    target.hits -= amount
+    target.hits -= 'phase' in target ? amount * landed(this, target) : amount
     target.tint = tuning.hitTintTravel
     if (target.hits > 0) {
       this.events.push({ type: 'hit' })

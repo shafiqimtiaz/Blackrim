@@ -158,12 +158,12 @@ export const tuning = {
   // Every boss hunts the player. Hits, sizes and turns are by feel.
   // Each world has one. What they do is in bosses.ts.
   bosses: {
-    rhino: { name: 'Old Thunder', width: 1.1, length: 1.5, hits: 32, points: 70, speedX: 1.9, turn: 1.2, world: 'savanna' },
-    angler: { name: 'The Undertow', width: 1.2, length: 1.4, hits: 34, points: 60, speedX: 0.55, turn: 0.7, world: 'reef' },
-    longneck: { name: 'The Long Shadow', width: 1.5, length: 1.7, hits: 55, points: 80, speedX: 0.45, turn: 0.5, world: 'jungle' },
-    dragon: { name: 'Skybreaker', width: 1.5, length: 1.2, hits: 36, points: 90, speedX: 1.1, turn: 0.9, world: 'sky' },
-    elk: { name: 'Whiteout', width: 1, length: 1.4, hits: 30, points: 100, speedX: 1.3, turn: 0.75, world: 'tundra' },
-    scorpion: { name: 'The Second Hand', width: 1.3, length: 1.4, hits: 40, points: 100, speedX: 0.8, turn: 0.9, world: 'city' },
+    rhino: { name: 'Old Thunder', width: 1.1, length: 1.5, hits: 30, points: 70, speedX: 1.9, turn: 1.2, world: 'savanna' },
+    angler: { name: 'The Undertow', width: 1.2, length: 1.4, hits: 32, points: 60, speedX: 0.55, turn: 0.7, world: 'reef' },
+    longneck: { name: 'The Long Shadow', width: 1.5, length: 1.7, hits: 44, points: 80, speedX: 0.45, turn: 0.5, world: 'jungle' },
+    dragon: { name: 'Skybreaker', width: 1.5, length: 1.2, hits: 32, points: 90, speedX: 1.3, turn: 0.9, world: 'sky' },
+    elk: { name: 'Whiteout', width: 1, length: 1.4, hits: 28, points: 100, speedX: 1.4, turn: 0.75, world: 'tundra' },
+    scorpion: { name: 'The Second Hand', width: 1.3, length: 1.4, hits: 32, points: 100, speedX: 0.8, turn: 0.9, world: 'city' },
   } satisfies Record<string, { name: string; width: number; length: number; hits: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
     firstAtScore: 500,
@@ -172,6 +172,17 @@ export const tuning = {
     returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
     coins: 10,
+    attackWithin: 3.6, // by feel: no attack starts from off the screen
+    laterRest: 0.7, // by feel: from the second round of the worlds they rest this much less
+  },
+  // What each boss does, in cells of travel. Shot speeds are "x". All by feel.
+  attacks: {
+    rhino: { trot: 0.3, windup: 1, lock: 0.6, past: 1.6, skid: 0.4, rest: 2.6, shortRest: 0.5, stones: 4, stoneSpeed: 1, gap: 0.8 },
+    angler: { interval: 1.2, windup: 0.8, strike: 2.4, every: 0.2, spin: 1.5, arms: 2, speed: 1, rest: 2 },
+    longneck: { interval: 1.5, stomp: 1.1, tail: 0.8, ring: 24, gaps: { aside: 0.6, width: 0.95 }, speed: 1.1, arc: 2.6, sweep: 0.7, every: 0.07, rest: 2 },
+    dragon: { interval: 1.8, ahead: 2.3, across: 1.1, sway: 1.2, windup: 0.9, lock: 0.7, shots: 5, gap: 0.34, speed: 1.4, breaths: 0.8, swoop: { speed: 1.5, beyond: 1 }, past: 0.8, rest: 1.6 },
+    elk: { interval: 2.2, radius: 2.3, across: 1.3, circling: 0.9, swing: 1.7, windup: 0.8, lock: 0.6, dash: 1.4, past: 1.2, rest: 1.8, call: 1, pack: 3 },
+    scorpion: { tick: 0.5, step: 0.16, near: 1.8, interval: 1.5, windup: 1, stings: 3, shots: 3, gap: 0.3, speed: 1.6, rest: 2.2, guards: 0.7, share: 0.5 },
   },
   homingTurn: 0.9, // by feel: radians per cell travelled
   zigzag: { across: 0.55, perCell: 2.6 }, // by feel
