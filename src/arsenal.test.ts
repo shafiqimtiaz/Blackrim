@@ -48,10 +48,10 @@ function damageDone(character: CharacterKind, weapons: ('twin' | 'extraLine')[] 
   return trucks.reduce((sum, enemy) => sum + hurt(enemy), 0)
 }
 
-test('every character does between 0.8 and 1.7 times the damage of the robot', () => {
-  const robot = damageDone('needle')
+test('every character does between 0.8 and 1.7 times the damage of the needle', () => {
+  const needle = damageDone('needle')
   for (const character of characterKinds) {
-    const share = damageDone(character) / robot
+    const share = damageDone(character) / needle
     assert.ok(share >= 0.8 && share <= 1.7, `${character} ${share.toFixed(2)}`)
   }
 })
@@ -78,7 +78,7 @@ test('each volley is heard once, and the echo fires from where it is', () => {
   }
 })
 
-test('the robot fires one plain shot', () => {
+test('the needle fires one plain shot', () => {
   assert.deepEqual(kinds(volley('needle')), ['gun'] satisfies BulletKind[])
 })
 
