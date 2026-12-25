@@ -96,7 +96,7 @@ export const tuning = {
     guard: { name: 'Orbiting guard', price: 35, every: 0.12 },
     helper: { name: 'Helper', price: 40, every: 0.4 },
   },
-  // Everyone but the starter comes from a pod. Each has its own attack in arsenal.ts, and its own hitbox.
+  // Everyone but the starter is won by a dare, see dares.ts. Each has its own attack in arsenal.ts, and its own hitbox.
   // The Needle keeps the size and gun the game was tuned with.
   characters: {
     needle: { name: 'Needle', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
@@ -119,7 +119,6 @@ export const tuning = {
   } satisfies Record<string, Character>,
   // The last ship adrift: what passing it pays, how far off the player's line it lies, and the least way ahead it shows.
   wreck: { coins: 10, aside: 0.7, nearest: 2 }, // by feel
-  pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel
   // The start area, by feel. The first line ahead is where a run begins.
   lobby: {
@@ -130,7 +129,7 @@ export const tuning = {
     firstRowZ: -0.55,
     rowSpacing: 0.95,
     hardZ: -1.45,
-    // Owned ships wait in rows behind the pads, clear of the hole's rim.
+    // All ships wait in rows behind the pads, clear of the hole's rim.
     characterZ: 2.05,
     characterSpacing: 0.78,
     characterRowSpacing: 1.15,

@@ -35,8 +35,8 @@ export type GameEvent =
   | { type: 'spark'; x: number; z: number; from: SparkKind }
   /** A body comes apart. It was heading along dx, dz and the blow came along pushX, pushZ. */
   | { type: 'break'; x: number; z: number; kind: BodyKind; dx: number; dz: number; pushX: number; pushZ: number }
-  /** Two bodies knock together, hard enough to hurt. */
-  | { type: 'knock'; x: number; z: number }
+  /** Two bodies knock together, hard enough to hurt. `rock` if one is a rock that hit an enemy. */
+  | { type: 'knock'; x: number; z: number; rock?: boolean }
   /** The hole has it. */
   | { type: 'swallow'; x: number; z: number; kind: BodyKind }
   | { type: 'blast'; x: number; z: number; radius: number }
@@ -60,6 +60,10 @@ export type GameEvent =
   | { type: 'passed' }
   /** The captain fell, and its pack with it. */
   | { type: 'rout' }
+  /** A risky gate was come through. */
+  | { type: 'prize' }
+  /** So many fell to one stroke of the finger. */
+  | { type: 'breath'; count: number }
   | { type: 'death'; cause: Death }
   | { type: 'start' }
   | { type: 'poor'; price: number }
@@ -145,6 +149,8 @@ export class World {
   wreck: Wreck | null = null
   private wreckOut = false
   private wreckPassed = false
+  /** The old weapon has been taken back, not only passed. */
+  wreckTaken = false
   /** Packs that lost their captain in this step. */
   private broken: number[] = []
   twists = new Set<TwistKind>()
@@ -458,7 +464,8 @@ export class World {
   /** The old weapon, or coins if there is no room for it. */
   private salvage(wreck: Pickup) {
     this.passWreck()
-    if (this.arsenal.offers().includes(wreck.weapon!)) this.arm(wreck.weapon!)
+    this.wreckTaken = this.arsenal.offers().includes(wreck.weapon!)
+    if (this.wreckTaken) this.arm(wreck.weapon!)
     else for (let i = 0; i < tuning.arms.coins; i++) this.drop('coin', wreck, 0.45)
   }
 

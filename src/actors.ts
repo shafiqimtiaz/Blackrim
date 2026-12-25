@@ -404,7 +404,9 @@ export class Actors {
     lobby.pads.each((pad) => {
       if (!stands(pad.kind)) {
         this.carry(pad.kind, pad, Math.PI, 0, tuning.lobby.shelfSize)
-        return this.bodies[pad.kind].add(this.dummy, plain, 0, 0, 0.4)
+        // One not yet won is only its dark shape, with no lights.
+        const won = lobby.save.won.includes(pad.kind)
+        return this.bodies[pad.kind].add(this.dummy, won ? plain : dead, 0, 0, won ? 0.4 : 0)
       }
       this.stand(pad, 0, 0, 1, tuning.lobby.padSize)
       if (pad.kind === 'weapon') this.dummy.rotation.y = travel * 2.5

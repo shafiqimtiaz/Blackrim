@@ -1,10 +1,10 @@
 import { appName } from '../capacitor.config.json'
 import { moodOf, SoundEngine } from './audio.ts'
+import { joins, Tally } from './dares.ts'
 import { enemyStats } from './enemies.ts'
 import { Fingers } from './fingers.ts'
 import { Flight } from './flight.ts'
 import { GameOver } from './gameover.ts'
-import { countTowards } from './goals.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
 import { enemyColor, palette } from './palette.ts'
@@ -27,6 +27,7 @@ mute.addEventListener('click', () => {
 })
 
 let flight = new Flight(save)
+let tally = new Tally()
 const view = new View(element('game') as HTMLCanvasElement, flight.world)
 const hud = new Hud(save, view, (index) => flight.do((world) => world.choose(index)))
 
@@ -75,6 +76,7 @@ const gameOver = new GameOver({
   share: async () => share(await view.snapshot(), flight.world.score, tuning.characters[flight.world.character].name),
   again() {
     flight = new Flight(save)
+    tally = new Tally()
     deadFor = 0
     newBest = false
     hud.reset()
@@ -94,10 +96,6 @@ function popUp(event: GameEvent) {
 function handle(event: GameEvent) {
   const { world } = flight
   popUp(event)
-  for (const { text, reward } of countTowards(save, event)) {
-    hud.announce(text, `Goal reached, +${reward} coins`)
-    store(save)
-  }
   switch (event.type) {
     case 'boss':
       hud.announce(tuning.bosses[event.boss].name, 'is coming for you')
@@ -174,6 +172,13 @@ function frame(now: number) {
     if (world.death) deadFor += seconds
     flight.do((world) => world.update(seconds))
     world.events.forEach(handle)
+    // Dares count on the real world only, and are saved at once.
+    for (const ship of tally.update(save, world, world.events, seconds)) {
+      store(save)
+      const { name, attack } = tuning.characters[ship]
+      const twist = joins(ship)
+      hud.announce(`${name} is yours`, twist ? `${attack}, and ${twist}` : attack)
+    }
     buzz(world.events)
     // The crash as it happened, then the end of the run once more. That is where the picture stays.
     const again = deadFor > tuning.restartDelaySeconds
@@ -188,7 +193,7 @@ function frame(now: number) {
     shown.events = []
     view.render(shown, now / 1000, seconds)
     hud.update(world)
-    gameOver.update(world, save, deadFor, newBest, flight.replaying)
+    gameOver.update(world, save, tally, deadFor, newBest, flight.replaying)
   }
   requestAnimationFrame(frame)
 }

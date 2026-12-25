@@ -137,7 +137,7 @@ export function collide(world: World) {
     const speed = Math.hypot(rock.vx, rock.vz)
     const met = bumpEnemy(enemy, (it) => bounce(rock, it))
     if (speed < thrown || !met) continue
-    world.events.push({ type: 'knock', x: (rock.x + enemy.x) / 2, z: (rock.z + enemy.z) / 2 })
+    world.events.push({ type: 'knock', x: (rock.x + enemy.x) / 2, z: (rock.z + enemy.z) / 2, rock: true })
     world.damage(enemy, met * Math.min(harm, size.mass), { x: rock.vx, z: rock.vz })
     world.damage(rock, 1)
   }

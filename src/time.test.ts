@@ -148,11 +148,11 @@ test('the hole catches everyone in the collapse, at any speed', () => {
   }
 })
 
-test('a save from an older build keeps its coins, and its runs pass to new characters', () => {
+test('a save from an older build keeps its coins, and its ships pass to new characters', () => {
   const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1, globe: 3 } }))
   assert.equal(save.coins, 321)
   assert.equal(save.best, 900)
   assert.equal(save.character, 'mortar')
-  assert.deepEqual(save.runs, { mortar: 2, seeker: 1, frost: 3 })
+  assert.deepEqual(save.won, ['needle', 'mortar', 'seeker', 'frost'])
   assert.equal(read(null).character, 'needle')
 })
