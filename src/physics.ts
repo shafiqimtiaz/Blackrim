@@ -1,6 +1,6 @@
 import { type Enemy, enemyStats, isBoss } from './enemies.ts'
 import { tuning } from './tuning.ts'
-import { type Obstacle, overlaps, type Point, type World } from './world.ts'
+import { type Obstacle, overlaps, type Point, type Shot, type World } from './world.ts'
 
 // What pulls, bounces and shoves. It all runs on the player's travel, so it stops when they do.
 // Speeds are in cells per cell travelled. A body's own way of moving comes on top.
@@ -20,11 +20,11 @@ export function fall(world: World, at: Point): Point {
   return { x: (x / distance) * force, z: (z / distance) * force }
 }
 
-/** Whether the hole has it, or it has fallen past on one side. */
+/** Whether the hole has it, or it has fallen past on one side, beyond the edge of the screen. */
 export function swallowed(world: World, at: Point) {
-  const { radius } = tuning.hole
+  const { radius, sideDrop } = tuning.hole
   const below = at.z - world.rimZ
-  return below > radius || Math.hypot(at.x - world.player.x, below - radius) < radius
+  return below > sideDrop || Math.hypot(at.x - world.player.x, below - radius) < radius
 }
 
 /** Bends a flight without changing its speed. */
@@ -38,32 +38,40 @@ export function bend(mover: { dx: number; dz: number }, speed: number, by: Point
   mover.dz = z / length
 }
 
-/** Pushes everything loose away from a blast, less the further it is. A negative strength pulls it in. */
+type Loose = Enemy | Obstacle | Shot
+/** Calls `move` with everything within reach that isn't a boss, where it lies from there, and its mass. */
+function around(world: World, at: Point, radius: number, move: (body: Loose, x: number, z: number, mass: number) => void) {
+  const visit = (body: Loose, mass: number) => {
+    const [x, z] = [body.x - at.x, body.z - at.z]
+    if (Math.hypot(x, z) < radius) move(body, x, z, mass)
+  }
+  world.enemies.each((enemy) => !isBoss(enemy.kind) && visit(enemy, tuning.enemies[enemy.kind].mass))
+  world.obstacles.each((rock) => visit(rock, rock.mass))
+  world.shots.each((shot) => visit(shot, 1))
+}
+
+/** Throws everything loose away from a blast, less the further it is. */
 export function shove(world: World, at: Point, radius: number, strength: number) {
-  const push = (body: Point) => {
-    const x = body.x - at.x
-    const z = body.z - at.z
-    const distance = Math.hypot(x, z)
-    if (distance >= radius || !distance) return { x: 0, z: 0 }
-    const force = (strength * (1 - distance / radius)) / distance
-    return { x: x * force, z: z * force }
-  }
-  for (let i = 0; i < world.enemies.count; i++) {
-    const enemy = world.enemies.items[i]
-    if (isBoss(enemy.kind)) continue
-    const { x, z } = push(enemy)
-    enemy.pushX += x / tuning.enemies[enemy.kind].mass
-    enemy.pushZ += z / tuning.enemies[enemy.kind].mass
-  }
-  for (const pool of [world.obstacles, world.shots]) {
-    for (let i = 0; i < pool.count; i++) {
-      const body = pool.items[i]
-      const mass = 'mass' in body ? body.mass : 1
-      const { x, z } = push(body)
-      body.vx += x / mass
-      body.vz += z / mass
+  around(world, at, radius, (body, x, z, mass) => {
+    const distance = Math.hypot(x, z) || 1
+    const force = (strength * (1 - distance / radius)) / distance / mass
+    if ('pushX' in body) {
+      body.pushX += x * force
+      body.pushZ += z * force
+    } else {
+      body.vx += x * force
+      body.vz += z * force
     }
-  }
+  })
+}
+
+/** Draws everything loose towards a spot. It loses no time getting there, so nothing is flung out the other side. */
+export function gather(world: World, at: Point, radius: number, share: number) {
+  around(world, at, radius, (body, x, z, mass) => {
+    const step = Math.min(1, share / mass)
+    body.x -= x * step
+    body.z -= z * step
+  })
 }
 
 /** Takes the closing speed out of two bodies that touch, by their masses. Returns how fast they met. */
