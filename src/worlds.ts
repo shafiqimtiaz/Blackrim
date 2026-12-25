@@ -1,7 +1,7 @@
 import { tuning } from './tuning.ts'
 
-/** In the order a run goes through them. */
-export const worldKinds = ['bedroom', 'kitchen', 'bathroom', 'garden', 'attic', 'workshop'] as const
+/** The regions of space, in the order a run goes through them. */
+export const worldKinds = ['drift', 'belt', 'nebula', 'graveyard', 'hive', 'rim'] as const
 export type WorldKind = (typeof worldKinds)[number]
 
 /** Which stretch of the run a place is in, counting up without end. */

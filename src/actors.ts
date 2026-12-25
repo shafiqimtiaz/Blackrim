@@ -1,58 +1,57 @@
 import {
-  BufferGeometry, Color, DynamicDrawUsage, EdgesGeometry, Group, IcosahedronGeometry,
+  type BufferGeometry, Color, DynamicDrawUsage, EdgesGeometry, Group, IcosahedronGeometry,
   InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
   type Scene, Vector3,
 } from 'three'
-import { type BulletKind, bulletKinds } from './arsenal.ts'
-import { type BossKind, bossKinds, leapHeight } from './bosses.ts'
-import { crowdKinds, type Enemy, type EnemyKind, enemyStats, isBoss } from './enemies.ts'
-import { type CharacterKind, characterKinds } from './lobby.ts'
-import { hardOpen } from './save.ts'
+import { type BulletKind } from './arsenal.ts'
+import { type BossKind, leapHeight } from './bosses.ts'
+import { type Enemy, enemyStats, isBoss } from './enemies.ts'
+import type { Glows } from './glows.ts'
+import { type CharacterKind } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
-import { characterModels } from './models/characters.ts'
+import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
-import {
-  bulletModel, guardModel, helperModel, padModels, pickupModels, poseBullet, shotModel, type StandingPad, stands,
-} from './models/items.ts'
-import type { Model } from './models/model.ts'
-import { obstacleModels } from './models/props.ts'
+import { guardModel, helperModel, padModels, pickupModels, type StandingPad, stands } from './models/items.ts'
+import { FLIGHT, type Light, type Model } from './models/model.ts'
+import { rockModels } from './models/rocks.ts'
+import { shipModels } from './models/ships.ts'
 import { palette } from './palette.ts'
-import { faceted, Troop } from './rig.ts'
+import { painted, Troop } from './rig.ts'
+import { hardOpen } from './save.ts'
 import { triangles } from './shape.ts'
 import { tuning } from './tuning.ts'
-import type { BodyKind, Obstacle, Pickup, Point, World } from './world.ts'
+import type { BodyKind, Pickup, Point, World } from './world.ts'
 
 // Instance colours multiply the model's own, so above 1 brightens it.
 const plain = new Color(1, 1, 1)
-const struck = new Color(2.6, 2.6, 2.6)
+const struck = new Color(4, 4, 4)
 const iced = new Color(0.5, 1.2, 2)
 const dim = new Color(0.4, 0.4, 0.4)
 const COMPANIONS = 40
 const CRYSTALS = 64
 const MAX_PADS = 24
-const SHOT_HEIGHT = 0.24
 /** The clock round the player. */
 const MARKS = 12
 const markEmpty = new Color(0x9fc9c6)
-const markFull = new Color(palette.playerDeep)
+const markFull = new Color(palette.accent)
 const markReady = new Color(0xf0a81f)
 const markStopped = new Color(0x2f7fd0)
 const charging = new Color()
 /** How each boss gathers itself, at a full wind-up. A turn goes all the way round, so it ends where it began. */
 const POSES: Record<BossKind, { crouch?: number; bow?: number; swell?: number; shake?: number; turn?: number }> = {
-  jackbox: { crouch: 0.25, shake: 0.03 },
-  express: { shake: 0.06 },
-  steamboat: { swell: 0.12 },
-  carousel: { turn: Math.PI * 2 },
-  nutcracker: { bow: 0.3 },
-  clock: { bow: -0.25 },
+  maul: { crouch: 0.25, shake: 0.03 },
+  spear: { shake: 0.06 },
+  eye: { swell: 0.12 },
+  ringkeeper: { turn: Math.PI * 2 },
+  matriarch: { bow: 0.3 },
+  metronome: { bow: -0.25 },
 }
 
 /** The past self: pale, broken up and striped, so it is never taken for the player. */
-const ghost = faceted.clone()
+const ghost = painted.clone()
 const ghostClock = { value: 0 }
 ghost.onBeforeCompile = (shader, renderer) => {
-  faceted.onBeforeCompile(shader, renderer)
+  painted.onBeforeCompile(shader, renderer)
   shader.uniforms.ghostClock = ghostClock
   shader.fragmentShader = `uniform float ghostClock;\n${shader.fragmentShader}`.replace(
     '#include <dithering_fragment>',
@@ -75,25 +74,45 @@ const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, va
 /** How an enemy was last seen, to tell how hard it is turning. */
 type Posture = { yaw: number; age: number; bank: number }
 
-/** Places every body, bullet and item where the world says it is, and makes it carry itself like a toy. */
+/** One model, how many of it can be drawn, and its halos. */
+class Cast {
+  readonly model: Model
+  readonly troop: Troop
+  private glows: Glows
+  private at = new Vector3()
+
+  constructor(scene: Scene, glows: Glows, model: Model, capacity: number) {
+    this.model = model
+    this.glows = glows
+    this.troop = new Troop(scene, model.geometry, capacity)
+  }
+
+  /** Drawn where the dummy is. */
+  add(dummy: Object3D, tint = plain, stride = 0, effort = 1, shine = 1) {
+    dummy.updateMatrix()
+    this.troop.add(dummy.matrix, tint, stride, effort)
+    if (!this.model.lights || !shine) return
+    for (const { at, size, color } of this.model.lights as Light[]) {
+      const { x, y, z } = this.at.fromArray(at).applyMatrix4(dummy.matrix)
+      this.glows.add(x, y, z, size * dummy.scale.x, color, shine)
+    }
+  }
+}
+
+/** Places every body, bullet and item where the world says it is, and makes it carry itself. */
 export class Actors {
   private scene: Scene
   private dummy = new Object3D()
-  private models: Record<CharacterKind | EnemyKind, Model>
-  private bodies: Record<CharacterKind | EnemyKind, Troop>
-  private obstacles: Record<Obstacle['kind'], Troop>
-  private bullets: Record<BulletKind, Troop>
-  private pickups: Record<Pickup['kind'], Troop>
-  private pads: Record<StandingPad, Troop>
-  private guards: Troop
-  private helpers: Troop
-  private shots: Troop
+  private bodies: Record<BodyKind, Cast>
+  private bullets: Record<BulletKind, Cast>
+  private pickups: Record<Pickup['kind'], Cast>
+  private pads: Record<StandingPad, Cast>
+  private rest: Record<'guard' | 'helper' | 'shot', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   private shield = new Group()
   private marks: InstancedMesh
   private crystals: InstancedMesh
   private postures = new WeakMap<Enemy, Posture>()
-  private middles = new Map<CharacterKind | EnemyKind, number>()
   private axis = new Vector3()
   private color = new Color()
   /** The spring of the recoil: how far back the player is pushed, and how fast that changes. */
@@ -105,31 +124,28 @@ export class Actors {
   /** How far into its stride the player is moving, so a still player stands still. */
   private effort = 0
 
-  constructor(scene: Scene, world: World) {
+  constructor(scene: Scene, glows: Glows, world: World) {
     this.scene = scene
-    this.models = mapValues({ ...characterModels, ...crowdModels, ...bossModels }, (make: () => Model) => make())
-    const herd = world.enemies.items.length
-    this.bodies = Object.fromEntries([
-      ...characterKinds.map((kind) => [kind, new Troop(scene, this.models[kind].geometry, 4)]),
-      ...crowdKinds.map((kind) => [kind, new Troop(scene, this.models[kind].geometry, herd)]),
-      ...bossKinds.map((kind) => [kind, new Troop(scene, this.models[kind].geometry, 2)]),
-    ]) as Record<CharacterKind | EnemyKind, Troop>
-    this.obstacles = mapValues(obstacleModels, (shape) => new Troop(scene, shape, world.obstacles.items.length))
-    this.bullets = Object.fromEntries(
-      bulletKinds.map((kind) => [kind, this.flat(bulletModel(kind), world.bullets.items.length)]),
-    ) as Record<BulletKind, Troop>
-    this.pickups = mapValues(pickupModels, (shape) => new Troop(scene, shape, world.pickups.items.length))
-    this.pads = mapValues(padModels, (shape) => new Troop(scene, shape, MAX_PADS))
-    this.guards = new Troop(scene, guardModel, COMPANIONS)
-    this.helpers = new Troop(scene, helperModel, COMPANIONS)
-    this.shots = this.flat(shotModel, world.shots.items.length)
+    const casts = <K extends string>(models: Record<K, () => Model>, capacity: number) =>
+      mapValues(models, (make) => new Cast(scene, glows, make(), capacity))
+    this.bodies = {
+      ...casts(shipModels, 4), ...casts(crowdModels, world.enemies.items.length), ...casts(bossModels, 2),
+      ...casts(rockModels, world.obstacles.items.length),
+    }
+    this.bullets = casts(bulletModels, world.bullets.items.length)
+    this.pickups = casts(pickupModels, world.pickups.items.length)
+    this.pads = casts(padModels, MAX_PADS)
+    this.rest = {
+      guard: new Cast(scene, glows, guardModel(), COMPANIONS), helper: new Cast(scene, glows, helperModel(), COMPANIONS),
+      shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
+    }
 
-    // A faceted glass shell with its edges drawn.
+    // A painted glass shell with its edges drawn.
     const shell = new IcosahedronGeometry(1, 0)
     const glass = new MeshLambertMaterial({
-      color: palette.playerPale, transparent: true, opacity: 0.2, depthWrite: false, flatShading: true,
+      color: palette.accent, transparent: true, opacity: 0.2, depthWrite: false, flatShading: true,
     })
-    const edges = new LineBasicMaterial({ color: palette.player, transparent: true, opacity: 0.85 })
+    const edges = new LineBasicMaterial({ color: palette.accent, transparent: true, opacity: 0.85 })
     this.shield.add(new Mesh(shell, glass), new LineSegments(new EdgesGeometry(shell), edges))
 
     // One mark of the clock, at twelve o'clock on a ring of radius 1.
@@ -149,14 +165,13 @@ export class Actors {
     scene.add(this.shield, this.marks, this.crystals)
   }
 
-  get kinds(): BodyKind[] {
-    return [...(Object.keys(this.models) as (CharacterKind | EnemyKind)[]), 'rock', 'wall']
+  get kinds() {
+    return Object.keys(this.bodies) as BodyKind[]
   }
 
   /** The shape of anything that can break. */
-  shape(kind: BodyKind): Model {
-    if (kind === 'rock' || kind === 'wall') return { geometry: obstacleModels[kind], gait: 'walk', altitude: 0 }
-    return this.models[kind]
+  shape(kind: BodyKind): BufferGeometry {
+    return this.bodies[kind].model.geometry
   }
 
   kick() {
@@ -169,26 +184,18 @@ export class Actors {
 
   /** The step is how far the player moved since the last frame. A hidden player is in pieces. */
   update(world: World, step: number, seconds: number, hidden: boolean) {
-    const everything: Record<string, Troop>[] = [
-      this.bodies, this.obstacles, this.bullets, this.pickups, this.pads,
-      { guards: this.guards, helpers: this.helpers, shots: this.shots, ...(this.echo && { echo: this.echo.troop }) },
-    ]
-    for (const troops of everything) for (const kind in troops) troops[kind].clear()
+    const everything = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
+      Object.values<Cast>(casts).map(({ troop }) => troop))
+    if (this.echo) everything.push(this.echo.troop)
+    for (const troop of everything) troop.clear()
     this.crystals.count = 0
     this.spring(step)
     this.placePlayer(world, step, seconds, hidden)
     for (let i = 0; i < world.enemies.count; i++) this.placeEnemy(world.enemies.items[i])
     this.placeRest(world)
-    for (const troops of everything) for (const kind in troops) troops[kind].flush()
+    for (const troop of everything) troop.flush()
     this.crystals.visible = this.crystals.count > 0
     this.crystals.instanceMatrix.needsUpdate = true
-  }
-
-  /** Bullets are too many and too small to be worth a shadow. */
-  private flat(shape: BufferGeometry, capacity: number) {
-    const troop = new Troop(this.scene, shape, capacity)
-    troop.mesh.castShadow = false
-    return troop
   }
 
   private spring(step: number) {
@@ -199,76 +206,34 @@ export class Actors {
     }
   }
 
-  /** Puts the dummy down at a spot, facing a heading, and level. */
-  private stand({ x, z }: Point, y: number, dx = 0, dz = 1, size = 1) {
-    this.dummy.position.set(x, y, z)
+  /** Puts the dummy at a spot, facing a heading, and level. The height is above where everything flies. */
+  private stand({ x, z }: Point, up = 0, dx = 0, dz = 1, size = 1) {
+    this.dummy.position.set(x, FLIGHT + up, z)
     this.dummy.rotation.set(0, Math.atan2(dx, dz), 0, 'YXZ')
     this.dummy.scale.setScalar(size)
     return this.dummy
   }
 
-  /**
-   * Puts the dummy down as a body of this kind carrying itself: tin waddles and rattles, springs hop and wobble,
-   * things on strings sway, floating things rock. Squash flattens it, below 0 it stretches.
-   */
-  private carry(kind: CharacterKind | EnemyKind, at: Point, yaw: number, s: number, effort: number, size = 1) {
-    const { gait, altitude } = this.models[kind]
-    let y = altitude
+  /** Puts the dummy down as a body of this kind carrying itself, `s` cells into its way. */
+  private carry(kind: BodyKind, at: Point, yaw: number, s: number, effort: number, size = 1) {
+    const { gait } = this.bodies[kind].model
+    let y = Math.sin(s * 3) * 0.04 * effort
     let pitch = 0
     let roll = 0
-    let squash = 0
     let wag = 0
-    if (gait === 'walk') {
-      const sway = Math.sin(s * Math.PI * 3.2)
-      y += Math.abs(sway) * 0.028 * effort
-      roll = sway * 0.085 * effort
-      wag = Math.sin(s * Math.PI * 13) * 0.03 * effort
-    } else if (gait === 'hop') {
-      const phase = (((s * 1.4) % 1) + 1) % 1
-      const lift = Math.sin(phase * Math.PI)
-      const landing = Math.max(0, 1 - Math.min(phase, 1 - phase) / 0.14)
-      y += lift * 0.16 * effort
-      squash = (landing * 0.24 - lift * 0.1) * effort
-      roll = Math.sin(s * Math.PI * 14) * 0.07 * landing * effort
-    } else if (gait === 'fly') {
-      y += Math.sin(s * 3) * 0.05 * effort
-      roll = Math.sin(s * 2.2) * 0.14 * effort
-      pitch = Math.sin(s * 3 + 1.2) * 0.07 * effort
+    if (gait === 'glide') {
+      roll = Math.sin(s * 2.2) * 0.12 * effort
+      pitch = Math.sin(s * 3 + 1.2) * 0.05 * effort
+    } else if (gait === 'tumble') {
+      roll = s * 2.6
     } else if (gait === 'swim') {
-      y += Math.sin(s * 4) * 0.035 * effort
-      wag = Math.sin(s * 5) * 0.11 * effort
+      wag = Math.sin(s * 5) * 0.14 * effort
       roll = Math.sin(s * 4 + 1.5) * 0.1 * effort
-      pitch = Math.sin(s * 4 + 0.4) * 0.05 * effort
-    } else {
-      pitch = s * 4
     }
-    this.dummy.position.set(at.x, y, at.z)
+    this.dummy.position.set(at.x, FLIGHT + y, at.z)
     this.dummy.rotation.set(pitch, yaw + wag, roll, 'YXZ')
-    this.dummy.scale.set(size * (1 + squash * 0.7), size * (1 - squash), size * (1 + squash * 0.7))
-    if (gait === 'roll') {
-      // It turns about its own middle, not about the floor under it.
-      const middle = this.middle(kind) * size
-      this.dummy.position.x -= middle * Math.sin(pitch) * Math.sin(yaw)
-      this.dummy.position.y += middle * (1 - Math.cos(pitch))
-      this.dummy.position.z -= middle * Math.sin(pitch) * Math.cos(yaw)
-    }
+    this.dummy.scale.setScalar(size)
     return this.dummy
-  }
-
-  private middle(kind: CharacterKind | EnemyKind) {
-    let middle = this.middles.get(kind)
-    if (middle === undefined) {
-      const { geometry } = this.models[kind]
-      geometry.computeBoundingBox()
-      middle = geometry.boundingBox!.max.y / 2
-      this.middles.set(kind, middle)
-    }
-    return middle
-  }
-
-  private add(troop: Troop, tint = plain, stride = 0, effort = 1) {
-    this.dummy.updateMatrix()
-    troop.add(this.dummy.matrix, tint, stride, effort)
   }
 
   private placePlayer(world: World, step: number, seconds: number, hidden: boolean) {
@@ -286,7 +251,7 @@ export class Actors {
       dummy.rotation.z += clamp(velocity.x * 0.07, 0.3)
       dummy.scale.z *= 1 + surge * 0.05
       dummy.scale.y *= 1 - surge * 0.035
-      this.add(this.bodies[character], plain, stride, this.effort)
+      this.bodies[character].add(dummy, plain, stride, this.effort, 0.55 + 0.45 * this.effort)
     }
     if (world.echo) this.placeEcho(world.echo, character, stride - tuning.echo.behind)
     this.placeShield(world, hidden)
@@ -296,13 +261,14 @@ export class Actors {
   private placeEcho(at: Point, character: CharacterKind, stride: number) {
     if (this.echo?.kind !== character) {
       if (this.echo) this.scene.remove(this.echo.troop.mesh)
-      const troop = this.flat(this.models[character].geometry, 1)
+      const troop = new Troop(this.scene, this.shape(character), 1)
       troop.mesh.material = ghost
       this.echo = { kind: character, troop }
     }
     ghostClock.value = stride
     this.carry(character, at, Math.PI, stride, 1, 1.06)
-    this.add(this.echo.troop, plain, stride)
+    this.dummy.updateMatrix()
+    this.echo.troop.add(this.dummy.matrix, plain, stride)
   }
 
   private placeShield({ player, character, shield, safeTravel, safeSeconds, stride }: World, hidden: boolean) {
@@ -312,7 +278,7 @@ export class Actors {
     const radius = (Math.max(width, length) / 2 + 0.2) * full
     this.shield.visible = full > 0
     this.shield.scale.set(radius, radius * 0.75, radius)
-    this.shield.position.set(player.x, 0.2, player.z)
+    this.shield.position.set(player.x, FLIGHT, player.z)
     this.shield.rotation.y = stride * 1.5
   }
 
@@ -328,7 +294,7 @@ export class Actors {
     const swell = 1 + this.flash * 0.35 + (ready ? Math.sin(stride * 9) * 0.04 : 0)
     for (let i = 0; i < MARKS; i++) {
       const share = Math.max(0, Math.min(1, filled - i))
-      this.dummy.position.set(player.x, 0.014, player.z)
+      this.dummy.position.set(player.x, 0.05, player.z)
       this.dummy.rotation.set(0, (-i / MARKS) * Math.PI * 2, 0)
       this.dummy.scale.setScalar(radius * swell)
       this.dummy.updateMatrix()
@@ -364,19 +330,17 @@ export class Actors {
     }
     dummy.rotation.z += posture.bank
 
-    // A toy winding up its trick rears back and crouches.
+    // Winding up it rears back.
     const { windup } = enemy
     dummy.rotation.x -= windup * 0.3
-    dummy.scale.y *= 1 - windup * 0.18
 
-    // A hit makes it jolt and rattle, a shove tips it away from the blow.
+    // A hit makes it jolt, a shove tips it away from the blow.
     const jolt = Math.max(0, tint) / tuning.hitTintTravel
     dummy.scale.x *= 1 + jolt * 0.14
     dummy.scale.y *= 1 - jolt * 0.14
-    dummy.position.y += jolt * 0.04
     const push = Math.hypot(pushX, pushZ)
     if (push > 0.02) dummy.rotateOnWorldAxis(this.axis.set(pushZ / push, 0, -pushX / push), Math.min(0.55, push * 1.6))
-    this.add(this.bodies[kind], shade, stride)
+    this.bodies[kind].add(dummy, shade, stride, 1, 1 + windup)
     if (frozen > 0) this.encase(enemy)
   }
 
@@ -384,22 +348,19 @@ export class Actors {
   private placeBoss(enemy: Enemy, kind: BossKind, tint: Color, stride: number) {
     const { windup, age, dx, dz } = enemy
     const { crouch = 0, bow = 0, swell = 0, shake = 0, turn = 0 } = POSES[kind]
-    const bob = this.models[kind].gait === 'swim' ? Math.sin(age * 3) * 0.04 : 0
-    // Lifted as it bows, so the low end stays out of the floor.
-    const clear = Math.abs(Math.sin(bow * windup)) * tuning.bosses[kind].length * 0.4
-    this.stand(enemy, leapHeight(enemy) + bob + clear, dx, dz, 1 + swell * windup)
+    this.stand(enemy, leapHeight(enemy) + Math.sin(age * 3) * 0.04, dx, dz, 1 + swell * windup)
     this.dummy.position.x += Math.sin(age * 70) * shake * windup
     this.dummy.scale.y *= 1 - crouch * windup
     this.dummy.rotateY(turn * windup * windup)
     this.dummy.rotateX(bow * windup)
-    this.add(this.bodies[kind], tint === plain ? charging.setScalar(1 + windup * 0.35) : tint, stride)
+    this.bodies[kind].add(this.dummy, tint === plain ? charging.setScalar(1 + windup * 0.6) : tint, stride, 1, 1 + windup)
   }
 
-  /** Cut ice round a frozen toy. */
+  /** Cut ice round a frozen body. */
   private encase(enemy: Enemy) {
     if (this.crystals.count === CRYSTALS) return
     const { width, length } = enemyStats[enemy.kind]
-    this.dummy.position.set(enemy.x, this.models[enemy.kind].altitude + 0.16, enemy.z)
+    this.dummy.position.set(enemy.x, FLIGHT, enemy.z)
     this.dummy.rotation.set(0.2, Math.atan2(enemy.dx, enemy.dz) + 0.3, 0.15)
     this.dummy.scale.set(width * 0.72, Math.min(width, length) * 0.65, length * 0.72)
     this.dummy.updateMatrix()
@@ -411,42 +372,35 @@ export class Actors {
     const each = <T>({ items, count }: { items: T[]; count: number }, place: (item: T) => void) => {
       for (let i = 0; i < count; i++) place(items[i])
     }
-    each(world.obstacles, (obstacle) => {
-      this.stand(obstacle, 0)
-      this.add(this.obstacles[obstacle.kind], obstacle.tint > 0 ? struck : plain)
+    each(world.obstacles, ({ kind, x, z, angle, tint }) => {
+      this.stand({ x, z })
+      // A hulk only turns about its own length, or it wouldn't fit its hitbox.
+      if (kind !== 'hulk') this.dummy.rotation.set(angle * 0.7, angle, angle * 0.4)
+      this.bodies[kind].add(this.dummy, tint > 0 ? struck : plain, travel)
     })
     each(world.bullets, (bullet) => {
-      poseBullet(this.stand(bullet, 0.22, bullet.dx, bullet.dz), bullet)
-      this.add(this.bullets[bullet.kind])
+      poseBullet(this.stand(bullet, 0, bullet.dx, bullet.dz), bullet)
+      this.bullets[bullet.kind].add(this.dummy, plain, travel)
     })
-    each(world.shots, (shot) => {
-      this.stand(shot, SHOT_HEIGHT, Math.sin(travel * 6), Math.cos(travel * 6))
-      this.add(this.shots)
-    })
+    each(world.shots, (shot) => this.rest.shot.add(this.stand(shot), plain, travel))
     each(world.pickups, (pickup) => {
-      this.stand(pickup, 0.05 + Math.sin(travel * 4 + pickup.x * 9) * 0.04)
+      this.stand(pickup, Math.sin(travel * 4 + pickup.x * 9) * 0.04)
       this.dummy.rotation.y = travel * 2.5 + pickup.x * 9
-      this.add(this.pickups[pickup.kind], plain, travel)
+      this.pickups[pickup.kind].add(this.dummy, plain, travel)
     })
-    for (const guard of arsenal.guards) {
-      this.stand(guard, 0)
-      this.dummy.rotation.y = travel * 6
-      this.add(this.guards, plain, travel)
-    }
+    for (const guard of arsenal.guards) this.rest.guard.add(this.stand(guard), plain, travel)
     for (const helper of arsenal.helpers) {
-      if (helper.respawnIn > 0) continue
-      this.stand(helper, 0, 0, -1)
-      this.add(this.helpers, plain, travel)
+      if (helper.respawnIn <= 0) this.rest.helper.add(this.stand(helper, 0, 0, -1), plain, travel)
     }
     if (!lobby) return
     each(lobby.pads, (pad) => {
       if (!stands(pad.kind)) {
-        this.carry(pad.kind, pad, 0, 0, 0, tuning.lobby.shelfSize)
-        return this.add(this.bodies[pad.kind], plain, 0, 0)
+        this.carry(pad.kind, pad, Math.PI, 0, 0, tuning.lobby.shelfSize)
+        return this.bodies[pad.kind].add(this.dummy, plain, 0, 0, 0.4)
       }
-      this.stand(pad, 0.02)
+      this.stand(pad)
       if (pad.kind === 'weapon') this.dummy.rotation.y = travel * 2.5
-      this.add(this.pads[pad.kind], pad.kind === 'hard' && !hardOpen(lobby.save) ? dim : plain, travel)
+      this.pads[pad.kind].add(this.dummy, pad.kind === 'hard' && !hardOpen(lobby.save) ? dim : plain, travel)
     })
   }
 }

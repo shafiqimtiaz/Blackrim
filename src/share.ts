@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import { appName as NAME } from '../capacitor.config.json'
 
-const NAME = 'Time Stop Run'
-const FILE = 'time-stop-run.png'
+const FILE = 'score.png'
 
 /** The scene as it stands, with the result written over it. */
 async function picture(scene: Blob, score: number, character: string): Promise<HTMLCanvasElement> {

@@ -1,16 +1,17 @@
 import {
-  DirectionalLight, type Fog, MathUtils, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3,
+  ACESFilmicToneMapping, MathUtils, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3,
   WebGLRenderer,
 } from 'three'
 import { Actors } from './actors.ts'
 import { Effects } from './effects.ts'
 import { isBoss } from './enemies.ts'
+import { Glows } from './glows.ts'
 import { behaviourColor, palette } from './palette.ts'
 import { Scenery } from './scenery.ts'
 import { tuning } from './tuning.ts'
 import type { GameEvent, Point, SparkKind, World } from './world.ts'
 
-/** Seconds to swoop down to the fallen toy, and to fly back up. */
+/** Seconds to swoop down to the wreck, and to fly back up. */
 const SWOOP_SECONDS = 1.2
 const RISE_SECONDS = 0.8
 const LOW_PITCH = MathUtils.degToRad(19)
@@ -20,10 +21,10 @@ const LOW_FOV = 64
 const SLOW_FRAME = 1 / 50
 
 const sparkColor = (from: SparkKind) =>
-  from === 'shot' ? behaviourColor.shoots : from === 'ice' ? palette.ice : palette.player
+  from === 'shot' ? behaviourColor.shoots : from === 'ice' ? palette.ice : palette.accent
 
 /**
- * After a fall, toys fly on in real time, slow almost to a stop while still in the air, settle a few seconds
+ * After a fall, wrecks fly on in real time, slow almost to a stop while still in the air, settle a few seconds
  * later and then lie there for good, so that a late share still shows them.
  */
 function fallPace(seconds: number) {
@@ -42,8 +43,8 @@ export class View {
   private cameraBehind = 0
   private pitch = 0
   private fov = 60
-  private sun = new DirectionalLight(0xffffff, 1.6)
-  private scenery = new Scenery(this.scene, this.sun)
+  private scenery = new Scenery(this.scene)
+  private glows = new Glows(this.scene)
   private actors: Actors
   private effects: Effects
   private cold: Mesh<PlaneGeometry, ShaderMaterial>
@@ -70,19 +71,15 @@ export class View {
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    this.renderer.shadowMap.enabled = true
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(1024, 1024)
-    this.frameShadows(false)
-    this.scene.add(this.sun, this.sun.target)
-    this.actors = new Actors(this.scene, world)
+    this.renderer.toneMapping = ACESFilmicToneMapping
+    this.actors = new Actors(this.scene, this.glows, world)
     this.effects = new Effects(this.scene, (kind) => this.actors.shape(kind), this.actors.kinds)
     this.cold = coldLight()
     this.scene.add(this.cold)
     this.renderer.compile(this.scene, this.camera)
   }
 
-  /** Draw calls and triangles of the last frame, shadows included. */
+  /** Draw calls and triangles of the last frame. */
   get cost() {
     const { calls, triangles } = this.renderer.info.render
     return { calls, triangles }
@@ -138,7 +135,7 @@ export class View {
           break
         case 'blast':
           this.addShake(event.radius > 3 ? 1 : 0.3)
-          this.effects.ring(event, palette.ink, event.radius)
+          this.effects.ring(event, palette.rim, event.radius)
           this.effects.flash(event, event.radius)
           break
         case 'close':
@@ -146,7 +143,7 @@ export class View {
           break
         case 'charged':
           this.actors.flashClock()
-          this.effects.ring(player, palette.brass, 1.1, true)
+          this.effects.ring(player, palette.rim, 1.1, true)
           break
         case 'stop':
           this.addShake(0.35)
@@ -154,12 +151,12 @@ export class View {
           this.effects.flash(player, 1.6)
           break
         case 'resume':
-          this.effects.ring(player, palette.player, 3)
+          this.effects.ring(player, palette.accent, 3)
           break
         case 'weapon':
         case 'character':
         case 'shield':
-          this.effects.ring(player, palette.player, 1.6, true)
+          this.effects.ring(player, palette.accent, 1.6, true)
           break
         case 'death':
           this.addShake(0.8)
@@ -168,7 +165,7 @@ export class View {
           break
         case 'revive':
           this.rewound = 0
-          this.effects.ring(player, palette.brass, 2.2, true)
+          this.effects.ring(player, palette.rim, 2.2, true)
       }
     }
   }
@@ -202,12 +199,11 @@ export class View {
     this.shake = Math.max(0, this.shake - seconds * 3)
     this.aim(world, now, seconds)
 
-    const { player } = world
-    this.sun.target.position.set(player.x, 0, player.z)
-    this.sun.target.updateMatrixWorld()
-    this.scenery.update(world, now, this.low)
+    this.scenery.update(world, now)
+    this.glows.clear()
     this.actors.update(world, playerStep, seconds, death !== null || this.rewound !== null)
     this.effects.update(step, playerStep)
+    this.glows.flush()
 
     const light = this.cold.material.uniforms.amount
     light.value += ((world.stopTravel > 0 ? 1 : 0) - light.value) * Math.min(1, seconds * 10)
@@ -215,7 +211,7 @@ export class View {
     this.renderer.render(this.scene, this.camera)
   }
 
-  /** A new run starts with a clean floor and the camera up. */
+  /** A new run starts with clear space and the camera up. */
   private follow(world: World) {
     if (world === this.world) return
     this.world = world
@@ -223,7 +219,6 @@ export class View {
     this.seenStride = 0
     this.rewound = null
     this.breaking = false
-    if (this.low > 0) this.frameShadows(false)
     this.low = 0
     this.effects.clear()
   }
@@ -234,11 +229,9 @@ export class View {
 
   /** From above while running. After a fall it swoops down beside the pieces and drifts slowly round them. */
   private aim({ player, death }: World, now: number, seconds: number) {
-    const was = this.low
     this.low = MathUtils.clamp(this.low + seconds / (death ? SWOOP_SECONDS : -RISE_SECONDS), 0, 1)
-    if ((was === 0) !== (this.low === 0)) this.frameShadows(this.low > 0)
-    // Caught by the dark it looks from the side, or the dark itself would stand between lens and toy.
-    const dark = death === 'darkness'
+    // Caught by the dark it looks from the side, or the dark itself would stand between lens and wreck.
+    const dark = death === 'hole'
     const drift = Math.sin(Math.max(0, this.deadSeconds - 0.6) * 0.16)
     if (death) this.yaw = dark ? -1.5 - 0.2 * drift : 0.3 * drift
     const down = MathUtils.smoothstep(this.low, 0, 1)
@@ -267,18 +260,6 @@ export class View {
     this.camera.near = MathUtils.lerp(0.5, 1.4, down)
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
-    const fog = this.scene.fog as Fog
-    fog.near = MathUtils.lerp(6.2, 4.6, down)
-    fog.far = MathUtils.lerp(11.5, 12.5, down)
-  }
-
-  /** Tight round the screen while running, wide enough for the long view when the camera is down. */
-  private frameShadows(low: boolean) {
-    const shadow = this.sun.shadow.camera
-    Object.assign(shadow, low
-      ? { left: -5, right: 5, top: 9, bottom: -5, near: 1, far: 18 }
-      : { left: -3.2, right: 3.2, top: 5.5, bottom: -4.5, near: 1, far: 16 })
-    shadow.updateProjectionMatrix()
   }
 
   private sharpen() {

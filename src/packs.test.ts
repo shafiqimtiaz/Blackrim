@@ -11,7 +11,7 @@ function empty(random = () => 0.5) {
   world.waves.update = () => {}
   world.arsenal.update = () => {}
   world['die'] = () => {}
-  world['moveDarkness'] = () => {}
+  world['moveHole'] = () => {}
   return world
 }
 
@@ -38,19 +38,20 @@ test('straight kinds keep to their line', () => {
     const world = empty()
     const members = pack(world, kind, [[-1.5, -5], [1.5, -5]])
     run(world, 3)
-    assert.deepEqual(members.map((enemy) => enemy.x), [-1.5, 1.5], kind)
+    // The hole tugs at them a little as they come close.
+    for (const { x } of members) assert.ok(Math.abs(Math.abs(x) - 1.5) < 0.02, kind)
     assert.ok(members[0].z > -5, kind)
   }
 })
 
 test('flankers come in from both sides and close from both sides', () => {
   const world = new World(() => 0.5)
-  world.waves['spawnPack'](world, 'buggy', 0)
+  world.waves['spawnPack'](world, 'flanker', 0)
   const flankers = world.enemies.items.slice(1, world.enemies.count)
   assert.ok(flankers.some((enemy) => enemy.x < -2) && flankers.some((enemy) => enemy.x > 2))
 
   const chase = empty()
-  const [, left, right] = pack(chase, 'buggy', [[0, -5], [-2.4, -2.8], [2.4, -2.8]])
+  const [, left, right] = pack(chase, 'flanker', [[0, -5], [-2.4, -2.8], [2.4, -2.8]])
   run(chase, 2)
   assert.ok(left.x < -0.5 && right.x > 0.5)
   assert.ok(Math.abs(left.x) < 2 && Math.abs(right.x) < 2)
@@ -58,7 +59,7 @@ test('flankers come in from both sides and close from both sides', () => {
 
 test('punchers wind up in plain sight before the strike', () => {
   const world = empty()
-  const [puncher] = pack(world, 'puncher', [[0, -3]])
+  const [puncher] = pack(world, 'stalker', [[0, -3]])
   let wound = 0
   let last = world.travel
   run(world, 6, () => {
@@ -71,7 +72,7 @@ test('punchers wind up in plain sight before the strike', () => {
 
 test('chattering teeth lunge one at a time', () => {
   const world = empty()
-  const teeth = pack(world, 'chatterer', [[-1, -2], [0, -2.2], [1, -2]])
+  const teeth = pack(world, 'fang', [[-1, -2], [0, -2.2], [1, -2]])
   let most = 0
   let lunged = 0
   run(world, 8, () => {
@@ -85,19 +86,19 @@ test('chattering teeth lunge one at a time', () => {
 
 test('the next kite takes the lead when the first is gone', () => {
   const world = empty()
-  const [lead, second, third] = pack(world, 'kite', [[0, -4], [-0.5, -4.4], [0.5, -4.4]])
+  const [lead, second, third] = pack(world, 'vane', [[0, -4], [-0.5, -4.4], [0.5, -4.4]])
   run(world, 0.5)
   world.damage(lead, 99)
   run(world, 1)
   assert.ok(second.z > third.z, 'the new leader is in front')
-  const { spacing } = tuning.enemies.kite
+  const { spacing } = tuning.enemies.vane
   assert.ok(Math.abs(Math.abs(third.x - second.x) - spacing) < 0.1)
 })
 
 test('marbles scatter when one is knocked out, then close again', () => {
   const world = empty()
   const places: [number, number][] = Array.from({ length: 8 }, (_, i) => [(i % 3) * 0.3, -5 + i * 0.1])
-  const marbles = pack(world, 'marble', places)
+  const marbles = pack(world, 'mote', places)
   const spread = () => {
     const alive = world.enemies.items.slice(0, world.enemies.count)
     const x = alive.reduce((sum, m) => sum + m.x, 0) / alive.length
@@ -115,7 +116,7 @@ test('marbles scatter when one is knocked out, then close again', () => {
 
 test('hoppers rest and leap out of step with each other', () => {
   const world = empty()
-  const hoppers = pack(world, 'hopper', [[-1, -5], [1, -5]])
+  const hoppers = pack(world, 'skipper', [[-1, -5], [1, -5]])
   let together = 0
   let apart = 0
   let before = hoppers.map((enemy) => enemy.z)
@@ -130,7 +131,7 @@ test('hoppers rest and leap out of step with each other', () => {
 
 test('a bulldozer blade takes half of a shot from ahead, and none of one from the side', () => {
   const world = empty()
-  const [dozer] = pack(world, 'bulldozer', [[0, -2]])
+  const [dozer] = pack(world, 'aegis', [[0, -2]])
   dozer.speedX = 0
   world.launch('gun', 0, -1, 0)
   run(world, 0.5)
@@ -142,13 +143,13 @@ test('a bulldozer blade takes half of a shot from ahead, and none of one from th
 
 test('shooters wind up first, and never fire point blank', () => {
   const world = empty()
-  const [popgun] = pack(world, 'popgun', [[0, -3]])
+  const [popgun] = pack(world, 'gunner', [[0, -3]])
   let wound = 0
   run(world, 1, () => (wound = Math.max(wound, popgun.windup)))
   assert.ok(wound > 0.5)
   assert.ok(world.shots.count > 0)
   const close = empty()
-  pack(close, 'popgun', [[0, -0.9]])[0].speedX = 0
+  pack(close, 'gunner', [[0, -0.9]])[0].speedX = 0
   run(close, 3)
   assert.equal(close.shots.count, 0)
 })

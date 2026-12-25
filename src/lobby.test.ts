@@ -98,21 +98,21 @@ test('a lost run can be rewound once, for those who can pay', () => {
   rewind(save, world)
   assert.equal(world.death, null)
   assert.equal(save.coins, price * 2)
-  world.death = 'darkness'
+  world.death = 'hole'
   rewind(save, world)
-  assert.equal(world.death, 'darkness')
+  assert.equal(world.death, 'hole')
   assert.equal(save.coins, price * 2)
 })
 
 test('a save from an earlier build keeps what it had and gains the new fields', () => {
-  const save = read(JSON.stringify({ coins: 40, best: 12_000, muted: true, character: 'robot', runs: {}, giftAt: 5 }))
+  const save = read(JSON.stringify({ coins: 40, best: 12_000, muted: true, character: 'needle', runs: {}, giftAt: 5 }))
   assert.deepEqual([save.coins, save.best, save.muted], [40, 12_000, true])
   assert.deepEqual([save.hard, save.bestHard, save.stopHints], [false, 0, 0])
 })
 
 test('a toy that no longer exists gives way to the starter instead of breaking the start area', () => {
-  const save = read(JSON.stringify({ character: 'gone', runs: { gone: 3, top: 2, toString: 1 } }))
-  assert.equal(save.character, 'robot')
-  assert.deepEqual(save.runs, { top: 2 })
-  assert.ok(new Lobby(save).pads.find((pad) => pad.kind === 'top'))
+  const save = read(JSON.stringify({ character: 'gone', runs: { gone: 3, halo: 2, toString: 1 } }))
+  assert.equal(save.character, 'needle')
+  assert.deepEqual(save.runs, { halo: 2 })
+  assert.ok(new Lobby(save).pads.find((pad) => pad.kind === 'halo'))
 })

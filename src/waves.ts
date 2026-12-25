@@ -19,26 +19,26 @@ const loose = (slot: number, spacing: number): Place => {
 /** Where each member of a pack stands as it comes in, for the kinds that keep a shape. */
 const formations: Partial<Record<CrowdKind, (slot: number, spacing: number, count: number) => Place>> = {
   // A loose wedge that trails behind the first.
-  soldier: (slot, spacing) => vee(slot, spacing * 0.45, spacing * 0.9),
+  shard: (slot, spacing) => vee(slot, spacing * 0.45, spacing * 0.9),
   // A broad front, ragged.
-  racer: (slot, spacing) => ({ x: ranks(slot, 4, spacing, 0).x, back: Math.floor(slot / 4) * 0.9 + (slot % 2) * 0.3 }),
+  dart: (slot, spacing) => ({ x: ranks(slot, 4, spacing, 0).x, back: Math.floor(slot / 4) * 0.9 + (slot % 2) * 0.3 }),
   // A wall with one gap wide enough to run through.
-  steamroller: (slot, spacing, count) => ({ x: (count === 2 ? [-0.75, 0.75] : [-1.3, -0.3, 1.3])[slot] * spacing, back: 0 }),
-  paperplane: (slot, spacing) => {
+  monolith: (slot, spacing, count) => ({ x: (count === 2 ? [-0.75, 0.75] : [-1.3, -0.3, 1.3])[slot] * spacing, back: 0 }),
+  arrowhead: (slot, spacing) => {
     const [x, back] = [[0, 0], [-1, 1], [1, 1], [0, 2], [0, 1]][slot]
     return { x: x * spacing * 0.8, back: back * spacing * 0.7 }
   },
-  kite: (slot, spacing) => vee(slot, spacing, spacing * 0.75),
-  marble: ball,
+  vane: (slot, spacing) => vee(slot, spacing, spacing * 0.75),
+  mote: ball,
   // Shoulder to shoulder, three at a time.
-  bumper: (slot, spacing) => ranks(slot, 3, spacing, 0.9),
+  ram: (slot, spacing) => ranks(slot, 3, spacing, 0.9),
   // A convoy, nose to tail.
-  truck: (slot, spacing) => ({ x: 0, back: slot * spacing }),
-  speedboat: (slot, spacing) => vee(slot, spacing, 0.6),
+  hauler: (slot, spacing) => ({ x: 0, back: slot * spacing }),
+  orbiter: (slot, spacing) => vee(slot, spacing, 0.6),
 }
 
 /** Of the straight runners, those that also cross the screen from the side. */
-const crossers: CrowdKind[] = ['soldier', 'racer', 'paperplane']
+const crossers: CrowdKind[] = ['shard', 'dart', 'arrowhead']
 
 /** Starts a wave at each line and fills the floor between lines. */
 export class Waves {
@@ -46,7 +46,7 @@ export class Waves {
   lineZ = -tuning.waves.firstLineAhead
   private nextSpawnZ = -Infinity
   private lastWeaponWave = -1
-  private carriers: { kind: 'moneybox' | 'parcel'; coins: number }[] = []
+  private carriers: { kind: 'geode' | 'courier'; coins: number }[] = []
 
   private packs = 0
   private bossCount = 0
@@ -107,11 +107,11 @@ export class Waves {
     const { coins, weaponChance } = tuning
     let left = coins.minPerWave + Math.floor(world.random() * (coins.maxPerWave - coins.minPerWave + 1))
     for (; left > 0; left -= coins.perCarrier) {
-      this.carriers.unshift({ kind: 'moneybox', coins: Math.min(left, coins.perCarrier) })
+      this.carriers.unshift({ kind: 'geode', coins: Math.min(left, coins.perCarrier) })
     }
     if (this.wave - this.lastWeaponWave < 2 && world.random() >= weaponChance) return
     this.lastWeaponWave = this.wave
-    this.carriers.push({ kind: 'parcel', coins: 0 })
+    this.carriers.push({ kind: 'courier', coins: 0 })
   }
 
   private pickKind(world: World): CrowdKind {
@@ -133,7 +133,7 @@ export class Waves {
     const speedX = (speed[0] + random() * (speed[1] - speed[0])) * faster
     const side = random() < 0.5 ? -1 : 1
     const fromSide = crossers.includes(kind) && this.wave >= waves.fromSideWave && random() < waves.fromSideChance
-    const reach = kind === 'helicopter' ? side * sideStream.sideOffset : (random() * 2 - 1) * waves.sideSpread
+    const reach = kind === 'strafer' ? side * sideStream.sideOffset : (random() * 2 - 1) * waves.sideSpread
     const group = ++this.packs
     const place = formations[kind] ?? loose
     for (let slot = 0; slot < count; slot++) {
@@ -144,13 +144,13 @@ export class Waves {
         const x = player.x + side * (waves.fromSideDistance + back)
         const z = player.z - waves.fromSideDistance / speedX + across
         enemy = world.addEnemy(kind, x, z, speedX, -side, 0)
-      } else if (kind === 'buggy' && slot > 0) {
+      } else if (kind === 'flanker' && slot > 0) {
         // Flankers come in from both edges, not down the middle.
         const flank = slot % 2 ? -1 : 1
         const z = player.z - waves.flankAhead - Math.floor((slot - 1) / 2) * spacing
         enemy = world.addEnemy(kind, player.x + flank * waves.flankAside, z, speedX, -flank, 0)
       } else {
-        const heading = kind === 'helicopter' ? -side : 0
+        const heading = kind === 'strafer' ? -side : 0
         const x = player.x + reach + across * side
         enemy = world.addEnemy(kind, x, player.z - waves.spawnAhead - back, speedX, heading, heading ? 0 : 1)
       }
@@ -159,13 +159,11 @@ export class Waves {
   }
 
   private spawnObstacle(world: World) {
+    const { player, random } = world
     const { waves, obstacles } = tuning
-    const kind = world.random() < obstacles.rockChance ? 'rock' : 'wall'
-    const obstacle = world.obstacles.spawn()
-    obstacle.kind = kind
-    obstacle.x = world.player.x + (world.random() * 2 - 1) * waves.sideSpread
-    obstacle.z = world.player.z - waves.spawnAhead - 0.8
-    obstacle.hits = obstacles[kind].hits
-    obstacle.tint = 0
+    const kind = random() < obstacles.asteroidChance ? 'asteroid' : 'hulk'
+    const x = player.x + (random() * 2 - 1) * waves.sideSpread
+    const drift = kind === 'hulk' ? 0 : obstacles.drift
+    world.addObstacle(kind, x, player.z - waves.spawnAhead - 0.8, (random() * 2 - 1) * drift, random() * drift)
   }
 }

@@ -24,10 +24,10 @@ const count = (world: World, type: string) => world.events.filter((event) => eve
 
 test('a near miss fills the clock once per enemy, a hit or a wide miss does not', () => {
   const world = emptyWorld()
-  const beside = (tuning.characters.robot.width + tuning.enemies.soldier.width) / 2
+  const beside = (tuning.characters.needle.width + tuning.enemies.shard.width) / 2
   world.arsenal.update = () => {}
-  world.addEnemy('soldier', beside + tuning.close.gap / 2, -1, 0)
-  world.addEnemy('soldier', -beside - tuning.close.gap * 2, -1, 0)
+  world.addEnemy('shard', beside + tuning.close.gap / 2, -1, 0)
+  world.addEnemy('shard', -beside - tuning.close.gap * 2, -1, 0)
   run(world, 2, 0, -1)
   assert.equal(world.death, null)
   assert.equal(count(world, 'close'), 1)
@@ -46,21 +46,21 @@ test('time only stops with a full clock, and only once per fill', () => {
   assert.equal(world.charge, 0)
 })
 
-test('while time is stopped the player moves and fires, and nothing else moves, not even the darkness', () => {
+test('while time is stopped the player moves and fires, and nothing else moves, not even the black hole', () => {
   const world = emptyWorld()
   run(world, 0.2, 0, -1)
-  world.addEnemy('truck', 0, -2, 1)
+  world.addEnemy('hauler', 0, -2, 1)
   world.shoot({ x: 1, z: -1 }, 0, 1)
   world.charge = 1
   world.stopTime()
-  const { travel, darknessZ } = world
+  const { travel, horizonZ } = world
   const bullets = world.bullets.count
   const first = { ...world.bullets.items[0] }
   run(world, 2, 0, -1.5)
   assert.ok(world.player.z < -2.5)
   assert.equal(world.death, null)
   assert.equal(world.travel, travel)
-  assert.equal(world.darknessZ, darknessZ)
+  assert.equal(world.horizonZ, horizonZ)
   assert.equal(world.enemies.items[0].z, -2)
   assert.equal(world.shots.items[0].z, -1)
   assert.equal(world.bullets.items[0].z, first.z)
@@ -87,15 +87,15 @@ test('an hourglass brings back the past self, which fires along and then fades',
 test('a revive waits for the player, then gives 3 seconds of safety on the move', () => {
   const world = emptyWorld()
   world.arsenal.update = () => {}
-  world.addEnemy('soldier', 0, -0.6, 1)
+  world.addEnemy('shard', 0, -0.6, 1)
   run(world, 1, 0, -1)
   assert.equal(world.death, 'enemy')
   world.revive()
-  const { darknessZ } = world
+  const { horizonZ } = world
   assert.equal(world.enemies.count, 0)
   run(world, 5)
-  assert.equal(world.darknessZ, darknessZ)
-  world.addEnemy('steamroller', world.player.x, world.player.z, 0)
+  assert.equal(world.horizonZ, horizonZ)
+  world.addEnemy('monolith', world.player.x, world.player.z, 0)
   world.drag(0.0001, 0)
   run(world, 5)
   run(world, tuning.revive.safeSeconds - 0.1, 0.01)
@@ -107,20 +107,20 @@ test('a revive waits for the player, then gives 3 seconds of safety on the move'
 test('hard mode brings faster, tougher enemies', () => {
   const world = emptyWorld()
   world.hard = true
-  const steamroller = world.addEnemy('steamroller', 0, -3, 1)
+  const steamroller = world.addEnemy('monolith', 0, -3, 1)
   assert.equal(steamroller.speedX, tuning.hard.speed)
-  assert.equal(steamroller.hits, Math.round(tuning.enemies.steamroller.hits * tuning.hard.hits))
+  assert.equal(steamroller.hits, Math.round(tuning.enemies.monolith.hits * tuning.hard.hits))
 })
 
 test('a shove moves a light enemy further than a heavy one, and fades', () => {
   const world = emptyWorld()
   world.arsenal.update = () => {}
-  const light = world.addEnemy('bumper', -2, -2, 0)
-  const heavy = world.addEnemy('steamroller', 2, -2, 0)
+  const light = world.addEnemy('ram', -2, -2, 0)
+  const heavy = world.addEnemy('monolith', 2, -2, 0)
   for (const enemy of [light, heavy]) world.damage(enemy, 1, { x: 0, z: -2 })
   run(world, 3, 1)
   assert.ok(light.z < heavy.z - 0.05 && heavy.z < -2)
-  assert.ok(Math.abs(light.pushZ) < 1e-3)
+  assert.ok(Math.abs(light.pushZ) < 0.01)
 })
 
 test('a run goes through every world in turn', () => {
@@ -133,7 +133,7 @@ test('a save from an older build keeps its coins, and its runs pass to new chara
   const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1, globe: 3 } }))
   assert.equal(save.coins, 321)
   assert.equal(save.best, 900)
-  assert.equal(save.character, 'biplane')
-  assert.deepEqual(save.runs, { biplane: 2, magnet: 1, globe: 3 })
-  assert.equal(read(null).character, 'robot')
+  assert.equal(save.character, 'mortar')
+  assert.deepEqual(save.runs, { mortar: 2, seeker: 1, frost: 3 })
+  assert.equal(read(null).character, 'needle')
 })

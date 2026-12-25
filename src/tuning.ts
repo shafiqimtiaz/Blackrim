@@ -19,9 +19,11 @@ type Bullet = {
   weave: number; weaveRate: number
   /** Height of its arc in cells. A lobbed one hits nothing until it lands. */
   lob: number
+  /** Cells it flies before it stops, and how hard it then drags in whatever is within reach. It hits nothing itself. */
+  fly: number; pull: number; reach: number
 }
 // What an ordinary straight shot does none of.
-const flat = { bounces: 0, widen: 0, swell: 0, through: 0, bend: 0, weave: 0, weaveRate: 0, lob: 0 }
+const flat = { bounces: 0, widen: 0, swell: 0, through: 0, bend: 0, weave: 0, weaveRate: 0, lob: 0, fly: Infinity, pull: 0, reach: 0 }
 type Crowd = {
   behaviour: Behaviour; width: number; length: number; hits: number; points: number; speed: [number, number]
   pack: [number, number]; spacing: number; mass: number; fromWave: number; weight: number; worlds: WorldKind[]
@@ -62,16 +64,18 @@ export const tuning = {
     mine: { ...flat, width: 0.24, length: 0.24, speedX: 1.1, damage: 4, turn: 8, splash: 0.7, freeze: 0, pierce: false, life: 7, push: 1.6 },
     // The characters' own, see arsenal.ts.
     disc: { ...flat, width: 0.2, length: 0.2, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.5, bounces: 3 },
-    chime: { ...flat, width: 0.08, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 0.5, push: 0.3 },
-    card: { ...flat, width: 0.14, length: 0.3, speedX: 3.2, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.3, push: 0.3 },
-    slash: { ...flat, width: 0.8, length: 0.3, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.45, push: 2.4, widen: 1.2 },
-    marble: { ...flat, width: 0.22, length: 0.22, speedX: 1.7, damage: 1.9, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2.4, push: 1.8, widen: 0.12, swell: 0.12, through: 2.5 },
-    string: { ...flat, width: 0.2, length: 2.2, speedX: 0, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.22, push: 0.3 },
-    cannonball: { ...flat, width: 0.24, length: 0.22, speedX: 3, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.2, push: 0.6 },
-    pincer: { ...flat, width: 0.13, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1, push: 0.4, bend: 1.6 },
-    torpedo: { ...flat, width: 0.14, length: 0.18, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.5, push: 0.3, weave: 0.3, weaveRate: 7 },
-    drumbeat: { ...flat, width: 0.5, length: 0.24, speedX: 2.4, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1.1, push: 2.2, widen: 1.6 },
-    bomb: { ...flat, width: 0.22, length: 0.22, speedX: 2.2, damage: 1, turn: 0, splash: 0.55, freeze: 0, pierce: false, life: 1, push: 1.2, lob: 0.7 },
+    pulse: { ...flat, width: 0.08, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 0.5, push: 0.3 },
+    blade: { ...flat, width: 0.14, length: 0.3, speedX: 3.2, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.3, push: 0.3 },
+    crescent: { ...flat, width: 0.8, length: 0.3, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.45, push: 2.4, widen: 1.2 },
+    star: { ...flat, width: 0.22, length: 0.22, speedX: 1.7, damage: 1.9, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2.4, push: 1.8, widen: 0.12, swell: 0.12, through: 2.5 },
+    tether: { ...flat, width: 0.2, length: 2.2, speedX: 0, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.22, push: 0.3 },
+    slug: { ...flat, width: 0.24, length: 0.22, speedX: 3, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.2, push: 0.6 },
+    claw: { ...flat, width: 0.13, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1, push: 0.4, bend: 1.6 },
+    helix: { ...flat, width: 0.14, length: 0.18, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.5, push: 0.3, weave: 0.3, weaveRate: 7 },
+    wave: { ...flat, width: 0.5, length: 0.24, speedX: 2.4, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1.1, push: 2.2, widen: 1.6 },
+    // Flies out, stops, and drags in whatever is near until it bursts.
+    well: { ...flat, width: 0.5, length: 0.5, speedX: 1.8, damage: 3, turn: 0, splash: 0.8, freeze: 0, pierce: false, life: 2.6, push: 2, fly: 0.9, pull: 16, reach: 1.7 },
+    shell: { ...flat, width: 0.22, length: 0.22, speedX: 2.2, damage: 1, turn: 0, splash: 0.55, freeze: 0, pierce: false, life: 1, push: 1.2, lob: 0.7 },
   } satisfies Record<string, Bullet>,
   bulletRange: 4.5,
   // Prices from the start area, 20 to 50 by strength.
@@ -86,28 +90,30 @@ export const tuning = {
     beam: { name: 'Piercing beam', price: 45, every: 1.1 },
     missile: { name: 'Homing missiles', price: 50, every: 1.3 },
     mine: { name: 'Mine bots', price: 30, every: 1.6 },
+    well: { name: 'Gravity well', price: 50, every: 3.2 },
     guard: { name: 'Orbiting guard', price: 35, every: 0.12 },
     helper: { name: 'Helper', price: 40, every: 0.4 },
   },
   // Everyone but the starter comes from a pod. Each has its own attack in arsenal.ts, and its own hitbox.
   // The robot keeps the size and gun the game was tuned with.
   characters: {
-    robot: { name: 'Tin Robot', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
-    top: { name: 'Spinning Top', attack: 'Ricochet discs', width: 0.5, length: 0.52, every: 0.75 },
-    globe: { name: 'Snow Globe', attack: 'Ice shards', width: 0.3, length: 0.42, every: 0.4 },
-    alarm: { name: 'Alarm Clock', attack: 'Rings all round', width: 0.34, length: 0.4, every: 0.9 },
-    dealer: { name: 'Card Dealer', attack: 'Fan of cards', width: 0.4, length: 0.5, every: 0.95 },
-    knight: { name: 'Tin Knight', attack: 'Sword sweep', width: 0.42, length: 0.6, every: 0.6 },
-    marbler: { name: 'Marble Cart', attack: 'Growing marble', width: 0.5, length: 0.68, every: 0.7 },
-    torch: { name: 'Torch', attack: 'Piercing beam', width: 0.34, length: 0.62, every: 0.7 },
-    magnet: { name: 'Magnet', attack: 'Seeking bolts', width: 0.48, length: 0.48, every: 0.38 },
-    grabber: { name: 'Grabber', attack: 'Closing pincers', width: 0.62, length: 0.36, every: 0.4 },
-    yoyo: { name: 'Yo-yo', attack: 'String strike', width: 0.3, length: 0.6, every: 0.47 },
-    galleon: { name: 'Tin Galleon', attack: 'Broadsides', width: 0.42, length: 0.76, every: 0.45 },
-    submarine: { name: 'Submarine', attack: 'Twin torpedoes', width: 0.44, length: 0.8, every: 0.4 },
-    drummer: { name: 'Drummer', attack: 'Drum wave', width: 0.42, length: 0.62, every: 1.48 },
-    biplane: { name: 'Biplane', attack: 'Lobbed bombs', width: 0.66, length: 0.4, every: 1.26 },
-    starship: { name: 'Starship', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.6 },
+    needle: { name: 'Needle', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
+    halo: { name: 'Halo', attack: 'Ricochet rings', width: 0.5, length: 0.52, every: 0.75 },
+    frost: { name: 'Frostbite', attack: 'Ice shards', width: 0.3, length: 0.42, every: 0.4 },
+    pulsar: { name: 'Pulsar', attack: 'Rings all round', width: 0.34, length: 0.4, every: 0.9 },
+    fantail: { name: 'Fantail', attack: 'Fan of blades', width: 0.4, length: 0.5, every: 0.95 },
+    scythe: { name: 'Scythe', attack: 'Crescent sweep', width: 0.42, length: 0.6, every: 0.6 },
+    nova: { name: 'Nova', attack: 'Growing star', width: 0.5, length: 0.68, every: 0.7 },
+    lance: { name: 'Lance', attack: 'Piercing beam', width: 0.34, length: 0.62, every: 0.7 },
+    seeker: { name: 'Seeker', attack: 'Seeking bolts', width: 0.48, length: 0.48, every: 0.38 },
+    caliper: { name: 'Caliper', attack: 'Closing claws', width: 0.62, length: 0.36, every: 0.4 },
+    tether: { name: 'Tether', attack: 'Lightning tether', width: 0.3, length: 0.6, every: 0.47 },
+    corsair: { name: 'Corsair', attack: 'Broadsides', width: 0.42, length: 0.76, every: 0.45 },
+    helix: { name: 'Helix', attack: 'Twin torpedoes', width: 0.44, length: 0.8, every: 0.4 },
+    breaker: { name: 'Breaker', attack: 'Shock wave', width: 0.42, length: 0.62, every: 1.48 },
+    mortar: { name: 'Mortar', attack: 'Lobbed shells', width: 0.66, length: 0.4, every: 1.26 },
+    trident: { name: 'Trident', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.6 },
+    graviton: { name: 'Graviton', attack: 'Gravity wells', width: 0.46, length: 0.6, every: 1.9 },
   } satisfies Record<string, Character>,
   pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel
@@ -134,13 +140,29 @@ export const tuning = {
   guard: { width: 0.26, length: 0.26, orbit: 0.8, spin: 3.2, damage: 1 }, // by feel
   helper: { width: 0.24, length: 0.3, beside: 0.5, respawnTravel: 5 }, // by feel
   mineSight: 2.5, // by feel
-  darkness: {
+  hole: {
     creepSpeed: 0.5, // cells/s, real time
     chaseSpeed: 1, // cells/s, real time
     chaseAtPlayerSpeed: 1.6,
     startBehind: 4.5, // by feel
     dangerBehind: 2.4, // closer than this it is on screen, and the warning fades in
     maxBehind: 6, // by feel: a quick run can't shake it off for good
+    // It is shown where it is up to `trueUntil`, and beyond that nearer than it is, so it never leaves the screen.
+    trueUntil: 1.8,
+    beyondShare: 0.25,
+    radius: 2.6,
+    pull: 3.2, // by feel: at the rim, in cells per cell squared
+    reach: 1.1, // by feel: how far off it is still a third as strong
+  },
+  // By feel. Bodies that meet, see physics.ts.
+  collide: {
+    bounce: 0.5,
+    thrown: 0.8, // this fast it hurts what it hits
+    harm: 3,
+    lean: 8,
+    wreckMass: 6, // from this mass on, a body going up shoves what is near
+    wreckShove: { reach: 1.4, strength: 2.4 },
+    blastReach: 2.2, // a blast shoves this many times as far as it burns
   },
   waves: {
     firstLineAhead: 2.5,
@@ -166,40 +188,40 @@ export const tuning = {
   },
   // Colour tells behaviour, see palette.ts. Speeds are "x". Mass resists being shoved. Weights are by feel.
   enemies: {
-    soldier: { behaviour: 'straight', width: 0.38, length: 0.44, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 6], spacing: 0.55, mass: 1, fromWave: 1, weight: 10, worlds: ['bedroom', 'attic'] },
-    racer: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1, 1.2], pack: [4, 6], spacing: 0.62, mass: 1.5, fromWave: 2, weight: 5, worlds: ['bedroom', 'kitchen', 'workshop'] },
-    puncher: { behaviour: 'hunts', width: 0.42, length: 0.62, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 3], spacing: 1.1, mass: 2, fromWave: 2, weight: 4, worlds: ['bedroom'] },
-    pulltrain: { behaviour: 'weaves', width: 0.3, length: 0.8, hits: 2, points: 2, speed: [0.7, 0.9], pack: [1, 3], spacing: 0.9, mass: 1, fromWave: 3, weight: 4, worlds: ['bedroom', 'workshop'] },
-    steamroller: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [2, 3], spacing: 1, mass: 12, fromWave: 3, weight: 3, worlds: ['kitchen', 'attic'] },
-    truck: { behaviour: 'straight', width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 3], spacing: 1.5, mass: 6, fromWave: 3, weight: 4, worlds: ['bedroom', 'workshop'] },
-    paperplane: { behaviour: 'straight', width: 0.6, length: 0.42, hits: 1, points: 1, speed: [0.7, 1], pack: [3, 5], spacing: 0.75, mass: 1, fromWave: 1, weight: 9, worlds: ['garden', 'attic'] },
-    marble: { behaviour: 'weaves', width: 0.26, length: 0.36, hits: 1, points: 1, speed: [0.8, 1], pack: [7, 11], spacing: 0.4, mass: 0.6, fromWave: 1, weight: 6, worlds: ['kitchen', 'bathroom'] },
-    speedboat: { behaviour: 'hunts', width: 0.42, length: 0.85, hits: 4, points: 4, speed: [0.7, 0.9], pack: [1, 2], spacing: 1.4, mass: 3, fromWave: 2, weight: 4, worlds: ['bathroom'] },
-    musicbox: { behaviour: 'shoots', width: 0.42, length: 0.42, hits: 3, points: 5, speed: [0.2, 0.3], pack: [1, 3], spacing: 1, mass: 1, fromWave: 3, weight: 4, worlds: ['bathroom', 'attic'] },
-    buggy: { behaviour: 'hunts', width: 0.34, length: 0.6, hits: 2, points: 3, speed: [0.8, 1], pack: [2, 4], spacing: 0.7, mass: 1.5, fromWave: 2, weight: 5, worlds: ['garden', 'workshop'] },
-    bulldozer: { behaviour: 'straight', width: 0.62, length: 0.85, hits: 6, points: 7, speed: [0.45, 0.6], pack: [1, 2], spacing: 1.2, mass: 7, fromWave: 3, weight: 3, worlds: ['garden'] },
-    popgun: { behaviour: 'shoots', width: 0.38, length: 0.55, hits: 2, points: 4, speed: [0.25, 0.35], pack: [1, 3], spacing: 0.8, mass: 1.5, fromWave: 3, weight: 4, worlds: ['bedroom', 'kitchen', 'garden'] },
-    hopper: { behaviour: 'straight', width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.7, 0.9], pack: [4, 7], spacing: 0.55, mass: 0.8, fromWave: 1, weight: 7, worlds: ['kitchen', 'bathroom'] },
-    pinwheel: { behaviour: 'weaves', width: 0.44, length: 0.44, hits: 1, points: 2, speed: [0.9, 1.1], pack: [3, 6], spacing: 0.6, mass: 0.5, fromWave: 3, weight: 4, worlds: ['garden'] },
-    kite: { behaviour: 'weaves', width: 0.46, length: 0.4, hits: 1, points: 1, speed: [0.8, 1], pack: [5, 9], spacing: 0.5, mass: 0.8, fromWave: 1, weight: 8, worlds: ['garden', 'attic'] },
-    stuntplane: { behaviour: 'hunts', width: 0.6, length: 0.42, hits: 3, points: 4, speed: [0.8, 1], pack: [1, 2], spacing: 1.2, mass: 1.5, fromWave: 2, weight: 4, worlds: ['garden'] },
-    whirligig: { behaviour: 'hunts', width: 0.36, length: 0.28, hits: 1, points: 2, speed: [0.5, 0.7], pack: [4, 7], spacing: 0.45, mass: 0.5, fromWave: 3, weight: 5, worlds: ['kitchen', 'workshop'] },
-    helicopter: { behaviour: 'shoots', width: 0.55, length: 0.8, hits: 8, points: 10, speed: [0, 0], pack: [1, 1], spacing: 0, mass: 6, fromWave: 5, weight: 3, worlds: ['bathroom', 'workshop'] },
-    chatterer: { behaviour: 'hunts', width: 0.32, length: 0.56, hits: 2, points: 3, speed: [0.7, 0.9], pack: [3, 5], spacing: 0.7, mass: 1.2, fromWave: 2, weight: 5, worlds: ['kitchen', 'attic'] },
-    bumper: { behaviour: 'straight', width: 0.42, length: 0.55, hits: 2, points: 2, speed: [0.6, 0.9], pack: [3, 6], spacing: 0.52, mass: 2.5, fromWave: 1, weight: 8, worlds: ['bathroom', 'workshop'] },
-    tank: { behaviour: 'shoots', width: 0.6, length: 0.8, hits: 7, points: 8, speed: [0.25, 0.35], pack: [1, 2], spacing: 1.3, mass: 9, fromWave: 4, weight: 3, worlds: ['attic', 'workshop'] },
-    moneybox: { behaviour: 'coins', width: 0.42, length: 0.46, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, mass: 1.5, fromWave: 1, weight: 0, worlds: [] },
-    parcel: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 3, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
+    shard: { behaviour: 'straight', width: 0.38, length: 0.44, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 6], spacing: 0.55, mass: 1, fromWave: 1, weight: 10, worlds: ['drift', 'hive'] },
+    dart: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1, 1.2], pack: [4, 6], spacing: 0.62, mass: 1.5, fromWave: 2, weight: 5, worlds: ['drift', 'belt', 'rim'] },
+    stalker: { behaviour: 'hunts', width: 0.42, length: 0.62, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 3], spacing: 1.1, mass: 2, fromWave: 2, weight: 4, worlds: ['drift'] },
+    tendril: { behaviour: 'weaves', width: 0.3, length: 0.8, hits: 2, points: 2, speed: [0.7, 0.9], pack: [1, 3], spacing: 0.9, mass: 1, fromWave: 3, weight: 4, worlds: ['drift', 'rim'] },
+    monolith: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [2, 3], spacing: 1, mass: 12, fromWave: 3, weight: 3, worlds: ['belt', 'hive'] },
+    hauler: { behaviour: 'straight', width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 3], spacing: 1.5, mass: 6, fromWave: 3, weight: 4, worlds: ['drift', 'rim'] },
+    arrowhead: { behaviour: 'straight', width: 0.6, length: 0.42, hits: 1, points: 1, speed: [0.7, 1], pack: [3, 5], spacing: 0.75, mass: 1, fromWave: 1, weight: 9, worlds: ['graveyard', 'hive'] },
+    mote: { behaviour: 'weaves', width: 0.26, length: 0.36, hits: 1, points: 1, speed: [0.8, 1], pack: [7, 11], spacing: 0.4, mass: 0.6, fromWave: 1, weight: 6, worlds: ['belt', 'nebula'] },
+    orbiter: { behaviour: 'hunts', width: 0.42, length: 0.85, hits: 4, points: 4, speed: [0.7, 0.9], pack: [1, 2], spacing: 1.4, mass: 3, fromWave: 2, weight: 4, worlds: ['nebula'] },
+    beacon: { behaviour: 'shoots', width: 0.42, length: 0.42, hits: 3, points: 5, speed: [0.2, 0.3], pack: [1, 3], spacing: 1, mass: 1, fromWave: 3, weight: 4, worlds: ['nebula', 'hive'] },
+    flanker: { behaviour: 'hunts', width: 0.34, length: 0.6, hits: 2, points: 3, speed: [0.8, 1], pack: [2, 4], spacing: 0.7, mass: 1.5, fromWave: 2, weight: 5, worlds: ['graveyard', 'rim'] },
+    aegis: { behaviour: 'straight', width: 0.62, length: 0.85, hits: 6, points: 7, speed: [0.45, 0.6], pack: [1, 2], spacing: 1.2, mass: 7, fromWave: 3, weight: 3, worlds: ['graveyard'] },
+    gunner: { behaviour: 'shoots', width: 0.38, length: 0.55, hits: 2, points: 4, speed: [0.25, 0.35], pack: [1, 3], spacing: 0.8, mass: 1.5, fromWave: 3, weight: 4, worlds: ['drift', 'belt', 'graveyard'] },
+    skipper: { behaviour: 'straight', width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.7, 0.9], pack: [4, 7], spacing: 0.55, mass: 0.8, fromWave: 1, weight: 7, worlds: ['belt', 'nebula'] },
+    twister: { behaviour: 'weaves', width: 0.44, length: 0.44, hits: 1, points: 2, speed: [0.9, 1.1], pack: [3, 6], spacing: 0.6, mass: 0.5, fromWave: 3, weight: 4, worlds: ['graveyard'] },
+    vane: { behaviour: 'weaves', width: 0.46, length: 0.4, hits: 1, points: 1, speed: [0.8, 1], pack: [5, 9], spacing: 0.5, mass: 0.8, fromWave: 1, weight: 8, worlds: ['graveyard', 'hive'] },
+    diver: { behaviour: 'hunts', width: 0.6, length: 0.42, hits: 3, points: 4, speed: [0.8, 1], pack: [1, 2], spacing: 1.2, mass: 1.5, fromWave: 2, weight: 4, worlds: ['graveyard'] },
+    wisp: { behaviour: 'hunts', width: 0.36, length: 0.28, hits: 1, points: 2, speed: [0.5, 0.7], pack: [4, 7], spacing: 0.45, mass: 0.5, fromWave: 3, weight: 5, worlds: ['belt', 'rim'] },
+    strafer: { behaviour: 'shoots', width: 0.55, length: 0.8, hits: 8, points: 10, speed: [0, 0], pack: [1, 1], spacing: 0, mass: 6, fromWave: 5, weight: 3, worlds: ['nebula', 'rim'] },
+    fang: { behaviour: 'hunts', width: 0.32, length: 0.56, hits: 2, points: 3, speed: [0.7, 0.9], pack: [3, 5], spacing: 0.7, mass: 1.2, fromWave: 2, weight: 5, worlds: ['belt', 'hive'] },
+    ram: { behaviour: 'straight', width: 0.42, length: 0.55, hits: 2, points: 2, speed: [0.6, 0.9], pack: [3, 6], spacing: 0.52, mass: 2.5, fromWave: 1, weight: 8, worlds: ['nebula', 'rim'] },
+    turret: { behaviour: 'shoots', width: 0.6, length: 0.8, hits: 7, points: 8, speed: [0.25, 0.35], pack: [1, 2], spacing: 1.3, mass: 9, fromWave: 4, weight: 3, worlds: ['hive', 'rim'] },
+    geode: { behaviour: 'coins', width: 0.42, length: 0.46, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, mass: 1.5, fromWave: 1, weight: 0, worlds: [] },
+    courier: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 3, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
   } satisfies Record<string, Crowd>,
   // Every boss hunts the player. Hits, sizes and turns are by feel.
   // Each world has one. What they do is in bosses.ts.
   bosses: {
-    jackbox: { name: 'Old Jack', width: 1.3, length: 1.3, hits: 40, points: 60, speedX: 1.1, turn: 0.9, world: 'bedroom' },
-    express: { name: 'The Runaway', width: 1, length: 1.7, hits: 46, points: 70, speedX: 1.9, turn: 1.2, world: 'kitchen' },
-    steamboat: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 48, points: 80, speedX: 0.55, turn: 0.7, world: 'bathroom' },
-    carousel: { name: 'The Carousel', width: 1.6, length: 1.6, hits: 64, points: 90, speedX: 0.45, turn: 0.5, world: 'garden' },
-    nutcracker: { name: 'The Old General', width: 1.1, length: 1.2, hits: 48, points: 100, speedX: 1.3, turn: 0.75, world: 'attic' },
-    clock: { name: 'The Second Hand', width: 1.4, length: 1.3, hits: 52, points: 100, speedX: 0.8, turn: 0.9, world: 'workshop' },
+    maul: { name: 'The Maul', width: 1.3, length: 1.3, hits: 40, points: 60, speedX: 1.1, turn: 0.9, world: 'drift' },
+    spear: { name: 'The Longspear', width: 1, length: 1.7, hits: 46, points: 70, speedX: 1.9, turn: 1.2, world: 'belt' },
+    eye: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 48, points: 80, speedX: 0.55, turn: 0.7, world: 'nebula' },
+    ringkeeper: { name: 'The Ringkeeper', width: 1.6, length: 1.6, hits: 64, points: 90, speedX: 0.45, turn: 0.5, world: 'graveyard' },
+    matriarch: { name: 'The Matriarch', width: 1.1, length: 1.2, hits: 48, points: 100, speedX: 1.3, turn: 0.75, world: 'hive' },
+    metronome: { name: 'The Metronome', width: 1.4, length: 1.3, hits: 52, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
   } satisfies Record<string, { name: string; width: number; length: number; hits: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
     firstAtScore: 500,
@@ -213,23 +235,23 @@ export const tuning = {
   },
   // What each boss does, in cells of travel. Shot speeds are "x". All by feel.
   attacks: {
-    jackbox: {
+    maul: {
       interval: 0.8, windup: 1.6, shuffle: 0.5, leap: 1.3, height: 1, ring: 22, gaps: { aside: 0.6, width: 1 },
       speed: 1, rest: 2.8,
     },
-    express: {
+    spear: {
       trot: 0.3, windup: 1, lock: 0.6, past: 1.6, brake: 0.4, rest: 2.6, shortRest: 0.5, coals: 4, coalSpeed: 1, gap: 0.8,
     },
-    steamboat: { interval: 1.2, windup: 0.8, strike: 2.4, every: 0.2, spin: 1.5, arms: 2, speed: 1, rest: 2 },
-    carousel: {
+    eye: { interval: 1.2, windup: 0.8, strike: 2.4, every: 0.2, spin: 1.5, arms: 2, speed: 1, rest: 2 },
+    ringkeeper: {
       interval: 1.5, near: 1.9, spinUp: 1.3, rings: 3, apart: 0.8, ring: 24, gaps: { aside: 0.6, width: 1, drift: 0.2 },
       speed: 1.1, reach: 0.9, arc: 2.2, sweep: 0.9, every: 0.12, rest: 2.2,
     },
-    nutcracker: {
+    matriarch: {
       interval: 2.2, radius: 2, across: 1.1, circling: 0.9, swing: 1.7, windup: 0.8, lock: 0.6, dash: 1.4, past: 1.2,
       rest: 1.8, call: 1, teeth: 3,
     },
-    clock: {
+    metronome: {
       tick: 0.5, step: 0.16, near: 1.8, interval: 1.5, windup: 1, strikes: 3, shots: 3, gap: 0.3, speed: 1.6, rest: 2,
     },
   },
@@ -237,24 +259,24 @@ export const tuning = {
   moves: {
     // Wind up, dash in a straight line, rest. Every wind-up is at least 0.35 cells of travel.
     strike: {
-      puncher: { wind: 0.65, leap: 0.6, speedX: 2.4, rest: 1.6 },
-      chatterer: { wind: 0.4, leap: 0.7, speedX: 2.6, rest: 1.2 },
-      speedboat: { wind: 0.5, leap: 1.3, speedX: 2.5, rest: 1.5 },
-      buggy: { wind: 0.4, leap: 0.9, speedX: 2.2, rest: 1 },
-      stuntplane: { wind: 0.5, leap: 1.4, speedX: 2.6, rest: 0.8 },
+      stalker: { wind: 0.65, leap: 0.6, speedX: 2.4, rest: 1.6 },
+      fang: { wind: 0.4, leap: 0.7, speedX: 2.6, rest: 1.2 },
+      orbiter: { wind: 0.5, leap: 1.3, speedX: 2.5, rest: 1.5 },
+      flanker: { wind: 0.4, leap: 0.9, speedX: 2.2, rest: 1 },
+      diver: { wind: 0.5, leap: 1.4, speedX: 2.6, rest: 0.8 },
     },
     // Shooters hold still while they wind up. A ring is that many shots all round, 0 is one aimed shot.
     aim: {
-      popgun: { every: 2, wind: 0.5, speedX: 1.5, ring: 0 },
-      tank: { every: 2.8, wind: 0.8, speedX: 2.2, ring: 0 },
-      musicbox: { every: 2.6, wind: 0.6, speedX: 0.7, ring: 8 },
+      gunner: { every: 2, wind: 0.5, speedX: 1.5, ring: 0 },
+      turret: { every: 2.8, wind: 0.8, speedX: 2.2, ring: 0 },
+      beacon: { every: 2.6, wind: 0.6, speedX: 0.7, ring: 8 },
     },
     bladeShare: 0.5,
     sight: { nearest: 1.2, farthest: 4 },
-    hopper: { rest: 1, leap: 0.45, wind: 0.35 },
-    bumper: { charge: 1.4, rev: 0.6, speedX: 1.5 },
-    musicbox: { period: 1.3, surge: 0.4, speedX: 2.6 },
-    marble: { scatter: 1.9, scatterTravel: 0.6 },
+    skipper: { rest: 1, leap: 0.45, wind: 0.35 },
+    ram: { charge: 1.4, rev: 0.6, speedX: 1.5 },
+    beacon: { period: 1.3, surge: 0.4, speedX: 2.6 },
+    mote: { scatter: 1.9, scatterTravel: 0.6 },
   },
   homingTurn: 0.9, // by feel: radians per cell travelled, for whirligigs
   sideStream: { every: 0.24, speedX: 1.7, burst: 1.6, rest: 1.5, sideOffset: 1.5 }, // by feel
@@ -262,9 +284,12 @@ export const tuning = {
   obstacles: {
     fromWave: 4,
     chance: 0.45, // by feel: per spawn
-    rockChance: 0.5,
-    rock: { width: 0.7, length: 0.6, hits: 4 }, // by feel
-    wall: { width: 1.9, length: 0.32, hits: 7 }, // by feel
+    asteroidChance: 0.65,
+    drift: 0.35, // by feel: the most they come in with
+    fragments: { count: 3, speedX: 1.3 },
+    asteroid: { width: 0.7, length: 0.6, hits: 4, mass: 5 }, // by feel
+    fragment: { width: 0.28, length: 0.28, hits: 1, mass: 0.7 }, // by feel
+    hulk: { width: 1.9, length: 0.32, hits: 7, mass: 16 }, // by feel
   },
   coins: { minPerWave: 2, maxPerWave: 14, perCarrier: 5 },
   weaponChance: 0.5, // a wave without a weapon is always followed by one with
@@ -273,7 +298,8 @@ export const tuning = {
   combo: { windowTravel: 1.2, killsPerTier: 10, maxMultiplier: 3 }, // by feel, one pitch per step in audio.ts
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
   hitTintTravel: 0.12,
-  pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel
+  pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel, later for the heavy
+  massGlide: 0.3,
   // Time powers, all by feel. The reasons are in docs/plan.md.
   close: { gap: 0.2, charge: 0.125, points: 1 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does

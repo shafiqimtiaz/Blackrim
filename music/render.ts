@@ -440,7 +440,7 @@ function write(name: string, [left, right]: Stereo, kilobits = 80) {
 // Levels are RMS in dBFS.
 for (const world of worldKinds) {
   // Plucked strings and tin measure louder than they read in RMS, so those beds sit a little lower.
-  const trim = world === 'kitchen' || world === 'garden' ? -2 : -1.2
+  const trim = world === 'belt' || world === 'graveyard' ? -2 : -1.2
   write(`bed-${world}`, master(reverb(bed(world), 0.5, 1.8), -20 + trim), 72)
   write(`lead-${world}`, master(reverb(lead(world), 0.8, 2.2), -23), 72)
 }

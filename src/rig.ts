@@ -1,12 +1,12 @@
 import {
   type BufferGeometry, type Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Matrix4,
-  MeshDepthMaterial, MeshLambertMaterial, type Scene, type WebGLProgramParametersWithUniforms,
+  MeshStandardMaterial, type Scene, type WebGLProgramParametersWithUniforms,
 } from 'three'
 
 export type Triple = [x: number, y: number, z: number]
 /**
  * How one part of a body moves with travel. It turns about a joint, slides, or both, in a sine wave.
- * Because the wave runs on cells travelled, every leg and wing freezes when time does.
+ * Because the wave runs on cells travelled, every blade and wing freezes when time does.
  */
 export type Motion = {
   joint?: Triple
@@ -21,37 +21,39 @@ export type Motion = {
   spin?: boolean
 }
 
-// The parts move in the vertex shader, so a herd of any size is one draw call and costs no script time.
+// The parts move in the vertex shader, so a swarm of any size is one draw call and costs no script time.
 const declare = /* glsl */ `
 attribute vec3 joint;
 attribute vec3 turn;
 attribute vec3 slide;
 attribute vec3 beat;
 attribute vec2 pose;
-vec3 rigged(vec3 at) {
-  float cycle = 6.2831853 * (pose.x * beat.y + beat.x);
-  float wave = sin(cycle) * pose.y;
+attribute float glow;
+varying float burns;
+vec3 turned(vec3 arm) {
   float widest = length(turn);
-  if (widest > 0.0) {
-    vec3 axis = turn / widest;
-    // A spin follows the distance alone, so it stays where it stopped.
-    float angle = beat.z > 0.5 ? cycle : widest * wave;
-    vec3 arm = at - joint;
-    at = joint + arm * cos(angle) + cross(axis, arm) * sin(angle) + axis * dot(axis, arm) * (1.0 - cos(angle));
-  }
-  return at + slide * wave;
+  if (widest == 0.0) return arm;
+  vec3 axis = turn / widest;
+  float cycle = 6.2831853 * (pose.x * beat.y + beat.x);
+  // A spin follows the distance alone, so it stays where it stopped.
+  float angle = beat.z > 0.5 ? cycle : widest * sin(cycle) * pose.y;
+  return arm * cos(angle) + cross(axis, arm) * sin(angle) + axis * dot(axis, arm) * (1.0 - cos(angle));
+}
+vec3 rigged(vec3 at) {
+  return joint + turned(at - joint) + slide * sin(6.2831853 * (pose.x * beat.y + beat.x)) * pose.y;
 }
 `
 function addRig(shader: WebGLProgramParametersWithUniforms) {
-  shader.vertexShader =
-    declare + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = rigged(position);')
+  shader.vertexShader = declare + shader.vertexShader
+    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned(normal);')
+    .replace('#include <begin_vertex>', 'vec3 transformed = rigged(position);\n  burns = glow;')
+  shader.fragmentShader = 'varying float burns;\n' + shader.fragmentShader.replace(
+    '#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * burns;')
 }
 
-/** Flat facets in the colours painted on the model. */
-export const faceted = new MeshLambertMaterial({ vertexColors: true, flatShading: true })
-faceted.onBeforeCompile = addRig
-const shadow = new MeshDepthMaterial()
-shadow.onBeforeCompile = addRig
+/** The colours painted on the model, lit by the hole. Every facet carries its own normal. */
+export const painted = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 })
+painted.onBeforeCompile = addRig
 
 /** Every copy of one model on screen, drawn together. Call clear, then add for each, then flush. */
 export class Troop {
@@ -62,11 +64,9 @@ export class Troop {
     const own = geometry.clone()
     this.pose = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2).setUsage(DynamicDrawUsage)
     own.setAttribute('pose', this.pose)
-    this.mesh = new InstancedMesh(own, faceted, capacity)
+    this.mesh = new InstancedMesh(own, painted, capacity)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage)
-    this.mesh.customDepthMaterial = shadow
-    this.mesh.castShadow = true
     this.mesh.frustumCulled = false
     this.clear()
     scene.add(this.mesh)

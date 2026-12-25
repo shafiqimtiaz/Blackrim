@@ -155,7 +155,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   if (!(await read(page)).death) {
     await page.evaluate(() => {
       const { world } = window as any
-      world.addEnemy('soldier', world.player.x, world.player.z, 0)
+      world.addEnemy('shard', world.player.x, world.player.z, 0)
     })
     for (let i = 0; i < 60 && !(await read(page)).death; i++) await drag(0, -10)
   }
@@ -234,7 +234,7 @@ async function costTable(stage: Stage) {
       world.safeTravel = 1e9
       world.player.x = 0
       world.player.z = row.z
-      world.darknessZ = row.z + 4.5
+      world.horizonZ = row.z + 4.5
       for (const enemy of row.enemies) world.addEnemy(enemy.kind, enemy.x, enemy.z, 1)
       world.addEnemy(row.boss.kind, row.boss.x, row.boss.z, 1)
       for (const bullet of row.bullets) world.launch(bullet.kind, bullet.x, bullet.z, bullet.angle)

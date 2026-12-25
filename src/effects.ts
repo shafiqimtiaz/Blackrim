@@ -4,18 +4,16 @@ import {
   type Scene, TetrahedronGeometry, Vector3,
 } from 'three'
 import { isBoss } from './enemies.ts'
-import type { Model } from './models/model.ts'
+import { FLIGHT } from './models/model.ts'
 import { palette } from './palette.ts'
 import { triangles } from './shape.ts'
-import { type Chunk, cut, type Cut, Shards, solid } from './shards.ts'
+import { type Chunk, cut, type Cut, Shards } from './shards.ts'
 import { tuning } from './tuning.ts'
 import type { BodyKind, GameEvent, Point } from './world.ts'
 
 const PIECES = 700
 /** Room for the chunks of every body. It grows if the models turn out bigger. */
 const VERTICES = 260_000
-const STEEL = 0x596673
-const GOLD = 0xffc23d
 const CHIPS = 240
 const CHIP_TRAVEL = 0.45
 const RINGS = 6
@@ -25,8 +23,6 @@ const STREAK_TRAVEL = 0.35
 const MUZZLE_TRAVEL = 0.1
 
 type Break = Extract<GameEvent, { type: 'break' }>
-/** The ready chunks of one body kind. */
-type Body = { cuts: Cut[]; altitude: number }
 type Chip = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
 type Ring = {
   mesh: Mesh<BufferGeometry, MeshBasicMaterial>
@@ -55,57 +51,15 @@ function outline(corners: number, radius: (i: number) => number, inner = 0) {
   return triangles(out)
 }
 
-/** A toothed wheel as a triangle soup. */
-function cog(radius: number, teeth: number, thickness: number) {
-  const out: number[] = []
-  const rim = (i: number, y: number) => {
-    const angle = (i / (teeth * 4)) * Math.PI * 2
-    const reach = i % 4 < 2 ? radius : radius * 0.7
-    return [Math.sin(angle) * reach, y, Math.cos(angle) * reach]
-  }
-  const half = thickness / 2
-  for (let i = 0; i < teeth * 4; i++) {
-    out.push(0, half, 0, ...rim(i, half), ...rim(i + 1, half))
-    out.push(0, -half, 0, ...rim(i + 1, -half), ...rim(i, -half))
-    out.push(...rim(i, half), ...rim(i, -half), ...rim(i + 1, -half))
-    out.push(...rim(i, half), ...rim(i + 1, -half), ...rim(i + 1, half))
-  }
-  return out
-}
-
-/** A coil of flat wire as a triangle soup. */
-function spring(radius: number, length: number, coils: number) {
-  const out: number[] = []
-  const steps = coils * 8
-  const wire = length / coils / 3
-  const at = (i: number, edge: number) => {
-    const angle = (i / 8) * Math.PI * 2
-    return [Math.cos(angle) * radius, (i / steps - 0.5) * length + edge, Math.sin(angle) * radius]
-  }
-  for (let i = 0; i < steps; i++) {
-    out.push(...at(i, 0), ...at(i + 1, 0), ...at(i + 1, wire), ...at(i, 0), ...at(i + 1, wire), ...at(i, wire))
-  }
-  return out
-}
-
-/** Bare metal, a shade apart from face to face. */
-function metal(corners: number[], color: number) {
-  const paint = new Color(color)
-  const colors = corners.map((_, i) => [paint.r, paint.g, paint.b][i % 3] * (1 - (Math.floor(i / 18) % 3) * 0.14))
-  return solid(corners, colors)
-}
-
 /** Everything that flies off, flashes or spreads. It runs on travel, so it hangs in the air when time stops. */
 export class Effects {
   private shards = new Shards(PIECES)
   private pieces: BatchedMesh
   private room = VERTICES
-  private bodies = new Map<BodyKind, Body>()
+  private bodies = new Map<BodyKind, Cut[]>()
   /** Kinds still to be cut, one a frame, so that the first of each to break costs nothing. */
   private uncut: BodyKind[]
-  /** The loose clockwork that falls out of any toy. */
-  private clockwork: Cut[]
-  private modelOf: (kind: BodyKind) => Model
+  private shapeOf: (kind: BodyKind) => BufferGeometry
   private chips: Chip[] = Array.from({ length: CHIPS }, () => ({
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: CHIP_TRAVEL, color: new Color(),
   }))
@@ -122,24 +76,16 @@ export class Effects {
   private size = new Vector3()
   private tint = new Color()
 
-  constructor(scene: Scene, modelOf: (kind: BodyKind) => Model, kinds: BodyKind[]) {
-    this.modelOf = modelOf
+  constructor(scene: Scene, shapeOf: (kind: BodyKind) => BufferGeometry, kinds: BodyKind[]) {
+    this.shapeOf = shapeOf
     this.uncut = [...kinds]
     const skin = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide })
     this.pieces = new BatchedMesh(PIECES, VERTICES, 1, skin)
-    this.pieces.castShadow = true
-    this.pieces.receiveShadow = true
     this.pieces.frustumCulled = false
     this.pieces.perObjectFrustumCulled = false
     this.pieces.sortObjects = false
-    this.clockwork = [
-      metal(cog(0.085, 7, 0.03), palette.brass),
-      metal(spring(0.052, 0.18, 3), STEEL),
-      metal(cog(0.055, 6, 0.025), palette.brass),
-      metal(spring(0.035, 0.11, 3), palette.brass),
-    ].map((chunk) => this.upload(chunk))
     // The first instance exists from the start so the shader can be compiled before the first kill.
-    this.pieces.addInstance(this.clockwork[0].id)
+    this.pieces.addInstance(this.body(this.uncut.pop()!)[0].id)
     this.pieces.setColorAt(0, this.tint.setScalar(1))
     this.pieces.setVisibleAt(0, false)
 
@@ -173,19 +119,11 @@ export class Effects {
 
   /** A body comes apart. The player's own pieces are kept, so that they can be wound back. */
   shatter({ kind, x, z, dx, dz, pushX, pushZ }: Break, kept: boolean) {
-    const { cuts, altitude } = this.body(kind)
     const boss = isBoss(kind)
     const mass = boss ? 2 : (tuning.enemies as Record<string, { mass: number }>)[kind]?.mass ?? 1
     const heft = Math.max(0.6, Math.min(1.12, mass ** -0.18))
-    // Blocks and walls are solid wood, every other toy is full of clockwork.
-    const loose = kind === 'rock' || kind === 'wall' ? 0 : boss ? 14 : kept ? 6 : 3
-    const inside = Array.from({ length: loose }, (_, i) => {
-      const from = cuts[(i * 5 + 2) % cuts.length].centre
-      const part = this.clockwork[i % this.clockwork.length]
-      return { ...part, centre: [from[0] * 0.5, from[1] * 0.7 + part.half[1], from[2] * 0.5] as Cut['centre'] }
-    })
     const yaw = Math.atan2(dx, dz)
-    this.shards.burst([...cuts, ...inside], x, altitude, z, yaw, pushX, pushZ, heft, Math.random, kept)
+    this.shards.burst(this.body(kind), x, FLIGHT, z, yaw, pushX, pushZ, heft, Math.random, kept)
   }
 
   /** Winds the player's pieces back: 1 is the whole body again, after which they are let go. */
@@ -208,8 +146,7 @@ export class Effects {
       chip.vy = 0.6 + Math.random() * 1.8
       chip.vz = Math.cos(angle) * speed
       chip.age = 0
-      // Tin on tin strikes a few bright ones.
-      chip.color.set(i < 2 ? GOLD : color)
+      chip.color.set(i < 2 ? palette.rim : color)
     }
   }
 
@@ -220,19 +157,19 @@ export class Effects {
   }
 
   flash({ x, z }: Point, radius: number) {
-    this.start(this.flashDisc, x, z, palette.cream, radius * 0.75, false)
+    this.start(this.flashDisc, x, z, palette.rim, radius * 0.75, false)
   }
 
   /** A quick line past the player, along the side that was nearly hit. */
   streak(near: Point, player: Point) {
     const x = player.x + (near.x - player.x) * 0.55
     const z = player.z + (near.z - player.z) * 0.55
-    this.start(this.line, x, z, palette.player, 1.3, true)
+    this.start(this.line, x, z, palette.accent, 1.3, true)
     this.line.mesh.rotation.y = Math.atan2(near.x - player.x, near.z - player.z)
   }
 
   muzzle(x: number, z: number) {
-    this.start(this.star, x, z, GOLD, 0.17, true)
+    this.start(this.star, x, z, palette.rim, 0.17, true)
     this.star.mesh.rotation.y = Math.random() * Math.PI
   }
 
@@ -269,15 +206,14 @@ export class Effects {
 
   /** Cut once, and at once if a kind breaks before its turn. */
   private body(kind: BodyKind) {
-    let body = this.bodies.get(kind)
-    if (body) return body
-    const { geometry, altitude } = this.modelOf(kind)
+    let cuts = this.bodies.get(kind)
+    if (cuts) return cuts
+    const geometry = this.shapeOf(kind)
     const { array, count } = geometry.getAttribute('position')
     const chunks = isBoss(kind) ? 32 : Math.max(8, Math.min(15, Math.round(count / 3 / 28)))
-    const cuts = cut(array, geometry.getAttribute('color').array, chunks).map((chunk) => this.upload(chunk))
-    body = { cuts, altitude }
-    this.bodies.set(kind, body)
-    return body
+    cuts = cut(array, geometry.getAttribute('color').array, chunks).map((chunk) => this.upload(chunk))
+    this.bodies.set(kind, cuts)
+    return cuts
   }
 
   private drawPieces() {

@@ -1,15 +1,12 @@
+import { appName } from '../capacitor.config.json'
 import { isBoss } from './enemies.ts'
 import { type CharacterKind, type Pad } from './lobby.ts'
+import { regions } from './palette.ts'
 import { bestOf, hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { View } from './view.ts'
 import type { Point, World } from './world.ts'
-import { stretchAt, worldAt, type WorldKind } from './worlds.ts'
-
-const worldNames: Record<WorldKind, string> = {
-  bedroom: 'Moonlit Bedroom', kitchen: 'Midnight Kitchen', bathroom: 'Bathroom Floor', garden: 'Night Garden',
-  attic: 'Dusty Attic', workshop: "Clockmaker's Bench",
-}
+import { stretchAt, worldAt } from './worlds.ts'
 
 export const element = (id: string) => document.getElementById(id)!
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -78,6 +75,7 @@ export class Hud {
   constructor(save: Save, view: View) {
     this.save = save
     this.view = view
+    write(this.title, appName)
   }
 
   reset() {
@@ -154,13 +152,13 @@ export class Hud {
       this.startBest.hidden = !lobby || best === 0
       write(this.startBest, `Best ${best}`)
       write(this.prompt, lobby
-        ? 'Drag to wind the key. Lift and time stops'
+        ? 'Drag to fly. Lift and time stops'
         : `Drag to carry on. Safe for ${tuning.revive.safeSeconds} seconds`)
     }
 
     if (running && stretchAt(world.player.z) > this.stretch) {
       this.stretch = stretchAt(world.player.z)
-      flash(this.worldBanner, worldNames[worldAt(world.player.z)])
+      flash(this.worldBanner, regions[worldAt(world.player.z)].name)
     }
     this.showLabels(world)
   }
@@ -209,7 +207,7 @@ export class Hud {
   private linesOf({ kind, weapon }: Pad, near: boolean): string[] {
     const { save } = this
     if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
-    if (kind === 'pod') return ['Toy box', String(tuning.pod.price)]
+    if (kind === 'pod') return ['Hangar', String(tuning.pod.price)]
     if (kind === 'gift') return ['Gift', 'Free']
     if (kind === 'hard') {
       const locked = `${tuning.hard.atBest.toLocaleString('en')} best`

@@ -1,5 +1,5 @@
 // Takes screenshots for a critique. Starts its own server, so several can run at once.
-//   node tools/shoot.ts gallery out.png "set=characters&view=game&travel=0.3"
+//   node tools/shoot.ts gallery out.png "set=ships&view=game&travel=0.3"
 //   node tools/shoot.ts play out.png "<javascript run in the page first>" <seconds of running> [drag x, z per second in pixels]
 // In play, `world` and `view` are the live game. The page starts past the start area unless the script keeps world.lobby.
 import { startStage } from './stage.ts'
