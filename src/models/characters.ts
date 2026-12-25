@@ -5,9 +5,9 @@ import type { Model } from './model.ts'
 
 const { player, playerPale, playerDeep, cream, ink } = palette
 
-// The camera looks almost straight down, so each animal must be told apart by its outline from above.
+// The camera looks almost straight down, so each toy must be told apart by its outline from above.
 
-function hare(): Model {
+function robot(): Model {
   const leg = (side: -1 | 1, z: number, length: number, phase: number) =>
     part(
       loft(5, [
@@ -64,8 +64,8 @@ function hare(): Model {
 }
 
 export const characterModels: Record<CharacterKind, () => Model> = {
-  hare,
-  tortoise: hare, penguin: hare, hedgehog: hare, peacock: hare, bear: hare, mammoth: hare, narwhal: hare,
-  octopus: hare, crab: hare, anteater: hare, stegosaur: hare, plesiosaur: hare, tyrannosaur: hare,
-  pteranodon: hare, triceratops: hare,
+  robot,
+  top: robot, globe: robot, alarm: robot, dealer: robot, knight: robot, marbler: robot, torch: robot,
+  magnet: robot, grabber: robot, yoyo: robot, galleon: robot, submarine: robot, drummer: robot,
+  biplane: robot, starship: robot,
 }
