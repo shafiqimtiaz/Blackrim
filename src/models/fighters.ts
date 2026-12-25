@@ -214,13 +214,18 @@ const mortar = (): Model => ({
       [s * 0.4, -0.2], [s * 0.22, -0.24], [s * 0.05, -0.18],
     ], 0.06, [s * 0.4, -0.11]), silver, {}, 0.07)),
     ...pair((s) => part(blade(sided(s, [[0.58, 0.47, 0], [0.52, 0.04, 0.026], [0.4, -0.2, 0.026], [0.22, -0.24, 0.026], [0.06, -0.18, 0]]), 0.014), white, {}, 0.45)),
-    // The shells are live, and each is strapped into its cradle.
-    ...pair((s) => [
-      part(ball(0.12, 5).translate(s * 0.25, 0.04, 0.08), accent, {}, 0.45),
-      part(blade([-1.4, -0.7, 0, 0.7, 1.4].map((a): Knot =>
-        [s * 0.25, 0.08 + Math.sin(a) * 0.125, 0.035, 0.04 + Math.cos(a) * 0.125]), 0.02), white, {}, 0.3),
-      part(splinter(0.16, 0.22, 0.32, 0.045, 0.028, s * 0.25, 0.05), white, {}, 0.5),
-    ]).flat(),
+    // The shells are live: long white warheads with a burning seam, one in each cradle.
+    ...pair((s) => {
+      const x = s * 0.26
+      return [
+        part(hull([
+          { z: -0.12, width: 0.05, up: 0.03, x }, { z: 0.02, width: 0.15, up: 0.08, x }, { z: 0.14, width: 0.13, up: 0.07, x },
+          { z: 0.44, width: 0, up: 0, x },
+        ]), white, {}, 0.12),
+        part(splinter(-0.06, 0.12, 0.4, 0.045, 0.03, x, 0.07), accent, {}, 1.1),
+        ...pair((t) => part(plate([[x + t * 0.03, -0.04], [x + t * 0.12, -0.2], [x + t * 0.03, -0.12]], 0.02), accent, {}, 0.5)),
+      ]
+    }).flat(),
     part(hull([
       { z: 0.38, width: 0, up: 0 }, { z: 0.02, width: 0.14, up: 0.095, down: 0.04 }, { z: -0.18, width: 0.12, up: 0.07 },
       { z: -0.3, width: 0.07, up: 0.035 },
