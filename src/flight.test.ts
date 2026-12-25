@@ -27,7 +27,7 @@ const stateOf = ({ player, horizonZ, travel, score, death, enemies, shots, bulle
 test('the replay ends exactly as the run did, and starts no further back than it should', () => {
   let long = 0
   for (let seed = 1; seed <= 40; seed++) {
-    const flight = new Flight(newSave(), seed)
+    const flight = new Flight({ ...newSave(), wreck: { z: -12, character: 'nova', weapon: 'ice' } }, seed)
     fly(flight)
     const { seconds, pace } = tuning.replay
     const left = flight.world.stride - flight.past.stride

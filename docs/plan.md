@@ -62,6 +62,8 @@ The hole used to be a wall you left behind. Now it is the dare.
   thought looks like one move. Nothing is filmed: a second world on the same seed follows some cells behind the first and
   goes through the same acts (`flight.ts`). Every change to a world goes through `flight.do`. A tap skips it.
 - **The end tells the truth**: how many hits the boss had left, or how long you lasted.
+- **Your wreck.** Your last ship drifts where it died, dim, holding one of its weapons. Reach it and the weapon is yours,
+  get past it and it pays 10 coins. Only one lies out there.
 
 ## Fewer, but harder
 

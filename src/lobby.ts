@@ -109,6 +109,7 @@ export class Lobby {
     if (runs === 1) save.character = starter
     world.hard = save.hard
     if (world.hard) world.waves.wave = tuning.hard.startWave
+    world.wreck = save.wreck && { ...save.wreck }
     world.lobby = null
     world.events.push({ type: 'start' })
   }

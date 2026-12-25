@@ -8,7 +8,7 @@ import { countTowards } from './goals.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
 import { enemyColor, palette } from './palette.ts'
-import { collectCoin, load, payRewind, record, store } from './save.ts'
+import { collectCoin, leaveWreck, load, payRewind, record, store } from './save.ts'
 import { share } from './share.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
@@ -139,6 +139,11 @@ function handle(event: GameEvent) {
     case 'hourglass':
       hud.announce('Echo', 'Your past self fights along')
       break
+    case 'passed':
+      save.coins += tuning.wreck.coins
+      store(save)
+      hud.announce('Past your last ship', `+${tuning.wreck.coins} coins`)
+      break
     case 'captain':
       if (save.captainHints >= tuning.captain.hints) break
       save.captainHints++
@@ -153,6 +158,7 @@ function handle(event: GameEvent) {
       break
     case 'death':
       newBest = record(save, world.score, world.hard) || newBest
+      leaveWreck(save, world, Math.random)
       store(save)
   }
 }
