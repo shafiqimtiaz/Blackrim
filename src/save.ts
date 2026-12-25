@@ -94,7 +94,7 @@ export function leaveWreck(save: Save, { player, character, arsenal }: World, ra
   save.wreck = { z: player.z, character, weapon: from[Math.floor(random() * from.length)] }
 }
 
-export const logRun = (save: Save, run: Run) => (save.log = [...save.log, run].slice(-tuning.runLog))
+export const logRun = (save: Save, run: Run) => (save.log = [...save.log, run].slice(-tuning.runLog.kept))
 
 export const runLines = (log: Run[]) =>
   log.map(({ at, region, cause, picks, score, again }) =>

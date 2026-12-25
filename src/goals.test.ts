@@ -4,7 +4,7 @@ import { countTowards, detailsOf, newGoals, OPEN } from './goals.ts'
 import { newSave, read } from './save.ts'
 import type { GameEvent } from './world.ts'
 
-const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'shard', points: 1 }
+const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'shard', points: 1, chain: 0 }
 
 test('a goal that is reached pays once, makes room for another, and comes back harder', () => {
   const save = newSave()

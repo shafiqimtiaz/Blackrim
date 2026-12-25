@@ -133,7 +133,8 @@ function play(kind: CharacterKind, seed: number) {
   let frames = 0
   while (!world.collapsing) {
     const move = steer(world, random)
-    world.drag(move.x * FRAME, move.z * FRAME)
+    // Flown in strokes, with a rest long enough to let each breath out.
+    if (frames % (4 * FRAMES_PER_SECOND) < 3 * FRAMES_PER_SECOND) world.drag(move.x * FRAME, move.z * FRAME)
     if (world.charge >= 1) world.stopTime()
     if (world.choice) world.choose(Math.floor(random() * world.choice.length))
     world.update(FRAME)
@@ -167,7 +168,7 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
   const missing = [
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
-    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist'].filter((event) => !coverage.events.has(event)),
+    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
   ]
   assert.deepEqual(missing, [])

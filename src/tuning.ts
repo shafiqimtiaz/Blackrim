@@ -329,7 +329,7 @@ export const tuning = {
   // One breath: what is done in one stroke. It is let out after `still` seconds without a drag, and from `from` kills
   // and near misses it pays their number squared, up to `most`, times `pays`. So two long ones beat one endless one.
   // `tick` is the seconds between two steps of its count, and `shown` how long it stays. All by feel.
-  breath: { still: 0.4, from: 3, most: 12, pays: 3, tick: 0.055, shown: 1.6 },
+  breath: { still: 0.4, from: 3, most: 12, pays: 3, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
   close: { gap: 0.2, charge: 0.125, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long
@@ -341,8 +341,8 @@ export const tuning = {
   collapse: { speed: 8, after: 30 }, // by feel
   restartDelaySeconds: 0.8, // the crash itself, before the replay
   replay: { seconds: 10, pace: 3, skipAfter: 1.6 }, // by feel, pace in cells/s
-  // Runs the log on the phone remembers.
-  runLog: 200,
+  // Runs the log on the phone remembers, and after how many it can be copied.
+  runLog: { kept: 200, offeredFrom: 3 },
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length
   maxFrameSeconds: 0.05,
 }

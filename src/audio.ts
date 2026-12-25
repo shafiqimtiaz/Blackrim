@@ -337,8 +337,6 @@ export class SoundEngine {
   private sounds = new Map<SoundName, AudioBuffer>()
   private heard = new Map<SoundName, number>()
   private voices: number[] = []
-  private kills = 0
-  private lastKill = 0
   private lastMood = 0
 
   constructor(save: Save) {
@@ -383,7 +381,6 @@ export class SoundEngine {
 
   play(events: GameEvent[]) {
     if (this.save.muted || this.context?.state !== 'running') return
-    if (this.context.currentTime - this.lastKill > 2.5) this.kills = 0
     for (const event of events) this.playOne(event)
   }
 
@@ -409,8 +406,13 @@ export class SoundEngine {
         return this.sound('boom', 0.6)
       case 'kill':
         if (isBoss(event.kind)) return this.sound('fanfare', 0.5)
-        this.lastKill = this.context!.currentTime
-        return this.sound('kill', 0.14, killPitch(this.kills++))
+        return this.sound('kill', 0.14, killPitch(event.chain))
+      case 'breath': {
+        // One note for each, climbing as the count does.
+        const { most, tick } = tuning.breath
+        for (let i = 0; i < Math.min(event.count, most); i++) this.sound('kill', 0.12, killPitch(i), i * tick)
+        return
+      }
       case 'boss':
         this.duck()
         return this.sound('horn', 0.5)
@@ -459,14 +461,17 @@ export class SoundEngine {
     gain.setTargetAtTime(1, now + 0.25, 0.4)
   }
 
-  private sound(name: SoundName, volume: number, rate = 1) {
+  /** A sound set for later, `after` seconds on, is part of a tally: none of a crowd to be thinned. */
+  private sound(name: SoundName, volume: number, rate = 1, after: number | null = null) {
     const context = this.context!
     const now = context.currentTime
-    if (now - (this.heard.get(name) ?? -1) < (GAPS[name] ?? 0)) return
     this.voices = this.voices.filter((end) => end > now)
-    // Only the sounds with a gap are ones that come in crowds.
-    if (this.voices.length >= (name in GAPS ? SMALL_VOICES : VOICES)) return
-    this.heard.set(name, now)
+    if (after === null) {
+      if (now - (this.heard.get(name) ?? -1) < (GAPS[name] ?? 0)) return
+      // Only the sounds with a gap are ones that come in crowds.
+      if (this.voices.length >= (name in GAPS ? SMALL_VOICES : VOICES)) return
+      this.heard.set(name, now)
+    }
     let buffer = this.sounds.get(name)
     if (!buffer) {
       const data = renderSound(name)
@@ -481,7 +486,7 @@ export class SoundEngine {
     const gain = context.createGain()
     gain.gain.value = volume
     source.connect(gain).connect(this.master!)
-    source.start()
-    this.voices.push(now + buffer.duration / rate)
+    source.start(now + (after ?? 0))
+    this.voices.push(now + (after ?? 0) + buffer.duration / rate)
   }
 }

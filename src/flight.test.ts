@@ -45,6 +45,7 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
     }
     flight.do((world) => world.update(FRAME))
     if (world.events.some((event) => event.type === 'throwUp')) met.add('overfed')
+    if (world.events.some((event) => event.type === 'breath')) met.add('breath')
     if (world.allies.count) met.add('mutiny')
     if (world.pup?.rest! > 0) met.add('pup')
     if (resting && world.twists.has('lastWord') && world['lastWord'] > 0 && world.bullets.count) met.add('lastWord')
@@ -53,9 +54,9 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   }
 }
 
-const stateOf = ({ player, horizonZ, travel, score, death, enemies, shots, bullets, pickups, obstacles, arsenal, allies, pup, shave, twists }: World) =>
+const stateOf = ({ player, horizonZ, travel, score, death, enemies, shots, bullets, pickups, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath }: World) =>
   structuredClone({
-    player, horizonZ, travel, score, death, levels: arsenal.levels, pup, shave, twists,
+    player, horizonZ, travel, score, death, levels: arsenal.levels, pup, shave, twists, breath, bestBreath,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
@@ -76,7 +77,7 @@ test('the replay ends exactly as the run did, and starts no further back than it
     assert.deepEqual(stateOf(flight.past), stateOf(flight.world))
   }
   assert.ok(long > 5, `only ${long} long runs`)
-  assert.deepEqual([...met].sort(), [...twistKinds].sort())
+  assert.deepEqual([...met].sort(), [...twistKinds, 'breath'].sort())
 })
 
 test('a replay costs nothing, and a rewind goes on from its end', () => {

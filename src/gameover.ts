@@ -56,7 +56,7 @@ export class GameOver {
     element('finalHard').hidden = !world.hard
     write(element('statBest'), String(bestOf(save, world.hard)))
     write(element('statWave'), String(world.waves.wave))
-    write(element('statCombo'), `×${world.bestMultiplier}`)
+    write(element('statBreath'), String(world.bestBreath))
     write(element('statCharacter'), tuning.characters[world.character].name)
     save.goals.slice(0, OPEN).forEach((goal, i) => {
       const { text, amount, reward } = detailsOf(goal)
