@@ -27,7 +27,7 @@ export type Enemy = Point & {
   /** Travel left standing still. */
   frozen: number
   coins: number
-  /** Which herd it came with, and its place in it. */
+  /** Which pack it came with, and its place in it. */
   pack: number
   slot: number
   /** What its attack is up to, and the travel left of that. */
@@ -60,65 +60,73 @@ export function moveEnemy(world: World, enemy: Enemy, travel: number) {
   enemy.age += travel
   enemy.windup = 0
   if (isBoss(enemy.kind)) return moveBoss(world, enemy, enemy.kind, travel)
-  minds[enemy.kind](world, enemy, travel, herdOf(world, enemy))
+  minds[enemy.kind](world, enemy, travel, groupOf(world, enemy))
 }
 
 /** How much of a shot gets through. A bulldozer's blade takes half of whatever meets it head on. */
 export const shotShare = (target: { kind: string; dx?: number; dz?: number }, shot: { dx: number; dz: number }) =>
-  target.kind === 'bulldozer' && shot.dx * target.dx! + shot.dz * target.dz! < -0.7 ? tuning.herds.bladeShare : 1
+  target.kind === 'bulldozer' && shot.dx * target.dx! + shot.dz * target.dz! < -0.7 ? tuning.moves.bladeShare : 1
 
-/** What the members of one herd know about each other, taken once per step. */
-type Herd = {
+/** What the members of one pack know about each other, taken once per step. */
+type Group = {
   count: number
+  /** How many there were the step before. */
+  was: number
   /** The member with the lowest slot. */
   lead: Enemy
   /** One of them is striking. */
   busy: boolean
-  /** Where the middle of a bunched formation is. */
+  /** How many of them are marbles, and where the middle of their bunch is. */
+  bunched: number
   x: number
   z: number
   /** The world's travel until which a bunch that lost one stays scattered. */
   scattered: number
 }
 
-const herdsOf = new WeakMap<World, { travel: number; herds: Map<number, Herd> }>()
+const groupsOf = new WeakMap<World, { travel: number; groups: Map<number, Group> }>()
 
-function herdOf(world: World, enemy: Enemy): Herd {
-  let known = herdsOf.get(world)
-  if (!known) herdsOf.set(world, (known = { travel: -1, herds: new Map() }))
-  if (known.travel !== world.travel || !known.herds.has(enemy.pack)) {
+function groupOf(world: World, enemy: Enemy): Group {
+  let known = groupsOf.get(world)
+  if (!known) groupsOf.set(world, (known = { travel: -1, groups: new Map() }))
+  if (known.travel !== world.travel || !known.groups.has(enemy.pack)) {
     known.travel = world.travel
-    gather(world, known.herds)
+    gather(world, known.groups)
   }
-  return known.herds.get(enemy.pack)!
+  return known.groups.get(enemy.pack)!
 }
 
-function gather(world: World, herds: Map<number, Herd>) {
-  const before = new Map<Herd, number>()
-  for (const herd of herds.values()) {
-    before.set(herd, herd.count)
-    Object.assign(herd, { count: 0, busy: false, x: 0, z: 0 })
+function gather(world: World, groups: Map<number, Group>) {
+  for (const group of groups.values()) {
+    group.was = group.count
+    group.busy = false
+    group.count = group.bunched = group.x = group.z = 0
   }
   for (let i = 0; i < world.enemies.count; i++) {
     const member = world.enemies.items[i]
     if (isBoss(member.kind)) continue
-    let herd = herds.get(member.pack)
-    if (!herd) herds.set(member.pack, (herd = { count: 0, lead: member, busy: false, x: 0, z: 0, scattered: 0 }))
-    if (!herd.count || member.slot < herd.lead.slot) herd.lead = member
-    herd.count++
-    herd.busy ||= member.act === WINDING || member.act === STRIKING
-    const place = ball(member.slot, tuning.enemies[member.kind].spacing)
-    herd.x += member.x - place.x
-    herd.z += member.z + place.back
+    let group = groups.get(member.pack)
+    if (!group) {
+      group = { count: 0, was: 0, lead: member, busy: false, bunched: 0, x: 0, z: 0, scattered: 0 }
+      groups.set(member.pack, group)
+    }
+    if (!group.count || member.slot < group.lead.slot) group.lead = member
+    group.count++
+    group.busy ||= member.act === WINDING || member.act === STRIKING
+    if (member.kind !== 'marble') continue
+    const place = ball(member.slot, tuning.enemies.marble.spacing)
+    group.bunched++
+    group.x += member.x - place.x
+    group.z += member.z + place.back
   }
-  for (const [pack, herd] of herds) {
-    if (!herd.count) {
-      herds.delete(pack)
+  for (const [pack, group] of groups) {
+    if (!group.count) {
+      groups.delete(pack)
       continue
     }
-    herd.x /= herd.count
-    herd.z /= herd.count
-    if (herd.count < (before.get(herd) ?? 0)) herd.scattered = world.travel + tuning.herds.marble.scatterTravel
+    group.x /= group.bunched || 1
+    group.z /= group.bunched || 1
+    if (group.count < group.was) group.scattered = world.travel + tuning.moves.marble.scatterTravel
   }
 }
 
@@ -140,7 +148,7 @@ const straight = (_: World, enemy: Enemy, travel: number) => advance(enemy, enem
  * Returns false while it is still stalking, for the kind to do that in its own way.
  */
 function strike(world: World, enemy: Enemy, travel: number, ready: boolean, straightDown = false) {
-  const { wind, leap, speedX, rest } = tuning.herds.strike[enemy.kind as keyof typeof tuning.herds.strike]
+  const { wind, leap, speedX, rest } = tuning.moves.strike[enemy.kind as keyof typeof tuning.moves.strike]
   if (enemy.act === STALKING) {
     if (!ready) return false
     enemy.act = WINDING
@@ -171,8 +179,8 @@ const distanceTo = (world: World, enemy: Enemy) => Math.hypot(world.player.x - e
 
 /** Holds still through a wind-up, then looses its shots. Returns true while it is winding up. */
 function aim(world: World, enemy: Enemy, travel: number) {
-  const { every, wind, speedX, ring } = tuning.herds.aim[enemy.kind as keyof typeof tuning.herds.aim]
-  const { nearest, farthest } = tuning.herds.sight
+  const { every, wind, speedX, ring } = tuning.moves.aim[enemy.kind as keyof typeof tuning.moves.aim]
+  const { nearest, farthest } = tuning.moves.sight
   const x = world.player.x - enemy.x
   const z = world.player.z - enemy.z
   const distance = Math.hypot(x, z)
@@ -196,10 +204,10 @@ function aim(world: World, enemy: Enemy, travel: number) {
   return true
 }
 
-/** Which side of its herd a member takes. */
+/** Which side of its pack a member takes. */
 const sideOf = (enemy: Enemy) => (enemy.slot % 2 ? -1 : 1)
 
-type Mind = (world: World, enemy: Enemy, travel: number, herd: Herd) => void
+type Mind = (world: World, enemy: Enemy, travel: number, group: Group) => void
 
 /** One way of moving for each kind. Its colour says which sort: see Behaviour in tuning.ts. */
 const minds: Record<CrowdKind, Mind> = {
@@ -209,33 +217,33 @@ const minds: Record<CrowdKind, Mind> = {
   truck: straight,
 
   // The front goes ragged and closes up again.
-  racer: (_, enemy, travel) => surge(enemy, travel, 0.35, 2.2, enemy.slot * 1.9),
+  racer: (_, enemy, travel) => surge(enemy, travel, 0.25, 2.2, enemy.slot * 1.9),
   // The whole diamond glides on the same beat.
   paperplane: (_, enemy, travel) => surge(enemy, travel, 0.45, 3, 0),
 
   hopper: (_, enemy, travel) => {
-    const { rest, leap, wind } = tuning.herds.hopper
+    const { rest, leap, wind } = tuning.moves.hopper
     const phase = (enemy.age + enemy.slot * 0.53) % (rest + leap)
     if (phase >= rest) advance(enemy, (enemy.speedX * (rest + leap)) / leap, travel)
     else if (phase > rest - wind) enemy.windup = 1 - (rest - phase) / wind
   },
 
   bumper: (_, enemy, travel) => {
-    const { charge, scrape, speedX } = tuning.herds.bumper
-    const phase = enemy.age % (charge + scrape)
+    const { charge, rev, speedX } = tuning.moves.bumper
+    const phase = enemy.age % (charge + rev)
     if (phase < charge) advance(enemy, enemy.speedX * speedX, travel)
-    else enemy.windup = (phase - charge) / scrape
+    else enemy.windup = (phase - charge) / rev
   },
 
   pulltrain: (_, enemy, travel) => sway(enemy, enemy.age + enemy.slot, travel, enemy.speedX, 0.7, 1.5),
 
-  marble: (world, enemy, travel, herd) => {
+  marble: (world, enemy, travel, group) => {
     sway(enemy, enemy.age, travel, enemy.speedX, 0.6, 2.2)
     const place = ball(enemy.slot, tuning.enemies.marble.spacing)
-    const open = world.travel < herd.scattered ? tuning.herds.marble.scatter : 1
+    const open = world.travel < group.scattered ? tuning.moves.marble.scatter : 1
     const close = Math.min(1, travel * 4)
-    enemy.x += (herd.x + place.x * open - enemy.x) * close
-    enemy.z += (herd.z - place.back * open - enemy.z) * close
+    enemy.x += (group.x + place.x * open - enemy.x) * close
+    enemy.z += (group.z - place.back * open - enemy.z) * close
   },
 
   pinwheel: (world, enemy, travel) => {
@@ -258,9 +266,9 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.timer = 0.45
   },
 
-  kite: (_, enemy, travel, herd) => {
-    const { lead } = herd
-    if (lead === enemy) return sway(enemy, enemy.age, travel, enemy.speedX, 0.6, 1.8)
+  kite: (_, enemy, travel, group) => {
+    const { lead } = group
+    if (enemy.slot === lead.slot) return sway(enemy, enemy.age, travel, enemy.speedX, 0.6, 1.8)
     const { spacing } = tuning.enemies.kite
     const place = vee(enemy.slot - lead.slot, spacing, spacing * 0.75)
     seek(enemy, lead.x + place.x, lead.z - place.back, enemy.speedX * 2.5 * travel)
@@ -268,24 +276,24 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.dz = lead.dz
   },
 
-  puncher: (world, enemy, travel, herd) => {
+  puncher: (world, enemy, travel, group) => {
     const { player } = world
-    const ready = !herd.busy && distanceTo(world, enemy) < 1.9 && enemy.z < player.z + 0.5
-    if (strike(world, enemy, travel, ready)) return void (herd.busy = true)
+    const ready = !group.busy && distanceTo(world, enemy) < 1.7 && enemy.z < player.z + 0.5
+    if (strike(world, enemy, travel, ready)) return void (group.busy = true)
     // They spread to both sides, the third comes up the middle.
     const side = enemy.slot % 3 === 2 ? 0 : sideOf(enemy)
     seek(enemy, player.x + side * 1.1, player.z - (side ? 0.7 : 1.5), enemy.speedX * travel)
   },
 
-  chatterer: (world, enemy, travel, herd) => {
-    const ready = !herd.busy && enemy.age > 1.5 + enemy.slot * 0.2 && distanceTo(world, enemy) < 2.4
-    if (strike(world, enemy, travel, ready)) return void (herd.busy = true)
+  chatterer: (world, enemy, travel, group) => {
+    const ready = !group.busy && enemy.age > 1.5 + enemy.slot * 0.2 && distanceTo(world, enemy) < 2.4
+    if (strike(world, enemy, travel, ready)) return void (group.busy = true)
     circle(enemy, world.player, 1.3, 1.9, sideOf(enemy) * 0.5, enemy.speedX * 1.6 * travel)
   },
 
-  speedboat: (world, enemy, travel, herd) => {
-    const ready = !herd.busy && enemy.age > 3 && distanceTo(world, enemy) < 2.6
-    if (strike(world, enemy, travel, ready)) return void (herd.busy = true)
+  speedboat: (world, enemy, travel, group) => {
+    const ready = !group.busy && enemy.age > 3 && distanceTo(world, enemy) < 2.6
+    if (strike(world, enemy, travel, ready)) return void (group.busy = true)
     const tight = Math.max(0, enemy.age - 1) * 0.2
     const across = Math.max(1, 1.5 - tight)
     const deep = Math.max(1.5, 2.5 - tight)
@@ -305,11 +313,11 @@ const minds: Record<CrowdKind, Mind> = {
     else advance(enemy, enemy.speedX * 0.3, travel)
   },
 
-  stuntplane: (world, enemy, travel, herd) => {
+  stuntplane: (world, enemy, travel, group) => {
     const off = enemy.x - world.player.x
     const above = world.player.z - enemy.z
-    const ready = !herd.busy && enemy.age > 1 && Math.abs(off) < 0.2 && above > 1.2 && above < 3.2
-    if (strike(world, enemy, travel, ready, true)) return void (herd.busy = true)
+    const ready = !group.busy && enemy.age > 1 && Math.abs(off) < 0.2 && above > 1.2 && above < 3.2
+    if (strike(world, enemy, travel, ready, true)) return void (group.busy = true)
     // Glides back and forth across the player's line, coming a little lower each pass.
     if (Math.abs(off) > 1.4 || !enemy.dx) enemy.dx = off > 0 ? -1 : 1
     enemy.dx = Math.sign(enemy.dx)
@@ -328,7 +336,7 @@ const minds: Record<CrowdKind, Mind> = {
 
   musicbox: (world, enemy, travel) => {
     aim(world, enemy, travel)
-    const { period, surge: share, speedX } = tuning.herds.musicbox
+    const { period, surge: share, speedX } = tuning.moves.musicbox
     const surging = (enemy.age + enemy.slot * 0.4) % period < share
     advance(enemy, enemy.speedX * (surging ? speedX : 0.3), travel)
   },

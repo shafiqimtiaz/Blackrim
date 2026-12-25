@@ -16,7 +16,7 @@ const loose = (slot: number, spacing: number): Place => {
   return { x: ((slot % 3) - 1 + (row % 2) / 2) * spacing, back: row * spacing }
 }
 
-/** Where each member of a herd stands as it comes in, for the kinds that keep a shape. */
+/** Where each member of a pack stands as it comes in, for the kinds that keep a shape. */
 const formations: Partial<Record<CrowdKind, (slot: number, spacing: number, count: number) => Place>> = {
   // A loose wedge that trails behind the first.
   soldier: (slot, spacing) => vee(slot, spacing * 0.45, spacing * 0.9),
@@ -134,7 +134,7 @@ export class Waves {
     const side = random() < 0.5 ? -1 : 1
     const fromSide = crossers.includes(kind) && this.wave >= waves.fromSideWave && random() < waves.fromSideChance
     const reach = kind === 'helicopter' ? side * sideStream.sideOffset : (random() * 2 - 1) * waves.sideSpread
-    const herd = ++this.packs
+    const group = ++this.packs
     const place = formations[kind] ?? loose
     for (let slot = 0; slot < count; slot++) {
       const { x: across, back } = place(slot, spacing, count)
@@ -154,7 +154,7 @@ export class Waves {
         const x = player.x + reach + across * side
         enemy = world.addEnemy(kind, x, player.z - waves.spawnAhead - back, speedX, heading, heading ? 0 : 1)
       }
-      Object.assign(enemy, { pack: herd, slot, coins })
+      Object.assign(enemy, { pack: group, slot, coins })
     }
   }
 

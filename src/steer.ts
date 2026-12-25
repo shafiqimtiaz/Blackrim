@@ -1,4 +1,4 @@
-// The pieces herds are steered with. enemies.ts says which kind uses which.
+// The pieces packs are steered with. enemies.ts says which kind uses which.
 
 type Spot = { x: number; z: number }
 type Mover = Spot & { dx: number; dz: number }

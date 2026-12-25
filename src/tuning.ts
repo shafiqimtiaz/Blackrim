@@ -133,7 +133,7 @@ export const tuning = {
   // Colour tells behaviour, see palette.ts. Speeds are "x". Mass resists being shoved. Weights are by feel.
   enemies: {
     soldier: { behaviour: 'straight', width: 0.38, length: 0.44, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 6], spacing: 0.55, mass: 1, fromWave: 1, weight: 10, worlds: ['bedroom', 'attic'] },
-    racer: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1.1, 1.4], pack: [5, 8], spacing: 0.62, mass: 1.5, fromWave: 2, weight: 5, worlds: ['bedroom', 'kitchen', 'workshop'] },
+    racer: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1, 1.2], pack: [4, 6], spacing: 0.62, mass: 1.5, fromWave: 2, weight: 5, worlds: ['bedroom', 'kitchen', 'workshop'] },
     puncher: { behaviour: 'hunts', width: 0.42, length: 0.62, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 3], spacing: 1.1, mass: 2, fromWave: 2, weight: 4, worlds: ['bedroom'] },
     pulltrain: { behaviour: 'weaves', width: 0.3, length: 0.8, hits: 2, points: 2, speed: [0.7, 0.9], pack: [1, 3], spacing: 0.9, mass: 1, fromWave: 3, weight: 4, worlds: ['bedroom', 'workshop'] },
     steamroller: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [2, 3], spacing: 1, mass: 12, fromWave: 3, weight: 3, worlds: ['kitchen', 'attic'] },
@@ -176,10 +176,10 @@ export const tuning = {
     coins: 10,
   },
   // What each kind does, by feel. Travel is the world's clock in cells, "x" a multiple of its own speed.
-  herds: {
+  moves: {
     // Wind up, dash in a straight line, rest. Every wind-up is at least 0.35 cells of travel.
     strike: {
-      puncher: { wind: 0.55, leap: 0.7, speedX: 3, rest: 1.4 },
+      puncher: { wind: 0.65, leap: 0.6, speedX: 2.4, rest: 1.6 },
       chatterer: { wind: 0.4, leap: 0.7, speedX: 2.6, rest: 1.2 },
       speedboat: { wind: 0.5, leap: 1.3, speedX: 2.5, rest: 1.5 },
       buggy: { wind: 0.4, leap: 0.9, speedX: 2.2, rest: 1 },
@@ -194,11 +194,11 @@ export const tuning = {
     bladeShare: 0.5,
     sight: { nearest: 1.2, farthest: 4 },
     hopper: { rest: 1, leap: 0.45, wind: 0.35 },
-    bumper: { charge: 1.4, scrape: 0.6, speedX: 1.5 },
+    bumper: { charge: 1.4, rev: 0.6, speedX: 1.5 },
     musicbox: { period: 1.3, surge: 0.4, speedX: 2.6 },
     marble: { scatter: 1.9, scatterTravel: 0.6 },
   },
-  homingTurn: 0.9, // by feel: radians per cell travelled, for bats
+  homingTurn: 0.9, // by feel: radians per cell travelled, for whirligigs
   sideStream: { every: 0.24, speedX: 1.7, burst: 1.6, rest: 1.5, sideOffset: 1.5 }, // by feel
   shot: { width: 0.13, length: 0.13, lifeTravel: 5 },
   obstacles: {
