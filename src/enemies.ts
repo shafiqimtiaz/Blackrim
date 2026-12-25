@@ -14,6 +14,9 @@ export type Enemy = Point & {
   age: number
   untilShot: number
   tint: number
+  /** Travel left standing still. */
+  frozen: number
+  coins: number
 }
 
 export function turnTowards(mover: { dx: number; dz: number }, x: number, z: number, most: number) {
@@ -27,8 +30,10 @@ export function turnTowards(mover: { dx: number; dz: number }, x: number, z: num
 
 export function moveEnemy(world: World, enemy: Enemy, travel: number) {
   const { player } = world
-  enemy.age += travel
   enemy.tint -= travel
+  enemy.frozen -= travel
+  if (enemy.frozen > 0) return
+  enemy.age += travel
   if (enemy.kind === 'homing') {
     turnTowards(enemy, player.x - enemy.x, player.z - enemy.z, tuning.homingTurn * travel)
   }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import { tuning } from './tuning.ts'
 import { lineBonus } from './waves.ts'
 import { overlaps, World } from './world.ts'
@@ -40,7 +41,7 @@ test('bullets and enemies move in proportion to player travel, at any finger spe
     run(world, 0.7 / speed, { x: 0, z: -speed })
     const travel = world.travel - before.travel
     assert.ok(travel > 0.3)
-    assert.ok(Math.abs((before.bullet - world.bullets.items[0].z) / travel - tuning.bullet.speedX) < 1e-6)
+    assert.ok(Math.abs((before.bullet - world.bullets.items[0].z) / travel - tuning.bullets.gun.speedX) < 1e-6)
     assert.ok(Math.abs((world.enemies.items[0].z + 5) / world.travel - 0.9) < 1e-6)
   }
 })
@@ -207,4 +208,89 @@ test('lines come 10 to 20 cells apart, and early waves hold only early enemies',
     const length = lines[i] - z
     assert.ok(length > tuning.waves.minLength - 0.2 && length < tuning.waves.maxLength + 0.2, `${length}`)
   })
+})
+
+test('every weapon does more damage than the gun alone', () => {
+  const hitsLanded = (weapons: WeaponKind[]) => {
+    const world = withoutWaves()
+    world['die'] = () => {}
+    world['moveDarkness'] = () => {}
+    weapons.forEach((weapon) => world.arm(weapon))
+    for (const x of [-1, -0.36, 0, 0.36, 1]) world.addEnemy('vehicle', x, -2, 0).hits = 1000
+    for (const x of [-1.3, 1.3]) world.addEnemy('vehicle', x, 0.05, 0).hits = 1000
+    for (let seconds = 0; seconds < 8; seconds += FRAME) {
+      run(world, FRAME, { x: Math.sin(seconds * 3) * 0.5, z: Math.cos(seconds * 3) })
+    }
+    return 7000 - world.enemies.items.slice(0, 7).reduce((sum, enemy) => sum + enemy.hits, 0)
+  }
+  const gunOnly = hitsLanded([])
+  for (const weapon of weaponKinds) assert.ok(hitsLanded([weapon]) > gunOnly, weapon)
+})
+
+test('weapons stack without a cap', () => {
+  const world = withoutWaves()
+  for (let i = 0; i < 30; i++) for (const weapon of weaponKinds) world.arm(weapon)
+  run(world, 3, { x: 0, z: -1 })
+  assert.equal(world.arsenal.levels.twin, 30)
+  assert.ok(world.bullets.count <= world.bullets.items.length)
+})
+
+test('ice holds an enemy still for its freeze time', () => {
+  const world = withoutWaves()
+  world.addEnemy('vehicle', 0, -1.5, 0.5)
+  world.launch('ice', 0, -0.5, 0)
+  while (world.enemies.items[0].frozen <= 0) run(world, FRAME, { x: 0, z: 1 })
+  const { z } = world.enemies.items[0]
+  run(world, 1, { x: 0, z: 1 })
+  assert.equal(world.enemies.items[0].z, z)
+})
+
+test('a beam passes through and hits each enemy once', () => {
+  const world = withoutWaves()
+  world.arsenal.update = () => {}
+  for (const z of [-1, -1.6]) world.addEnemy('vehicle', 0, z, 0)
+  world.launch('beam', 0, -0.3, 0)
+  run(world, 0.6, { x: 0, z: 1 })
+  const { hits } = tuning.enemies.vehicle
+  assert.deepEqual(world.enemies.items.slice(0, 2).map((e) => e.hits), [hits - 2, hits - 2])
+})
+
+test('a rocket hurts everything near where it lands', () => {
+  const world = withoutWaves()
+  world.arsenal.update = () => {}
+  for (const x of [-0.6, 0, 0.6, 2.5]) world.addEnemy('soldier', x, -1.5, 0)
+  world.launch('rocket', 0, -0.5, 0)
+  run(world, 0.6, { x: 0, z: 1 })
+  assert.equal(world.enemies.count, 1)
+})
+
+test('carriers drop coins and a weapon, which the player picks up', () => {
+  const world = withoutWaves()
+  world.addEnemy('coinCarrier', 0, -1.5, 0).coins = 4
+  world.addEnemy('weaponCarrier', 0, -2.5, 0)
+  run(world, 4, { x: 0, z: -1 })
+  assert.equal(world.events.filter((event) => event.type === 'coin').length, 4)
+  assert.equal(world.events.filter((event) => event.type === 'weapon').length, 1)
+})
+
+test('a weapon carrier comes at least every second wave, coins every wave', () => {
+  const world = new World()
+  world['die'] = () => {}
+  const seen = new Map<number, { weapons: number; coins: number }>()
+  const plan = world.waves['planCarriers'].bind(world.waves)
+  world.waves['planCarriers'] = (w: World) => {
+    world.waves['carriers'].length = 0
+    plan(w)
+    const carriers = world.waves['carriers']
+    seen.set(world.waves.wave, {
+      weapons: carriers.filter((carrier) => carrier.kind === 'weaponCarrier').length,
+      coins: carriers.reduce((sum, carrier) => sum + carrier.coins, 0),
+    })
+  }
+  while (world.waves.wave < 12) run(world, 1, { x: 0, z: -5 })
+  for (let wave = 1; wave < 12; wave++) {
+    const { coins } = seen.get(wave)!
+    assert.ok(coins >= tuning.coins.minPerWave && coins <= tuning.coins.maxPerWave)
+    assert.ok(seen.get(wave)!.weapons + seen.get(wave + 1)!.weapons >= 1)
+  }
 })

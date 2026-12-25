@@ -1,3 +1,4 @@
+import { save, store } from './save.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
 import { World } from './world.ts'
@@ -8,6 +9,7 @@ const message = element('message')
 const reason = element('reason')
 const prompt = element('prompt')
 const banner = element('banner')
+const coins = element('coins')
 
 let world = new World()
 const view = new View(element('game') as HTMLCanvasElement, world)
@@ -49,6 +51,7 @@ function show(target: HTMLElement, text: string) {
 }
 function showStatus() {
   show(score, String(world.score))
+  show(coins, String(save.coins))
   message.hidden = world.started && !world.death
   if (message.hidden) return
   show(reason, { none: 'Drag to run', enemy: 'You were hit', darkness: 'The dark caught you' }[world.death ?? 'none'])
@@ -63,6 +66,11 @@ function announce(title: string, detail: string) {
 function handleEvents() {
   for (const event of world.events) {
     if (event.type === 'wave') announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
+    if (event.type === 'weapon') announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
+    if (event.type === 'coin') {
+      save.coins++
+      store()
+    }
   }
   world.events.length = 0
 }

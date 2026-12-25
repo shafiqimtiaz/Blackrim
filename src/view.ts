@@ -3,17 +3,21 @@ import {
   HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   Object3D, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer,
 } from 'three'
+import { type BulletKind, bulletKinds } from './arsenal.ts'
 import { type EnemyKind, enemyKinds } from './enemies.ts'
-import { box, enemyColor, enemyModel, obstacleModels, palette, playerModel } from './models.ts'
+import {
+  box, bulletColor, bulletModel, enemyColor, enemyModel, guardModel, helperModel, obstacleModels,
+  palette, pickupModels, playerModel,
+} from './models.ts'
 import type { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
-import type { Obstacle, Piece, World } from './world.ts'
+import type { Obstacle, Pickup, Piece, World } from './world.ts'
 
 const pieceColor = Object.fromEntries(
   Object.entries({
     ...enemyColor,
+    ...bulletColor,
     player: palette.player,
-    bullet: palette.ink,
     shot: palette.shoots,
     obstacle: palette.obstacle,
   }).map(([from, color]) => [from, new Color(color)]),
@@ -21,6 +25,8 @@ const pieceColor = Object.fromEntries(
 // Instance colours multiply the model's own, so above 1 brightens it.
 const plain = new Color(1, 1, 1)
 const struck = new Color(2.6, 2.6, 2.6)
+const iced = new Color(0.5, 1.2, 2)
+const COMPANIONS = 40
 const MARK_SPACING = 1.5
 const MARK_REACH = 6
 const SPIKES = 26
@@ -40,7 +46,10 @@ export class View {
   private runner = new Group()
   private feet: Mesh[] = []
   private key: Mesh
-  private bullets: InstancedMesh
+  private bullets: Record<BulletKind, InstancedMesh>
+  private pickups: Record<Pickup['kind'], InstancedMesh>
+  private guards: InstancedMesh
+  private helpers: InstancedMesh
   private enemies: Record<EnemyKind, InstancedMesh>
   private obstacles: Record<Obstacle['kind'], InstancedMesh>
   private shots: InstancedMesh
@@ -97,12 +106,15 @@ export class View {
       new MeshLambertMaterial({ color: palette.shoots }),
       world.shots,
     )
-    const { bullet } = tuning
-    this.bullets = this.instanced(
-      box(bullet.width, bullet.width, bullet.length),
-      new MeshLambertMaterial({ color: palette.ink }),
-      world.bullets,
-    )
+    this.bullets = Object.fromEntries(
+      bulletKinds.map((kind) => [kind, this.instanced(bulletModel(kind), painted, world.bullets)]),
+    ) as unknown as Record<BulletKind, InstancedMesh>
+    this.pickups = {
+      coin: this.instanced(pickupModels.coin, painted, world.pickups),
+      weapon: this.instanced(pickupModels.weapon, painted, world.pickups),
+    }
+    this.guards = this.instanced(guardModel, painted, COMPANIONS)
+    this.helpers = this.instanced(helperModel, painted, COMPANIONS)
     this.debris = this.instanced(box(1, 1, 1), new MeshLambertMaterial(), world.debris)
 
     const shade = new MeshBasicMaterial({ color: palette.darkness, fog: false })
@@ -160,10 +172,24 @@ export class View {
     this.key.rotation.y = -travel * 5
     this.feet.forEach((foot, i) => (foot.position.z = Math.sin(travel * 9 + i * Math.PI) * 0.16))
 
-    this.place(this.bullets, world.bullets, (bullet) => {
+    this.placeByKind(this.bullets, world.bullets, (bullet) => {
       this.dummy.position.set(bullet.x, 0.22, bullet.z)
+      this.dummy.rotation.set(0, Math.atan2(bullet.dx, bullet.dz), 0)
     })
-    this.place(this.shots, world.shots, (shot) => {
+    this.placeByKind(this.pickups, world.pickups, (pickup) => {
+      this.dummy.position.set(pickup.x, 0.05 + Math.sin(travel * 4 + pickup.x * 9) * 0.04, pickup.z)
+      this.dummy.rotation.set(0, travel * 2.5 + pickup.x * 9, 0)
+    })
+    const { guards, helpers } = world.arsenal
+    this.place(this.guards, guards, guards.length, (guard) => {
+      this.dummy.position.set(guard.x, 0, guard.z)
+      this.dummy.rotation.set(0, travel * 6, 0)
+    })
+    this.place(this.helpers, helpers, helpers.length, (helper) => {
+      this.dummy.position.set(helper.x, 0, helper.z)
+      this.dummy.scale.setScalar(helper.respawnIn > 0 ? 0 : 1)
+    })
+    this.place(this.shots, world.shots.items, world.shots.count, (shot) => {
       this.dummy.position.set(shot.x, 0.24, shot.z)
     })
     this.placeByKind(this.enemies, world.enemies, (enemy) => {
@@ -177,7 +203,7 @@ export class View {
       this.dummy.rotation.set(0, 0, 0)
       this.dummy.scale.set(width, 1, length)
     })
-    this.place(this.debris, world.debris, (piece, i) => {
+    this.place(this.debris, world.debris.items, world.debris.count, (piece, i) => {
       this.dummy.position.set(piece.x, piece.y, piece.z)
       this.dummy.rotation.set(piece.life * piece.vz * 6, piece.life * 5, piece.life * piece.vx * 6)
       this.dummy.scale.setScalar(piece.size * Math.min(1, piece.life))
@@ -203,9 +229,10 @@ export class View {
   private instanced(
     geometry: BufferGeometry,
     material: MeshLambertMaterial,
-    pool: Pool<unknown>,
+    room: Pool<unknown> | number,
   ) {
-    const mesh = new InstancedMesh(geometry, material, pool.items.length)
+    const capacity = typeof room === 'number' ? room : room.items.length
+    const mesh = new InstancedMesh(geometry, material, capacity)
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     mesh.frustumCulled = false
     mesh.castShadow = true
@@ -216,19 +243,19 @@ export class View {
     return mesh
   }
 
-  private place<T>(mesh: InstancedMesh, pool: Pool<T>, pose: (item: T, index: number) => void) {
+  private place<T>(mesh: InstancedMesh, items: T[], count: number, pose: (item: T, index: number) => void) {
     this.dummy.rotation.set(0, 0, 0)
     this.dummy.scale.setScalar(1)
-    for (let i = 0; i < pool.count; i++) {
-      pose(pool.items[i], i)
+    mesh.count = Math.min(count, mesh.instanceMatrix.count)
+    for (let i = 0; i < mesh.count; i++) {
+      pose(items[i], i)
       this.dummy.updateMatrix()
       mesh.setMatrixAt(i, this.dummy.matrix)
     }
-    mesh.count = pool.count
     mesh.instanceMatrix.needsUpdate = true
   }
 
-  private placeByKind<Kind extends string, T extends { kind: Kind; tint: number }>(
+  private placeByKind<Kind extends string, T extends { kind: Kind; tint?: number; frozen?: number }>(
     meshes: Record<Kind, InstancedMesh>,
     pool: Pool<T>,
     pose: (item: T) => void,
@@ -241,7 +268,7 @@ export class View {
       pose(item)
       this.dummy.updateMatrix()
       mesh.setMatrixAt(mesh.count, this.dummy.matrix)
-      mesh.setColorAt(mesh.count, item.tint > 0 ? struck : plain)
+      mesh.setColorAt(mesh.count, (item.tint ?? 0) > 0 ? struck : (item.frozen ?? 0) > 0 ? iced : plain)
       mesh.count++
     }
     for (const kind in meshes) {

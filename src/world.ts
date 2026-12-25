@@ -1,3 +1,4 @@
+import { Arsenal, type Bullet, type BulletKind, moveBullet, type WeaponKind, weaponKinds } from './arsenal.ts'
 import { type Enemy, type EnemyKind, moveEnemy } from './enemies.ts'
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
@@ -8,7 +9,11 @@ export type Point = { x: number; z: number }
 type Size = { width: number; length: number }
 export type Shot = Point & { vx: number; vz: number; life: number }
 export type Obstacle = Point & { kind: 'rock' | 'wall'; hits: number; tint: number }
-export type GameEvent = { type: 'wave'; wave: number; bonus: number }
+export type Pickup = Point & { kind: 'coin' | 'weapon' }
+export type GameEvent =
+  | { type: 'wave'; wave: number; bonus: number }
+  | { type: 'coin' }
+  | { type: 'weapon'; weapon: WeaponKind }
 export type Piece = Point & {
   y: number
   vx: number
@@ -16,7 +21,7 @@ export type Piece = Point & {
   vz: number
   life: number
   size: number
-  from: 'player' | 'bullet' | 'shot' | 'obstacle' | EnemyKind
+  from: 'player' | BulletKind | 'shot' | 'obstacle' | EnemyKind
 }
 
 export function overlaps(a: Point, aSize: Size, b: Point, bSize: Size): boolean {
@@ -28,9 +33,12 @@ export function overlaps(a: Point, aSize: Size, b: Point, bSize: Size): boolean 
 
 export class World {
   player: Point = { x: 0, z: 0 }
-  bullets = new Pool<Point>(64, () => ({ x: 0, z: 0 }))
+  arsenal = new Arsenal()
+  bullets = new Pool<Bullet>(600, () => ({ kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, struck: [] }))
+  pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'basic', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, age: 0, untilShot: 0, tint: 0,
+    frozen: 0, coins: 0,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0 }))
   obstacles = new Pool<Obstacle>(24, () => ({ kind: 'rock', x: 0, z: 0, hits: 0, tint: 0 }))
@@ -48,7 +56,6 @@ export class World {
   death: 'enemy' | 'darkness' | null = null
 
   private pending: Point = { x: 0, z: 0 }
-  private untilShot = 0
   readonly random: () => number
 
   constructor(random: () => number = Math.random) {
@@ -95,14 +102,21 @@ export class World {
     const { toughFromWave, toughStep } = tuning.waves
     const { hits } = tuning.enemies[kind]
     const extra = Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep
-    Object.assign(this.enemies.spawn(), {
-      kind, x, z, dx, dz, speedX, age: 0, untilShot: 0.5, tint: 0,
+    return Object.assign(this.enemies.spawn(), {
+      kind, x, z, dx, dz, speedX, age: 0, untilShot: 0.5, tint: 0, frozen: 0, coins: 0,
       hits: hits === 1 ? 1 : Math.round(hits * (1 + extra)),
     })
   }
 
   shoot(from: Point, vx: number, vz: number) {
     Object.assign(this.shots.spawn(), { x: from.x, z: from.z, vx, vz, life: tuning.shot.lifeTravel })
+  }
+
+  /** Angle 0 is up the screen, positive is right. */
+  launch(kind: BulletKind, x: number, z: number, angle: number) {
+    const bullet = this.bullets.spawn()
+    Object.assign(bullet, { kind, x, z, dx: Math.sin(angle), dz: -Math.cos(angle), life: tuning.bullets[kind].life })
+    bullet.struck.length = 0
   }
 
   /** Slides along whatever is in the way. Time still runs while pushing, so walls can be shot down. */
@@ -121,11 +135,8 @@ export class World {
   private runWorld(travel: number) {
     this.travel += travel
     this.waves.update(this)
-    this.fire(travel)
-    this.bullets.filter((bullet) => {
-      bullet.z -= tuning.bullet.speedX * travel
-      return bullet.z > this.player.z - tuning.bullet.range
-    })
+    this.arsenal.update(this, travel)
+    this.bullets.filter((bullet) => moveBullet(this, bullet, travel))
     this.enemies.filter((enemy) => {
       moveEnemy(this, enemy, travel)
       return enemy.z < this.darknessZ && Math.abs(enemy.x - this.player.x) < tuning.waves.leaveSideways
@@ -143,6 +154,7 @@ export class World {
       return false
     })
     this.moveDebris(travel)
+    this.collect(travel)
     this.landBullets()
     const hit =
       this.enemies.some((enemy) => overlaps(this.player, tuning.player, enemy, tuning.enemies[enemy.kind])) ||
@@ -158,39 +170,84 @@ export class World {
     if (this.darknessZ < this.player.z + tuning.player.length / 2) this.die('darkness')
   }
 
-  private fire(travel: number) {
-    this.untilShot -= travel
-    if (this.untilShot > 0) return
-    this.untilShot += tuning.bullet.everyTravel
-    const bullet = this.bullets.spawn()
-    bullet.x = this.player.x
-    bullet.z = this.player.z - tuning.player.length / 2
-  }
-
-  private landBullets() {
-    this.bullets.filter((bullet) => {
-      const target =
-        this.enemies.find((enemy) => overlaps(bullet, tuning.bullet, enemy, tuning.enemies[enemy.kind])) ??
-        this.obstacleAt(bullet, tuning.bullet)
-      if (!target) return true
-      this.burst(bullet, 'bullet', tuning.debris.bulletPieces)
-      this.damage(target)
+  private collect(travel: number) {
+    const { magnet, magnetSpeedX } = tuning.pickup
+    this.pickups.filter((pickup) => {
+      const x = this.player.x - pickup.x
+      const z = this.player.z - pickup.z
+      const distance = Math.hypot(x, z)
+      if (distance < magnet && distance > 0) {
+        const pull = Math.min(1, (magnetSpeedX * travel) / distance)
+        pickup.x += x * pull
+        pickup.z += z * pull
+      }
+      if (!overlaps(this.player, tuning.player, pickup, tuning.pickup)) return pickup.z < this.darknessZ
+      if (pickup.kind === 'coin') this.events.push({ type: 'coin' })
+      else this.arm(weaponKinds[Math.floor(this.random() * weaponKinds.length)])
       return false
     })
   }
 
-  private damage(target: Enemy | Obstacle) {
-    target.hits--
+  arm(weapon: WeaponKind) {
+    this.arsenal.add(weapon, this.player)
+    this.events.push({ type: 'weapon', weapon })
+  }
+
+  private landBullets() {
+    this.bullets.filter((bullet) => {
+      const stats = tuning.bullets[bullet.kind]
+      const target =
+        this.enemies.find(
+          (enemy) =>
+            overlaps(bullet, stats, enemy, tuning.enemies[enemy.kind]) &&
+            !(stats.pierce && bullet.struck.includes(enemy)),
+        ) ?? this.obstacleAt(bullet, stats)
+      if (!target) return true
+      this.burst(bullet, bullet.kind, tuning.debris.bulletPieces)
+      if ('frozen' in target && stats.freeze) target.frozen = stats.freeze
+      if (stats.splash) this.explode(bullet, stats.splash, stats.damage)
+      else this.damage(target, stats.damage)
+      if (!stats.pierce || !('frozen' in target)) return false
+      bullet.struck.push(target)
+      return true
+    })
+  }
+
+  private explode(at: Point, radius: number, damage: number) {
+    const reach = { width: radius * 2, length: radius * 2 }
+    const point = { x: at.x, z: at.z }
+    this.burst(point, 'rocket', tuning.debris.enemyMinPieces)
+    for (let i = this.enemies.count - 1; i >= 0; i--) {
+      const enemy = this.enemies.items[i]
+      if (overlaps(point, reach, enemy, tuning.enemies[enemy.kind])) this.damage(enemy, damage)
+    }
+    for (let i = this.obstacles.count - 1; i >= 0; i--) {
+      const obstacle = this.obstacles.items[i]
+      if (overlaps(point, reach, obstacle, tuning.obstacles[obstacle.kind])) this.damage(obstacle, damage)
+    }
+  }
+
+  damage(target: Enemy | Obstacle, amount: number) {
+    target.hits -= amount
     target.tint = tuning.hitTintTravel
     if (target.hits > 0) return
     if (target.kind === 'rock' || target.kind === 'wall') {
       this.obstacles.remove(target as Obstacle)
       this.burst(target, 'obstacle', this.enemyPieces())
-    } else {
-      this.enemies.remove(target as Enemy)
-      this.score += tuning.enemies[target.kind].points
-      this.burst(target, target.kind, this.enemyPieces())
+      return
     }
+    const enemy = target as Enemy
+    this.enemies.remove(enemy)
+    this.score += tuning.enemies[enemy.kind].points
+    this.burst(enemy, enemy.kind, this.enemyPieces())
+    if (enemy.kind === 'weaponCarrier') this.drop('weapon', enemy)
+    for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
+  }
+
+  private drop(kind: Pickup['kind'], at: Point, scatter = 0) {
+    const x = at.x + (this.random() * 2 - 1) * scatter
+    const z = at.z + (this.random() * 2 - 1) * scatter
+    Object.assign(this.pickups.spawn(), { kind, x, z })
   }
 
   private enemyPieces() {
@@ -198,7 +255,7 @@ export class World {
     return enemyMinPieces + Math.floor(this.random() * (enemyMaxPieces - enemyMinPieces + 1))
   }
 
-  private burst(at: Point, from: Piece['from'], count: number) {
+  burst(at: Point, from: Piece['from'], count: number) {
     const { speedX, lifeTravel } = tuning.debris
     for (let i = 0; i < count; i++) {
       const piece = this.debris.spawn()

@@ -3,10 +3,12 @@ import {
   IcosahedronGeometry, OctahedronGeometry, TorusGeometry,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { BulletKind } from './arsenal.ts'
 import type { EnemyKind } from './enemies.ts'
 import { tuning } from './tuning.ts'
 
-// Colour tells you behaviour. Coral comes straight, magenta hunts you, blue shoots, green weaves.
+// Colour tells you behaviour. Coral comes straight, magenta hunts you, blue shoots, green weaves,
+// gold drops coins, violet drops a weapon.
 export const palette = {
   floor: 0xe8e4db,
   mark: 0xcbc5b8,
@@ -21,6 +23,9 @@ export const palette = {
   shoots: 0x3b62c4,
   weaves: 0x4f9e3a,
   obstacle: 0x9a958a,
+  coins: 0xf0b429,
+  weapon: 0x7a4fd0,
+  ice: 0x58b7e8,
 }
 
 export const enemyColor: Record<EnemyKind, number> = {
@@ -30,6 +35,18 @@ export const enemyColor: Record<EnemyKind, number> = {
   soldier: palette.shoots,
   turret: palette.shoots,
   zigzag: palette.weaves,
+  coinCarrier: palette.coins,
+  weaponCarrier: palette.weapon,
+}
+
+export const bulletColor: Record<BulletKind, number> = {
+  gun: palette.ink,
+  homing: palette.ink,
+  rocket: palette.ink,
+  ice: palette.ice,
+  beam: palette.line,
+  missile: palette.ink,
+  mine: palette.ink,
 }
 
 export const box = (width: number, height: number, length: number) => new BoxGeometry(width, height, length)
@@ -50,6 +67,8 @@ export function part(geometry: BufferGeometry, color: number, x = 0, y = 0, z = 
 
 const { ink } = palette
 const spike = (size: number, height: number) => new ConeGeometry(size, height, 4)
+
+const coin = () => new CylinderGeometry(0.13, 0.13, 0.05, 8)
 
 // Models face +z, towards the player.
 export function enemyModel(kind: EnemyKind): BufferGeometry {
@@ -89,6 +108,18 @@ export function enemyModel(kind: EnemyKind): BufferGeometry {
         part(new CylinderGeometry(width * 0.3, width * 0.4, 0.22, 6), color, 0, 0.3, 0),
         part(box(0.12, 0.12, width * 0.8), color, 0, 0.32, width * 0.35),
       ])
+    case 'coinCarrier':
+      return mergeGeometries([
+        part(box(width * 0.85, 0.26, length * 0.8), color, 0, 0.2, 0),
+        part(coin(), color, 0, 0.4, 0),
+        part(box(0.22, 0.05, 0.03), ink, 0, 0.24, length * 0.41),
+      ])
+    case 'weaponCarrier':
+      return mergeGeometries([
+        part(box(width * 0.85, 0.24, length * 0.8), color, 0, 0.18, 0),
+        part(box(0.26, 0.18, 0.26), palette.playerTrim, 0, 0.4, -0.02),
+        part(box(0.26, 0.05, 0.03), ink, 0, 0.22, length * 0.41),
+      ])
     case 'zigzag':
       return mergeGeometries([
         part(new OctahedronGeometry(width * 0.55), color, 0, 0.22, 0),
@@ -120,3 +151,36 @@ export const obstacleModels = {
   rock: part(new IcosahedronGeometry(0.5).scale(1.15, 1, 1.1), palette.obstacle, 0, 0.2, 0),
   wall: part(box(1, 0.5, 1), palette.obstacle, 0, 0.25, 0),
 }
+
+export const pickupModels = {
+  coin: part(coin().rotateX(Math.PI / 2), palette.coins, 0, 0.2, 0),
+  weapon: mergeGeometries([
+    part(box(0.32, 0.26, 0.32), palette.weapon, 0, 0.2, 0),
+    part(box(0.1, 0.28, 0.34), palette.playerTrim, 0, 0.2, 0),
+    part(box(0.34, 0.28, 0.1), palette.playerTrim, 0, 0.2, 0),
+  ]),
+}
+
+export function bulletModel(kind: BulletKind) {
+  const { width, length } = tuning.bullets[kind]
+  const color = bulletColor[kind]
+  if (kind === 'mine') {
+    return mergeGeometries([
+      part(new CylinderGeometry(width * 0.5, width * 0.6, 0.12, 6), color, 0, -0.14, 0),
+      part(box(0.07, 0.06, 0.07), palette.playerTrim, 0, -0.05, 0),
+    ])
+  }
+  if (kind === 'rocket' || kind === 'missile') {
+    return mergeGeometries([
+      part(box(width, width, length * 0.7), color, 0, 0, -length * 0.1),
+      part(spike(width * 0.7, length * 0.4).rotateX(Math.PI / 2), palette.playerTrim, 0, 0, length * 0.42),
+    ])
+  }
+  return part(box(width, width, length), color)
+}
+
+export const guardModel = part(new IcosahedronGeometry(tuning.guard.width * 0.6), palette.player, 0, 0.24, 0)
+export const helperModel = mergeGeometries([
+  part(box(tuning.helper.width, 0.18, tuning.helper.length), palette.player, 0, 0.18, 0),
+  part(box(tuning.helper.width * 0.7, 0.12, 0.1), palette.playerTrim, 0, 0.24, -tuning.helper.length * 0.5),
+])

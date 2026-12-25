@@ -12,6 +12,8 @@ export class Waves {
   wave = 0
   lineZ = -tuning.waves.firstLineAhead
   private nextSpawnZ = -Infinity
+  private lastWeaponWave = -1
+  private carriers: { kind: 'coinCarrier' | 'weaponCarrier'; coins: number }[] = []
 
   update(world: World) {
     const { waves } = tuning
@@ -22,12 +24,26 @@ export class Waves {
       const bonus = lineBonus(this.wave)
       world.score += bonus
       world.events.push({ type: 'wave', wave: this.wave, bonus })
+      this.planCarriers(world)
     }
     if (world.player.z > this.nextSpawnZ) return
     this.nextSpawnZ = world.player.z - Math.max(waves.minGap, waves.startGap - this.wave * waves.gapStep)
     const { obstacles } = tuning
     if (this.wave >= obstacles.fromWave && world.random() < obstacles.chance) this.spawnObstacle(world)
-    this.spawnPack(world, this.pickKind(world))
+    for (let i = 0; i <= this.wave / waves.extraPackEvery; i++) this.spawnPack(world, this.pickKind(world))
+    const carrier = this.carriers.pop()
+    if (carrier) this.spawnPack(world, carrier.kind, carrier.coins)
+  }
+
+  private planCarriers(world: World) {
+    const { coins, weaponChance } = tuning
+    let left = coins.minPerWave + Math.floor(world.random() * (coins.maxPerWave - coins.minPerWave + 1))
+    for (; left > 0; left -= coins.perCarrier) {
+      this.carriers.unshift({ kind: 'coinCarrier', coins: Math.min(left, coins.perCarrier) })
+    }
+    if (this.wave - this.lastWeaponWave < 2 && world.random() >= weaponChance) return
+    this.lastWeaponWave = this.wave
+    this.carriers.push({ kind: 'weaponCarrier', coins: 0 })
   }
 
   private pickKind(world: World): EnemyKind {
@@ -36,12 +52,13 @@ export class Waves {
     return open.find((kind) => (roll -= tuning.enemies[kind].weight) < 0) ?? 'basic'
   }
 
-  private spawnPack(world: World, kind: EnemyKind) {
+  private spawnPack(world: World, kind: EnemyKind, coins = 0) {
     const { waves, turretShot } = tuning
     const { random, player } = world
     const { pack, speed, spacing } = tuning.enemies[kind]
     const count = pack[0] + Math.floor(random() * (pack[1] - pack[0] + 1))
-    const speedX = speed[0] + random() * (speed[1] - speed[0])
+    const faster = 1 + this.wave * waves.fasterStep
+    const speedX = (speed[0] + random() * (speed[1] - speed[0])) * faster
     const side = random() < 0.5 ? -1 : 1
     const fromSide =
       kind === 'basic' && this.wave >= waves.fromSideWave && random() < waves.fromSideChance
@@ -56,7 +73,7 @@ export class Waves {
       } else {
         const heading = kind === 'turret' ? -side : 0
         const z = player.z - waves.spawnAhead - row * spacing
-        world.addEnemy(kind, player.x + reach + across, z, speedX, heading, heading ? 0 : 1)
+        world.addEnemy(kind, player.x + reach + across, z, speedX, heading, heading ? 0 : 1).coins = coins
       }
     }
   }
