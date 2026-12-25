@@ -142,7 +142,7 @@ test('the metronome moves in ticks and strikes aimed bursts on the beat', () => 
   assert.ok(gap * 2 > tuning.characters.needle.width + tuning.shot.width)
 })
 
-test('every boss can be beaten by the robot with two weapons in under 40 seconds or so', () => {
+test('every boss can be beaten by the needle with two weapons in under 40 seconds or so', () => {
   for (const kind of bossKinds) {
     const world = new World(() => 0.4)
     world.waves.update = () => {}
