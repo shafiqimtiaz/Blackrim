@@ -53,7 +53,7 @@ export class Waves {
 
   private packs = 0
   private bosses = 0
-  private coming: { boss: BossKind; travel: number } | null = null
+  coming: { boss: BossKind; travel: number } | null = null
 
   update(world: World, travel: number) {
     const { waves } = tuning
@@ -89,7 +89,7 @@ export class Waves {
       const { x, z } = player
       world.addEnemy(boss, x, z - returnsBeyond + 0.2, tuning.bosses[boss].speedX).coins = coins
       this.coming = null
-    } else if (this.bosses === borders.length && player.z <= (borders.at(-1) ?? 0) - tuning.region.bossAfter && !world.collapsing) {
+    } else if (this.bosses === borders.length && player.z <= (borders.at(-1) ?? 0) - tuning.region.bossAfter && !world.collapsing && !world.rush) {
       const here = world.regionAt(player.z)
       const boss = bossKinds.find((kind) => tuning.bosses[kind].world === here)!
       this.bosses++

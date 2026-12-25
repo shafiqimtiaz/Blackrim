@@ -220,10 +220,22 @@ buzz chains start over with each breath. While the ship moves nothing extra show
 The last 200 runs are logged on the phone (`save.log`) and go nowhere by themselves. From the third on, "Copy run log" at
 the foot of the start screen copies them as lines of text.
 
+## Risky gates
+
+Now and then a tall ring drifts in well to one side of the player's line, pale and orange with a hand of cards turning
+in it: an extra pick. Flying past costs nothing. Fly through and for 8 s the world runs on at 1.3 cells a second whether
+the finger moves or not, faster drags still faster. Come out alive and the pick opens at once. Inside, a Full Stop still
+works and holds the rush's clock, other picks wait, the breath is not let out and no boss is called.
+
+A first gate is due 25 cells into a run, each next one 20 to 60 cells after the last. A due one waits for a fair place:
+no boss or fork about, a little past a border and short of the next boss line. With the waits that comes to about one
+in 50 cells. The rules are in `gates.ts`, the numbers in `tuning.ts`. The pace counts into `stride`, so the replay
+rides the rush too.
+
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `journey.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `paths.ts`, `dares.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `journey.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `paths.ts`, `gates.ts`, `dares.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.

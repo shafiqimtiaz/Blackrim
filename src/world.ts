@@ -4,6 +4,7 @@ import {
 import { type BossKind, leapHeight } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import { crossFork, type Fork, openFork } from './journey.ts'
+import { type Gate, rushTravel, updateGate } from './gates.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
@@ -67,7 +68,8 @@ export type GameEvent =
   | { type: 'passed' }
   /** The captain fell, and its pack with it. */
   | { type: 'rout' }
-  /** A risky gate was come through. */
+  /** A risky gate was flown into, and later come out of alive. */
+  | { type: 'gate' }
   | { type: 'prize' }
   | { type: 'death'; cause: Death }
   | { type: 'start' }
@@ -130,6 +132,11 @@ export class World {
   route: WorldKind[]
   /** The ways on, from when a boss falls until the player crosses its border. */
   fork: Fork | null = null
+  /** The risky gate adrift, and the forward cells at which the next is due. */
+  gate: Gate | null = null
+  gateDue: number | null = null
+  /** Seconds left of a gate's rush, in which time runs on without the finger. */
+  rush = 0
   /** Where each region gave way to the next. The last one gives way to the collapse. */
   borders: number[] = []
   /** Seconds lasted in the collapse. */
@@ -288,13 +295,14 @@ export class World {
       this.pending = { x: 0, z: 0 }
       return
     }
-    // A pick, or time stopped, is breath held: only a world that could run counts the standing still.
-    if (this.stopTravel <= 0 && (this.still += seconds) >= tuning.breath.still) this.endBreath()
+    // A pick, time stopped or a rush is breath held: only a world that could stand counts the standing still.
+    if (this.stopTravel <= 0 && this.rush <= 0 && (this.still += seconds) >= tuning.breath.still) this.endBreath()
 
     const { settleSeconds, maxSpeed } = tuning.player
     const reach = maxSpeed * settleSeconds
     const wanted = Math.hypot(this.pending.x, this.pending.z)
-    if (wanted) this.safeSeconds -= seconds
+    const pushed = rushTravel(this, seconds)
+    if (wanted || pushed) this.safeSeconds -= seconds
     if (wanted > reach) {
       this.pending.x *= reach / wanted
       this.pending.z *= reach / wanted
@@ -307,29 +315,41 @@ export class World {
 
     this.velocity = { x: moveX / seconds, z: moveZ / seconds }
     const travel = Math.hypot(moveX, moveZ)
+    // The world's share of it, which in a rush can be more than the finger's.
+    const run = Math.max(travel, pushed)
     if (travel) this.lastWord = tuning.twists.lastWord.seconds
-    else {
+    else if (!pushed) {
       this.flyOn(seconds)
       // Not while time is stopped: resting is paid for by the hole creeping on.
       if (this.twists.has('heldBreath') && this.stopTravel <= 0) {
         this.rested = Math.min(tuning.twists.heldBreath.seconds, this.rested + seconds)
       }
     }
-    const steps = Math.ceil(travel / tuning.maxStepTravel)
+    const steps = Math.ceil(run / tuning.maxStepTravel)
     for (let i = 0; i < steps && !this.death && !this.choice; i++) {
       this.movePlayer(moveX / steps, moveZ / steps)
-      const settled = Math.min(1, (travel / steps) * 3)
-      this.heading.x += (moveX / travel - this.heading.x) * settled
-      this.heading.z += (moveZ / travel - this.heading.z) * settled
+      const settled = Math.min(1, (run / steps) * 3)
+      this.heading.x += (moveX / run - this.heading.x) * settled
+      this.heading.z += (moveZ / run - this.heading.z) * settled
       if (this.twists.has('looseCannon') && Math.hypot(this.heading.x, this.heading.z) > 0.2) {
         this.aim = Math.atan2(this.heading.x, -this.heading.z)
       }
-      this.runWorld(travel / steps)
-      this.pickWait -= travel / steps
-      // A Full Stop is not broken into.
-      if (this.picks > 0 && this.pickWait <= 0 && this.stopTravel <= 0 && !this.death) this.openPick()
+      this.runWorld(run / steps)
+      this.pickWait -= run / steps
+      // Neither a Full Stop nor a rush is broken into.
+      if (this.picks > 0 && this.pickWait <= 0 && this.stopTravel <= 0 && this.rush <= 0 && !this.death) this.openPick()
     }
     if (!this.death && !this.lobby && this.stopTravel <= 0) this.moveHole(seconds, travel / seconds)
+    // The rush's clock waits out a Full Stop.
+    if (this.rush > 0 && this.stopTravel <= 0 && !this.death && (this.rush -= seconds) <= 0) this.comeOut()
+  }
+
+  /** Through a rush alive: its pick opens at once. */
+  private comeOut() {
+    this.rush = 0
+    this.events.push({ type: 'prize' })
+    this.picks++
+    this.openPick()
   }
 
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
@@ -488,6 +508,7 @@ export class World {
     }
     this.meetWreck()
     crossFork(this)
+    updateGate(this)
     if (this.stopTravel > 0) return this.runStopped(travel)
     this.travel += travel
     this.safeTravel -= travel
@@ -902,6 +923,7 @@ export class World {
 
   private die(cause: Death) {
     this.death = cause
+    this.rush = 0
     this.endBreath()
     this.events.push({ type: 'death', cause })
     this.break(this.player, this.character, 0, -1, this.velocity)

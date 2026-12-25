@@ -363,6 +363,14 @@ export const tuning = {
   // When a boss falls two ways open at the border, this far each side of the player, see journey.ts. All by feel.
   // `open` are the regions a run can start in from the beginning, and each other one once it has been flown into.
   fork: { aside: 0.85, prizeAhead: 1.2, coins: 15, open: ['drift', 'belt', 'nebula'] as WorldKind[] },
+  // Risky gates, see gates.ts. All by feel. Distances are forward cells: the first is due so far into a run, each next
+  // one so far after the last, and waits for a fair place: so far past a border and short of a boss line.
+  // It drifts in `ahead`, `aside` of the player's line. `width` by `depth` is what counts as through it.
+  // Inside, the world runs at least `pace` cells a second for `seconds`.
+  gate: {
+    first: [25, 31], apart: [20, 60], ahead: 5.2, aside: 1.1, pastBorder: 4, beforeBoss: 2,
+    width: 0.8, depth: 0.3, seconds: 8, pace: 1.3,
+  },
   // Past the last region the hole gains on everyone: this many cells/s more after so many seconds.
   collapse: { speed: 8, after: 30 }, // by feel
   restartDelaySeconds: 0.8, // the crash itself, before the replay

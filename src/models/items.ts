@@ -1,4 +1,4 @@
-import { ConeGeometry } from 'three'
+import { type BufferGeometry, ConeGeometry, TorusGeometry } from 'three'
 import type { Pad } from '../lobby.ts'
 import { behaviourColor, palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
@@ -108,6 +108,28 @@ export const wayModel = (): Model => hover([
   ...around(2, (a) => part(annulus(0.25, 0.28, 16, a, a + 2.2), accent, spin(0.2), 1)),
   ...[-0.72, 0.72].map((z) => part(gem(0.055).translate(0, 0, z), rim, {}, 1)),
 ], halo(0.8, accent))
+
+/**
+ * A risky gate: a tall ring of facets leaning to face the eye, with a hand of three cards turning inside. It is
+ * unlike all else that flies, and pale and orange as what is the player's.
+ */
+export const gateModel = (): Model => {
+  const tip = -0.75
+  // Taller than wide, and tipped back so the camera sees it as a ring and not a bar.
+  const stand = <T extends BufferGeometry>(shape: T) => shape.scale(1, 1.3, 1).rotateX(tip) as T
+  // Unindexed, so that its facets stay flat.
+  const ring = (radius: number, tube: number) => stand(new TorusGeometry(radius, tube, 4, 10).toNonIndexed())
+  // Outlined flat, then stood up in the ring's own plane, where they go round like a wheel.
+  const card = plate([[0, 0.1], [0.075, 0], [0, -0.1], [-0.075, 0]], 0.03).rotateX(Math.PI / 2).translate(0, 0.16, 0)
+  const wheel: Motion = { turn: [0, -Math.sin(tip), Math.cos(tip)], spin: true, rate: 0.5 }
+  return hover([
+    part(ring(0.45, 0.035), white, {}, 0.35),
+    part(ring(0.38, 0.018), accent, {}, 1),
+    ...around(4, (a) => part(stand(splinter(0.4, 0.5, 0.64, 0.1).rotateY(a).rotateX(-Math.PI / 2)), accent, {}, 0.9)),
+    ...around(3, (a) => part(card.clone().rotateZ(a).rotateX(tip), a ? cream : accent, wheel, 0.8)),
+    part(ball(0.045, 4), rim, {}, 1),
+  ], halo(0.5, accent))
+}
 
 /** What marks a captain: a crown of four white-gold blades in a ring round it, as wide as one cell. */
 export const captainModel = (): Model => hover([

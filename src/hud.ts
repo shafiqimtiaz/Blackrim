@@ -65,6 +65,9 @@ export class Hud {
   private vignette = element('vignette')
   private stopped = element('stopped')
   private stopLeft = element('stopLeft')
+  private rush = element('rush')
+  private rushLeft = element('rushLeft')
+  private gate = element('gate')
   private hint = element('hint')
   private start = element('start')
   private title = element('title')
@@ -214,6 +217,8 @@ export class Hud {
     this.vignette.style.opacity = world.danger.toFixed(2)
     this.stopped.hidden = !running || stopTravel <= 0
     if (!this.stopped.hidden) this.stopLeft.style.scale = `${stopTravel / tuning.stop.travel} 1`
+    this.rush.hidden = !running || world.rush <= 0 || stopTravel > 0
+    if (!this.rush.hidden) this.rushLeft.style.scale = `${world.rush / tuning.gate.seconds} 1`
     if (world.charge < 1) this.hinting = false
     this.hint.hidden = !running || !this.hinting || world.choice !== null
 
@@ -241,6 +246,7 @@ export class Hud {
     }
     this.showLabels(world)
     this.showFork(world)
+    this.showGate(world)
     this.showOffers(world)
     this.showTwists(world.choice)
     this.swapButton.hidden = !world.canSwap || save.coins < tuning.twist.swap
@@ -313,6 +319,18 @@ export class Hud {
       label.style.width = `${WAY_WIDTH}px`
       label.style.translate = `calc(${left}px - 50%) ${top}px`
     })
+  }
+
+  /** What the gate is for, under it. */
+  private showGate({ gate, death }: World) {
+    this.gate.hidden = !gate || death !== null
+    if (this.gate.hidden) return
+    const at = this.view.project({ x: gate!.x, z: gate!.z + 0.6 }, 0)
+    // Held on screen while its gate is still to come.
+    const half = WAY_WIDTH / 2
+    const left = Math.max(half, Math.min(innerWidth - half, at.x * innerWidth))
+    this.gate.style.width = `${WAY_WIDTH}px`
+    this.gate.style.translate = `calc(${left}px - 50%) ${Math.max(WAY_TOP, at.y * innerHeight)}px`
   }
 
   /** Names and prices that stay on their pads as space moves past. */

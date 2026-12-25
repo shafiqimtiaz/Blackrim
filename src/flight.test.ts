@@ -54,11 +54,17 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
         flight.do((world) => Reflect.deleteProperty(world, 'die'))
       }
     }
-    const circling = safe && frame % 500 < 80
-    const resting = !circling && frame % 200 > 150
+    // Through any gate while it can't be lost, or the rush would be left to luck.
+    const gate = safe ? world.gate : null
+    const circling = safe && !gate && frame % 500 < 80
+    const resting = !circling && !gate && frame % 200 > 150
     const turn = (frame / 60) * Math.PI * 2
     if (circling) flight.do((world) => world.drag(Math.cos(turn) * 0.08, Math.sin(turn) * 0.08))
-    else if (!resting) flight.do((world) => world.drag(Math.sin(frame / 25) * 0.05, -0.04))
+    else if (gate) {
+      const [x, z] = [gate.x - world.player.x, gate.z - world.player.z]
+      const step = 0.06 / Math.max(0.06, Math.hypot(x, z))
+      flight.do((world) => world.drag(x * step, z * step))
+    } else if (!resting) flight.do((world) => world.drag(Math.sin(frame / 25) * 0.05, -0.04))
     if (frame % 90 === 0) {
       const { count } = world.shots
       flight.do((world) => world.stopTime())
@@ -85,17 +91,17 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
       coldTrail: world.enemies.items.slice(0, world.enemies.count).some((enemy) => enemy.frozen > 0),
     }
     for (const kind of world.twists) if (worked[kind]) met.add(kind)
-    if (saw('breath')) met.add('breath')
+    for (const type of ['breath', 'gate', 'prize']) if (saw(type)) met.add(type)
     world.events.length = 0
   }
 }
 
 const stateOf = (world: World) => {
   const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
-  const { obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, choice, picks, marks, rested, aim, trail, moon } = world
+  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, choice, picks, marks, rested, aim, trail, moon } = world
   return structuredClone({
     route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath,
-    bestBreath, choice, picks, marks, rested, aim, trail, moon,
+    bestBreath, choice, picks, marks, rested, aim, trail, moon, gate, gateDue, rush,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
@@ -122,7 +128,7 @@ test('the replay ends exactly as the run did, and starts no further back than it
   }
   assert.ok(long > 5, `only ${long} long runs`)
   assert.ok(forked > 5, `only ${forked} runs took every fork`)
-  assert.deepEqual([...met].sort(), [...twistKinds, 'breath'].sort())
+  assert.deepEqual([...met].sort(), [...twistKinds, 'breath', 'gate', 'prize'].sort())
 })
 
 test('a replay costs nothing, and a rewind goes on from its end', () => {

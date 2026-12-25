@@ -71,7 +71,7 @@ function steer(world: World, random: () => number) {
     const away = Math.sign(player.x - threat.x) || (random() < 0.5 ? -1 : 1)
     sideways = away * DODGE
   } else {
-    const crate = nearestCrate(world)
+    const crate = world.gate ?? nearestCrate(world)
     sideways = crate ? Math.max(-DODGE, Math.min(DODGE, (crate.x - player.x) * 4)) : -player.x * 0.8
   }
   if (!threat && Math.abs(player.x) > 2) sideways = -Math.sign(player.x) * DODGE
@@ -183,10 +183,10 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
   const missing = [
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
-    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath', 'bait', 'lasso'].filter((event) => !coverage.events.has(event)),
+    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath', 'bait', 'lasso', 'gate', 'prize'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
-    // What a run that never loses and never turns back still meets. Gates and breaths come from elsewhere.
-    ...['halo', 'seeker', 'corsair', 'mortar', 'graviton'].filter((kind) => !coverage.dares.has(kind)),
+    // What a run that never loses and never turns back still meets. Breaths come from elsewhere.
+    ...['halo', 'seeker', 'corsair', 'mortar', 'graviton', 'pulsar'].filter((kind) => !coverage.dares.has(kind)),
   ]
   assert.deepEqual(missing, [])
 })
