@@ -21,7 +21,7 @@ function run() {
 
 const times = (count: number, event: GameEvent) => Array<GameEvent>(count).fill(event)
 const at = { x: 0, z: 0 }
-const kill = (kind: 'shard' | 'maul'): GameEvent => ({ type: 'kill', ...at, kind, points: 1 })
+const kill = (kind: 'shard' | 'maul'): GameEvent => ({ type: 'kill', ...at, kind, points: 1, chain: 0 })
 
 test('every ship but the Needle has a dare', () => {
   assert.deepEqual(Object.keys(dares).sort(), characterKinds.filter((kind) => kind !== 'needle').sort())
@@ -32,7 +32,7 @@ const byEvents: [CharacterKind, GameEvent[], GameEvent[]][] = [
   ['halo', times(11, { type: 'close', ...at, points: 10 }), [{ type: 'close', ...at, points: 10 }]],
   ['pulsar', [], [{ type: 'prize' }]],
   ['fantail', times(3, { type: 'wave', wave: 3, bonus: 0 }), [{ type: 'wave', wave: 4, bonus: 0 }]],
-  ['scythe', [{ type: 'breath', count: 7 }, { type: 'breath', count: 7 }], [{ type: 'breath', count: 8 }]],
+  ['scythe', [{ type: 'breath', ...at, count: 7, points: 0 }, { type: 'breath', ...at, count: 7, points: 0 }], [{ type: 'breath', ...at, count: 8, points: 0 }]],
   ['nova', [{ type: 'death', cause: 'enemy' }], [{ type: 'death', cause: 'hole' }]],
   ['seeker', times(2, { type: 'rout' }), [{ type: 'rout' }]],
   ['corsair', times(39, { type: 'coin' }), [{ type: 'coin' }]],

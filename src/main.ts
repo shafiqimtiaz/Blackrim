@@ -6,9 +6,9 @@ import { Fingers } from './fingers.ts'
 import { Flight } from './flight.ts'
 import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
-import { element, Hud } from './hud.ts'
+import { element, Hud, write } from './hud.ts'
 import { enemyColor, palette } from './palette.ts'
-import { collectCoin, leaveWreck, load, payRewind, record, store } from './save.ts'
+import { collectCoin, leaveWreck, load, logRun, payRewind, record, runLines, store } from './save.ts'
 import { share } from './share.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
@@ -26,6 +26,25 @@ mute.addEventListener('click', () => {
   showMute()
 })
 
+const copyLog = element('copyLog')
+copyLog.addEventListener('click', async () => {
+  const text = runLines(save.log)
+  const copied = await Promise.resolve()
+    .then(() => navigator.clipboard.writeText(text))
+    .then(() => true, () => copyByHand(text))
+  write(copyLog, copied ? 'Copied' : "Couldn't copy")
+})
+
+/** The old way, for where the clipboard is refused. */
+function copyByHand(text: string) {
+  const field = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: text }))
+  field.style.userSelect = 'text'
+  field.select()
+  const copied = document.execCommand('copy')
+  field.remove()
+  return copied
+}
+
 let flight = new Flight(save)
 let tally = new Tally()
 const view = new View(element('game') as HTMLCanvasElement, flight.world)
@@ -37,6 +56,8 @@ addEventListener('resize', resize)
 
 const fingers = new Fingers()
 let deadFor = 0
+/** Seconds this run has been flown. */
+let lived = 0
 let newBest = false
 
 const steer = () => {
@@ -70,13 +91,19 @@ const gameOver = new GameOver({
   rewind() {
     if (!payRewind(save, flight.world)) return
     flight.revive()
+    // The same run goes on, so it is logged when it ends again.
+    save.log.pop()
     store(save)
     deadFor = 0
   },
   share: async () => share(await view.snapshot(), flight.world.score, tuning.characters[flight.world.character].name),
   again() {
+    const last = save.log.at(-1)
+    if (last) last.again = deadFor
+    store(save)
     flight = new Flight(save)
     tally = new Tally()
+    lived = 0
     deadFor = 0
     newBest = false
     hud.reset()
@@ -89,6 +116,7 @@ function popUp(event: GameEvent) {
   if (event.type === 'kill' && enemyStats[event.kind].points >= 4) {
     hud.popUp(event, `+${event.points}`, `#${enemyColor(event.kind).toString(16).padStart(6, '0')}`)
   }
+  if (event.type === 'breath') hud.ring(event)
   if (event.type === 'close') hud.popUp(event, `+${event.points}`, `#${palette.accent.toString(16)}`)
 }
 
@@ -163,6 +191,10 @@ function handle(event: GameEvent) {
     case 'death':
       newBest = record(save, world.score, world.hard) || newBest
       leaveWreck(save, world, Math.random)
+      logRun(save, {
+        at: lived, region: world.regionAt(world.player.z), cause: event.cause, picks: world.twists.size,
+        score: world.score, again: null,
+      })
       store(save)
   }
 }
@@ -176,7 +208,9 @@ function frame(now: number) {
     const { world } = flight
     if (world.death) deadFor += seconds
     flight.do((world) => world.update(seconds))
+    if (world.started && !world.lobby && !world.death) lived += seconds
     world.events.forEach(handle)
+    if (!world.death && (world.velocity.x || world.velocity.z)) hud.hush()
     // Dares count on the real world only, and are saved at once.
     for (const ship of tally.update(save, world, world.events, seconds)) {
       store(save)

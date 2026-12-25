@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { BARS, chords, melody, scale, worldScores } from '../music/score.ts'
 import { recipes, renderSound, type SoundName } from '../music/sounds.ts'
 import { killPitch, type Mood, mixOf, Tape } from './audio.ts'
-import { createBuzzer } from './haptics.ts'
+import { createBuzzer, tallyBuzzes } from './haptics.ts'
 import type { GameEvent } from './world.ts'
 
 const run: Mood = { place: 'run', world: 'drift', ahead: [], pace: 0, danger: 0, multiplier: 1, boss: false, stopped: false }
@@ -79,10 +79,15 @@ test('every effect renders without clipping or silence', () => {
 test('haptics give one buzz a frame, the strongest, and do not rattle', () => {
   const buzzer = createBuzzer()
   const close: GameEvent = { type: 'close', x: 0, z: 0, points: 10 }
-  const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'shard', points: 1 }
+  const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'shard', points: 1, chain: 0 }
   assert.equal(buzzer([kill], 0), null)
-  assert.equal(buzzer([kill], 100), 'light')
+  assert.equal(buzzer([{ ...kill, chain: 1 }], 100), 'light')
   assert.equal(buzzer([close], 130), null)
   assert.equal(buzzer([close, { type: 'stop' }], 300), 'heavy')
   assert.equal(buzzer([{ type: 'blast', x: 0, z: 0, radius: 0.6 }], 2000), null)
+})
+
+test('the buzz of a tally climbs with its count', () => {
+  assert.deepEqual([3, 7, 30].map((count) => tallyBuzzes(count).map(([, strength]) => strength)),
+    [['light'], ['light', 'medium'], ['light', 'medium', 'heavy']])
 })

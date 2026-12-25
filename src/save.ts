@@ -1,13 +1,25 @@
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import type { CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
-import type { World } from './world.ts'
+import type { Death, World } from './world.ts'
 import { type WorldKind, worldKinds } from './worlds.ts'
 
 const KEY = 'time-sprint'
 
 /** Where the last ship died, what it flew and one weapon it still holds. */
 export type Wreck = { z: number; character: CharacterKind; weapon: WeaponKind }
+
+/** One run as it went, for the player to copy and hand on. It never leaves the phone by itself. */
+export type Run = {
+  /** Seconds lived. */
+  at: number
+  region: WorldKind
+  cause: Death
+  picks: number
+  score: number
+  /** Seconds until "Fly again", or null if it was never tapped. */
+  again: number | null
+}
 
 /** What outlives a run. */
 export type Save = {
@@ -30,11 +42,12 @@ export type Save = {
   /** Regions flown into, which runs can then start in, and where the last run started. */
   regions: WorldKind[]
   lastStart: WorldKind | null
+  log: Run[]
 }
 
 export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'needle', won: ['needle'], giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
-  wreck: null, regions: [], lastStart: null,
+  wreck: null, regions: [], lastStart: null, log: [],
 })
 
 /** Characters from older builds, and who took their place. */
@@ -84,6 +97,13 @@ export function leaveWreck(save: Save, { player, character, arsenal }: World, ra
   const from = carried.length ? carried : weaponKinds
   save.wreck = { z: player.z, character, weapon: from[Math.floor(random() * from.length)] }
 }
+
+export const logRun = (save: Save, run: Run) => (save.log = [...save.log, run].slice(-tuning.runLog.kept))
+
+export const runLines = (log: Run[]) =>
+  log.map(({ at, region, cause, picks, score, again }) =>
+    `${Math.round(at)} s, ${region}, ${cause}, picks ${picks}, score ${score}, again ${again === null ? '-' : `${again.toFixed(1)} s`}`,
+  ).join('\n')
 
 export const collectCoin = (save: Save, hard: boolean) => (save.coins += hard ? tuning.hard.coins : 1)
 

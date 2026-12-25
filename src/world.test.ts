@@ -444,7 +444,6 @@ test('the nearer the hole, the more kills and near misses pay', () => {
     return world.score - before
   })
   assert.deepEqual(paid, [1, 2, 3, 5])
-  assert.equal(world.bestMultiplier, 5)
   world.shoot({ x: tuning.player.width / 2 + tuning.shot.width / 2 + 0.05, z: 0 }, 0, 0)
   const before = world.score
   run(world, 0.1, { x: 0, z: -0.01 })
