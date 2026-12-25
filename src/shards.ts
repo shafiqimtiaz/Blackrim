@@ -259,10 +259,11 @@ export class Shards {
   /**
    * Breaks a body standing at x, y, z and turned by yaw. Every piece starts exactly where it sat.
    * The push is the way the blow came and how hard. Heft is 1 for a light body, less for a heavy one.
+   * It lasts about `lasts` cells of travel.
    */
   burst(
     cuts: Cut[], x: number, y: number, z: number, yaw: number, pushX: number, pushZ: number, heft: number,
-    random: () => number, kept: boolean,
+    random: () => number, kept: boolean, lasts = 5,
   ) {
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)]
     const middle = mean(cuts.map((cut) => cut.centre))
@@ -292,7 +293,7 @@ export class Shards {
         hx: half[0], hy: half[1], hz: half[2],
         px: 0, pz: 0,
         age: 0,
-        life: kept ? Infinity : 3 + random() * 3.5,
+        life: kept ? Infinity : lasts * (0.6 + random() * 0.8),
         kept,
       })
       if (kept) this.kept.push(piece)

@@ -50,6 +50,7 @@ export class Hud {
   private coinCount = element('coinCount')
   private best = element('best')
   private hardTag = element('hardTag')
+  private wave = element('wave')
   private boss = element('boss')
   private bossName = element('bossName')
   private bossHits = element('bossHits')
@@ -132,6 +133,7 @@ export class Hud {
     write(this.best, `Best ${best}`)
     this.best.classList.toggle('passed', world.score > best)
     this.hardTag.hidden = !world.hard
+    write(this.wave, `Wave ${world.waves.wave}`)
 
     this.boss.hidden = !boss
     if (boss && isBoss(boss.kind)) {
