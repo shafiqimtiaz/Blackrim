@@ -1,12 +1,18 @@
 import { appName } from '../capacitor.config.json'
 import { dares } from './dares.ts'
 import { isBoss } from './enemies.ts'
+import { wayOf } from './journey.ts'
 import { type CharacterKind, type Pad } from './lobby.ts'
 import { regions } from './palette.ts'
 import { bestOf, hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { View } from './view.ts'
 import type { Point, World } from './world.ts'
+
+const prizeNames = { shield: 'Shield', weapon: 'Weapon', hourglass: 'Time crystal', coins: `${tuning.fork.coins} coins`, pick: 'Extra twist' }
+/** Pixels: how wide a way's label is, and the highest it goes, under the score. */
+const WAY_WIDTH = 120
+const WAY_TOP = 124
 
 export const element = (id: string) => document.getElementById(id)!
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -64,6 +70,7 @@ export class Hud {
   private prompt = element('prompt')
   private startBest = element('startBest')
   private labels = element('labels')
+  private ways = element('forks')
   private popups = element('popups')
   private offers = element('offers')
   private banner = element('banner')
@@ -182,6 +189,7 @@ export class Hud {
       else flash(this.worldBanner, regions[world.regionAt(world.player.z)].name)
     }
     this.showLabels(world)
+    this.showFork(world)
     this.showOffers(world)
     this.showTwists(world.choice)
   }
@@ -221,6 +229,35 @@ export class Hud {
       label.style.translate = `calc(${at.x * innerWidth}px - 50%) ${at.y * innerHeight}px`
     })
     while (offers.childElementCount > count) offers.lastElementChild!.remove()
+  }
+
+  /** Where each way leads and what it brings. Above the screen until its marker comes into view. */
+  private showFork({ fork, borders, player, death }: World) {
+    const { ways, view } = this
+    const offered = death ? [] : fork?.ways ?? []
+    while (ways.childElementCount > offered.length) ways.lastElementChild!.remove()
+    offered.forEach(({ x, region, prize, weapon }, i) => {
+      const label = (ways.children[i] ?? ways.appendChild(document.createElement('div'))) as HTMLElement
+      const { name } = regions[region]
+      const brings = weapon ? tuning.weapons[weapon].name : prizeNames[prize]
+      if (label.dataset.key !== name + brings) {
+        label.dataset.key = name + brings
+        label.replaceChildren(
+          Object.assign(document.createElement('b'), { textContent: name }),
+          Object.assign(document.createElement('span'), { textContent: brings }))
+      }
+      // The one the player is headed for.
+      label.classList.toggle('near', i === wayOf(fork!, player.x))
+      const at = view.project({ x, z: borders[borders.length - 1] + 0.75 }, 0)
+      // Each keeps to its own side of the screen, however far off its marker is.
+      const half = WAY_WIDTH / 2
+      const [least, most] = offered.length < 2 ? [half, innerWidth - half]
+        : i ? [innerWidth / 2 + half, innerWidth - half] : [half, innerWidth / 2 - half]
+      const left = Math.max(least, Math.min(most, at.x * innerWidth))
+      const top = Math.max(WAY_TOP, Math.min(innerHeight - 60, at.y * innerHeight))
+      label.style.width = `${WAY_WIDTH}px`
+      label.style.translate = `calc(${left}px - 50%) ${top}px`
+    })
   }
 
   /** Names and prices that stay on their pads as space moves past. */

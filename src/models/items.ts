@@ -100,6 +100,15 @@ export const padModels: Record<'weapon' | 'gift' | 'hard', () => Model> = {
 export type StandingPad = keyof typeof padModels
 export const stands = (kind: Pad['kind']): kind is StandingPad => kind in padModels
 
+/** A way on: a slim pale crystal, the same both ends so it is taken for no ship, in an orange ring that turns. */
+export const wayModel = (): Model => hover([
+  part(hull([
+    { z: -0.55, width: 0, up: 0 }, { z: 0, width: 0.13, up: 0.11 }, { z: 0.55, width: 0, up: 0 },
+  ]), white, {}, 0.6),
+  ...around(2, (a) => part(annulus(0.25, 0.28, 16, a, a + 2.2), accent, spin(0.2), 1)),
+  ...[-0.72, 0.72].map((z) => part(gem(0.055).translate(0, 0, z), rim, {}, 1)),
+], halo(0.8, accent))
+
 /** What marks a captain: a crown of four white-gold blades in a ring round it, as wide as one cell. */
 export const captainModel = (): Model => hover([
   part(annulus(0.475, 0.5, 40), rim, {}, 1),

@@ -2,6 +2,7 @@ import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import type { CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
+import { type WorldKind, worldKinds } from './worlds.ts'
 
 const KEY = 'time-sprint'
 
@@ -26,11 +27,14 @@ export type Save = {
   /** And the one on what a captain is. */
   captainHints: number
   wreck: Wreck | null
+  /** Regions flown into, which runs can then start in, and where the last run started. */
+  regions: WorldKind[]
+  lastStart: WorldKind | null
 }
 
 export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'needle', won: ['needle'], giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
-  wreck: null,
+  wreck: null, regions: [], lastStart: null,
 })
 
 /** Characters from older builds, and who took their place. */
@@ -52,6 +56,7 @@ export function read(stored: string | null): Save {
     return known(heir) ? heir : 'needle'
   }
   save.character = current(save.character)
+  save.regions = save.regions.filter((kind) => worldKinds.includes(kind))
   const { wreck } = save
   if (wreck) {
     save.wreck = Object.hasOwn(tuning.weapons, wreck.weapon) ? { ...wreck, character: current(wreck.character) } : null

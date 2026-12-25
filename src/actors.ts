@@ -10,7 +10,7 @@ import { type CharacterKind } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
 import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
-import { captainModel, guardModel, helperModel, padModels, pickupModels, type StandingPad, stands } from './models/items.ts'
+import { captainModel, guardModel, helperModel, padModels, pickupModels, type StandingPad, stands, wayModel } from './models/items.ts'
 import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
@@ -116,7 +116,7 @@ export class Actors {
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup' | 'way', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
@@ -150,6 +150,7 @@ export class Actors {
       shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
       captain: new Cast(scene, glows, captainModel(), COMPANIONS),
       pup: new Cast(scene, glows, bulletModels.well(), 1),
+      way: new Cast(scene, glows, wayModel(), 2),
     }
     this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
       Object.values<Cast>(casts).map(({ troop }) => troop))
@@ -395,6 +396,9 @@ export class Actors {
       // Without its lights: those say what an enemy does.
       this.bodies[ally.kind].add(this.carry(ally.kind, ally, Math.atan2(ally.dx, ally.dz), travel), turned, travel, 1, 0)
     })
+    for (const { x } of world.fork?.ways ?? []) {
+      this.rest.way.add(this.stand({ x, z: world.borders[world.borders.length - 1] }, 0, 0, -1), plain, travel)
+    }
     if (world.pup) this.rest.pup.add(this.stand(world.pup), plain, travel)
     for (const guard of arsenal.guards) this.rest.guard.add(this.stand(guard), plain, travel)
     for (const helper of arsenal.helpers) {
