@@ -149,11 +149,11 @@ export class World {
       this.velocity = { x: 0, z: 0 }
       return
     }
-    this.safeSeconds -= seconds
 
     const { settleSeconds, maxSpeed } = tuning.player
     const reach = maxSpeed * settleSeconds
     const wanted = Math.hypot(this.pending.x, this.pending.z)
+    if (wanted) this.safeSeconds -= seconds
     if (wanted > reach) {
       this.pending.x *= reach / wanted
       this.pending.z *= reach / wanted

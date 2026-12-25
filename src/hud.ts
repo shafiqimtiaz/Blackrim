@@ -151,8 +151,8 @@ export class Hud {
     this.start.hidden = death !== null || world.started
     if (!this.start.hidden) {
       this.title.hidden = !lobby
-      this.startBest.hidden = !lobby || save.best === 0
-      write(this.startBest, `Best ${save.best}`)
+      this.startBest.hidden = !lobby || best === 0
+      write(this.startBest, `Best ${best}`)
       write(this.prompt, lobby
         ? 'Drag to wind the key. Lift and time stops'
         : `Drag to carry on. Safe for ${tuning.revive.safeSeconds} seconds`)
