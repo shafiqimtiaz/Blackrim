@@ -2,11 +2,11 @@ import type { BufferGeometry } from 'three'
 import type { CharacterKind } from '../lobby.ts'
 import { palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, boulder, gem, loft, pair, part, plate } from '../shape.ts'
+import { assemble, boulder, gem, loft, pair, part, plate, spike } from '../shape.ts'
 import type { Model } from './model.ts'
 import { chamfered, key, panel, rim, round, solid, type Spot, wheel } from './toy-parts.ts'
 
-const { player, playerPale, playerDeep, cream, bone, brass, ink } = palette
+const { player, playerPale, playerDeep, cream, bone, ink } = palette
 
 // The camera looks almost straight down, so each toy must be told apart by its outline from above.
 // Toys face +z. Side -1 is the body's right, 1 its left.
@@ -46,57 +46,65 @@ function robot(): Model {
   ])
 }
 
-// A wide striped disc that really spins, its key standing in for the handle.
+// A spinning top caught leaning, so its point shows below the rings and its stem above them.
 function top(): Model {
-  const spinning: Motion = { spin: true, turn: [0, 1, 0], rate: 0.45 }
-  const colors = [playerDeep, cream, player, playerDeep, cream, player, playerDeep, cream, player]
-  const sectors = colors.map((color, i) => {
-    const edge = (step: number, radius: number, y: number): Triple => {
-      const angle = ((i + step) / colors.length) * Math.PI * 2
-      return [Math.sin(angle) * radius, y, Math.cos(angle) * radius]
-    }
-    const [a, b, c, d] = [edge(0, 0.265, 0.17), edge(1, 0.265, 0.17), edge(0, 0.12, 0.27), edge(1, 0.12, 0.27)]
-    const [e, f] = [edge(0, 0.25, 0.11), edge(1, 0.25, 0.11)]
-    return part(solid([c, a, b, c, b, d, a, e, f, a, f, b, e, [0, 0, 0] as Triple, f].flat()), color, spinning)
-  })
+  const [lean, hub] = [0.8, 0.24]
+  const spinning: Motion = { spin: true, joint: [0, hub, 0], turn: [0, Math.cos(lean), Math.sin(lean)], rate: 0.45 }
+  const tipped = (geometry: BufferGeometry, color: number) =>
+    part(geometry.rotateX(lean).translate(0, hub, 0), color, spinning)
+  const step = (radius: number, from: number, to: number, color: number) =>
+    tipped(panel(round(radius, 12), from, to, 0), color)
   return model([
-    ...sectors,
-    part(panel(round(0.125, 9), 0.26, 0.31), playerPale, spinning),
-    part(panel(round(0.05, 6), 0.3, 0.36, 0.015), brass, spinning),
-    ...key(0, 0.45, 0, 0.33, 0.058),
+    tipped(spike(0.27, 0.3, 12).rotateX(Math.PI).translate(0, -0.03, 0), player),
+    tipped(spike(0.06, 0.09, 6).rotateX(Math.PI).translate(0, -0.28, 0), ink),
+    step(0.27, -0.03, 0.025, playerDeep),
+    step(0.21, 0.025, 0.055, cream),
+    step(0.15, 0.055, 0.09, player),
+    step(0.085, 0.09, 0.11, cream),
+    // Two studs on the rim, or a spinning ring would look like it stood still.
+    ...pair((side) => tipped(panel(round(0.033, 6, side * 0.24, 0), 0.025, 0.045, 0), playerPale)),
+    step(0.045, 0.11, 0.3, ink),
+    // The key sits where the leaning stem ends.
+    ...key(0, hub + 0.33 * Math.cos(lean), 0.33 * Math.sin(lean), hub + 0.26 * Math.cos(lean), 0.72),
   ])
 }
 
-// A base on little wheels under an open glass hoop: inside, a snowed-on house, a fir and swirling snow.
+// A snow globe: a wide dark base ring, and under a glass cap open towards the camera a house, a fir and snow.
 function globe(): Model {
-  const snow = Array.from({ length: 7 }, (_, i) => {
-    const angle = i * 2.4
-    const far = 0.07 + (i % 3) * 0.025
-    return sphere(0.022, [Math.sin(angle) * far, 0.31 + (i % 4) * 0.025, 0.03 + Math.cos(angle) * far], cream, {
-      spin: true, joint: [0, 0, 0.03], turn: [0, 1, 0], rate: 0.5 + (i % 3) * 0.15,
-    })
-  })
+  const [z, radius] = [0.03, 0.175]
+  // A quarter of a sphere stands for the glass, so what is inside stays in sight.
+  const pane = (from: number, to: number, low: number, high: number, color: number) => {
+    const at = (turn: number, lift: number): Triple => [
+      Math.sin(turn) * radius * Math.cos(lift), 0.19 + radius * Math.sin(lift), z + Math.cos(turn) * radius * Math.cos(lift),
+    ]
+    const [a, b, c, d] = [at(from, low), at(to, low), at(to, high), at(from, high)]
+    return part(solid([a, b, c, a, c, d].flat()), color)
+  }
+  const edges = [-2, -1.35, -0.67, 0, 0.67, 1.35, 2]
+  const glass = edges.slice(1).flatMap((to, i) => [
+    pane(edges[i], to, 0, 0.45, playerPale),
+    ...(Math.abs(edges[i] + to) < 2.5 ? [pane(edges[i], to, 0.45, 1.05, playerPale)] : []),
+  ])
+  const glint = [-1.35, -0.85, -0.35, 0.15].flatMap((turn, i) => pane(turn, turn + 0.5, 0.68, 0.92 + (i % 3) * 0.08, cream))
+  const house: Spot[] = [[-0.095, -0.13], [-0.095, -0.02], [-0.03, 0.06], [0.035, -0.02], [0.035, -0.13]]
+  const snow = Array.from({ length: 4 }, (_, i) =>
+    sphere(0.02, [Math.sin(i * 1.7) * 0.1, 0.33 + (i % 2) * 0.03, z + Math.cos(i * 1.7) * 0.1], cream, {
+      spin: true, joint: [0, 0, z], turn: [0, 1, 0], rate: 0.4,
+    }))
   return model([
-    ...pair((side) => [...wheel(side * 0.17, 0.06, 0.12, 0.06), ...wheel(side * 0.17, 0.06, -0.14, 0.06)]).flat(),
-    part(panel(chamfered(0.28, 0.38, 0, -0.01), 0.05, 0.15), player),
-    part(panel(round(0.175, 10, 0, 0.03), 0.15, 0.19, 0.015), brass),
-    part(panel(round(0.145, 10, 0, 0.03), 0.19, 0.2, 0), ink),
-    part(rim(round(0.17, 10, 0, 0.03), round(0.143, 10, 0, 0.03), 0.19, 0.25), playerPale),
-    part(panel(chamfered(0.11, 0.13, -0.035, 0.03, 0), 0.2, 0.27, 0), bone),
-    ...pair((side) => part(loft(3, [
-      { at: [-0.035 + side * 0.034, 0.285, -0.045], width: 0.072, height: 0.05 },
-      { at: [-0.035 + side * 0.034, 0.285, 0.105], width: 0.072, height: 0.05 },
-    ]), side < 0 ? playerPale : cream)),
-    part(loft(5, [
-      { at: [0.07, 0.22, 0.01], width: 0.09, height: 0.07 },
-      { at: [0.07, 0.3, 0.07], width: 0, height: 0 },
-    ]), player),
-    part(rim(
-      [[-0.14, 0.03], [-0.11, 0.12], [-0.02, 0.17], [-0.02, 0.19], [-0.13, 0.14], [-0.165, 0.03]],
-      [[-0.135, 0.04], [-0.105, 0.115], [-0.02, 0.165], [-0.02, 0.17], [-0.11, 0.12], [-0.14, 0.04]],
-      0.29, 0.3), cream),
+    part(panel(round(0.22, 12, 0, z), 0.02, 0.13, 0.03), ink),
+    part(panel(round(0.187, 12, 0, z), 0.13, 0.17, 0.012), bone),
+    part(panel(round(radius, 12, 0, z), 0.17, 0.19, 0), playerDeep),
+    ...glass,
+    ...glint,
+    // The house lies flat like a picture of one, the only shape that says house from straight above.
+    part(panel(house, 0.2, 0.25, 0), cream),
+    part(panel([[-0.115, -0.015], [-0.03, 0.085], [0.055, -0.015], [0.055, -0.05], [-0.03, 0.045], [-0.115, -0.05]],
+      0.25, 0.275, 0), player),
+    part(panel(chamfered(0.038, 0.06, -0.03, -0.1, 0), 0.25, 0.26, 0), ink),
+    part(panel([[0.055, -0.09], [0.105, 0.06], [0.155, -0.09]], 0.2, 0.245, 0), playerPale),
     ...snow,
-    ...key(0, 0.28, -0.22, 0.14, 0.055),
+    ...key(0, 0.22, -0.23, 0.08, 0.85),
   ])
 }
 
@@ -104,7 +112,7 @@ function globe(): Model {
 function alarm(): Model {
   const bell = (side: -1 | 1) => [
     part(panel(round(0.082, 8, side * 0.135, 0.17), 0.14, 0.25, 0.05), playerPale),
-    sphere(0.028, [side * 0.135, 0.26, 0.17], brass),
+    sphere(0.028, [side * 0.135, 0.26, 0.17], cream),
   ]
   const beating: Motion = { joint: [0, 0.2, 0.1], turn: [0, 0.55, 0], rate: 3 }
   const hand = (length: number, width: number, y: number, motion: Motion) =>
@@ -121,111 +129,123 @@ function alarm(): Model {
         .translate(0, 0, 0.03).rotateY((i * Math.PI) / 2).translate(0, 0, -0.03), playerDeep)),
     hand(0.115, 0.016, 0.278, { spin: true, joint: [0, 0, -0.03], turn: [0, -1, 0], rate: 0.6 }),
     hand(0.08, 0.022, 0.285, { spin: true, joint: [0, 0, -0.03], turn: [0, -1, 0], rate: 0.05, phase: 0.18 }),
-    sphere(0.022, [0, 0.29, -0.03], brass),
-    ...key(0, 0.3, -0.25, 0.14, 0.055),
+    sphere(0.022, [0, 0.29, -0.03], playerDeep),
+    ...key(0, 0.3, -0.25, 0.14, 0.9),
   ])
 }
 
-// A deck box on wheels, holding up a great half circle of cards behind it.
+// A deck box that holds a hand of cards out ahead of it, each card apart from the next.
 function dealer(): Model {
-  const cards = Array.from({ length: 7 }, (_, i) => {
-    const angle = (i - 3) * 0.43
-    const face = (geometry: BufferGeometry, lift: number) =>
-      geometry.rotateX(0.18).rotateY(angle).translate(0, 0.2 + i * 0.008 + lift, -0.03)
-    const sway: Motion = { joint: [0, 0.2, -0.03], turn: [0, 0.14, 0], phase: i * 0.07 }
+  const pips: Spot[][] = [
+    [[0, 0.05], [0.028, 0], [0, -0.05], [-0.028, 0]],
+    round(0.03, 8),
+  ]
+  const cards = Array.from({ length: 5 }, (_, i) => {
+    const angle = (i - 2) * 0.55
+    const place = (geometry: BufferGeometry) => geometry.rotateY(angle).translate(0, 0, -0.08)
+    const sway: Motion = { joint: [0, 0.2, -0.08], turn: [0, 0.07, 0], phase: i * 0.07 }
+    const pip = pips[i % 2].map(([x, z]): Spot => [x, z + 0.3])
     return [
-      part(face(panel([[-0.02, -0.06], [0.02, -0.06], [0.07, -0.33], [-0.07, -0.33]], -0.006, 0.006, 0), 0),
-        i % 2 ? playerPale : cream, sway),
-      part(face(plate([[0, -0.22], [0.025, -0.27], [0, -0.31], [-0.025, -0.27]], 0.02), 0.012),
-        i % 2 ? cream : playerDeep, sway),
+      part(place(panel(chamfered(0.118, 0.2, 0, 0.3, 0), 0.18, 0.2, 0)), playerDeep, sway),
+      part(place(panel(chamfered(0.092, 0.174, 0, 0.3, 0), 0.2, 0.215, 0)), cream, sway),
+      part(place(panel(pip, 0.215, 0.225, 0)), i % 2 ? ink : playerDeep, sway),
+      part(place(panel(chamfered(0.016, 0.22, 0, 0.11, 0), 0.17, 0.185, 0)), playerPale, sway),
     ]
   })
   return model([
-    ...pair((side) => [...wheel(side * 0.17, 0.06, 0.16, 0.06)]).flat(),
+    ...pair((side) => wheel(side * 0.15, 0.06, -0.21, 0.06)).flat(),
     ...cards.flat(),
-    part(panel(chamfered(0.28, 0.34, 0, 0.06), 0.06, 0.23), playerDeep),
-    part(panel(chamfered(0.23, 0.29, 0, 0.065), 0.23, 0.26, 0.008), cream),
-    part(panel(chamfered(0.22, 0.28, 0.012, 0.07), 0.26, 0.29, 0.008), bone),
-    part(panel(chamfered(0.21, 0.27, -0.004, 0.072), 0.29, 0.32, 0.008), player),
-    part(plate([[0, 0.17], [0.065, 0.08], [0, -0.01], [-0.065, 0.08]], 0.03).translate(0, 0.33, 0), cream),
-    ...key(0, 0.43, -0.03, 0.3, 0.055),
+    part(panel(chamfered(0.25, 0.27, 0, -0.15), 0.06, 0.24), player),
+    part(panel(chamfered(0.18, 0.2, 0, -0.14, 0), 0.24, 0.27, 0), bone),
+    part(panel(chamfered(0.17, 0.19, 0.008, -0.135), 0.27, 0.3, 0.008), playerDeep),
+    ...key(0, 0.42, -0.21, 0.3, 0.9),
   ])
 }
 
-// A tin knight: plumed helm, a heater shield on the left and a long sword swaying out to the right.
+// A tin knight: plumed helm, a chevron shield held out on the left and a great sword swaying out to the right.
 function knight(): Model {
-  const shield: Spot[] = [[0.14, 0.17], [0.37, 0.17], [0.36, -0.03], [0.255, -0.17], [0.15, -0.03]]
-  const sway: Motion = { joint: [-0.22, 0.24, -0.02], turn: [0, 0.25, 0], rate: 0.7 }
-  const blade = (geometry: BufferGeometry) => geometry.rotateY(-0.22).translate(-0.265, 0, 0.02)
+  const shield: Spot[] = [[0.27, 0.2], [0.47, 0.2], [0.46, -0.04], [0.37, -0.18], [0.28, -0.04]]
+  const sway: Motion = { joint: [-0.22, 0.24, -0.02], turn: [0, 0.2, 0], rate: 0.7 }
+  const blade = (geometry: BufferGeometry) => geometry.rotateY(-0.16).translate(-0.32, 0, 0)
   const plume: Motion = { joint: [0, 0.45, 0], turn: [0, 0.3, 0], rate: 1.4 }
   return model([
-    ...pair((side) => foot(side, 0.1, 0.1, ink, 0.12, 0.2)),
-    part(panel(chamfered(0.36, 0.38, 0, -0.02), 0.07, 0.29, 0.05), player),
-    ...pair((side) => part(panel(round(0.1, 6, side * 0.18, 0), 0.24, 0.34, 0.05), playerPale)),
-    part(panel(round(0.13, 7, 0, 0.05), 0.29, 0.44, 0.05), playerDeep),
-    part(panel(chamfered(0.17, 0.035, 0, 0.12, 0), 0.43, 0.455, 0.004), ink),
-    part(panel(chamfered(0.028, 0.09, 0, 0.08, 0), 0.43, 0.457, 0.004), ink),
+    ...pair((side) => foot(side, 0.09, 0.1, ink, 0.11, 0.2)),
+    part(panel(chamfered(0.3, 0.38, 0, -0.02), 0.07, 0.29, 0.05), player),
+    ...pair((side) => part(panel(round(0.085, 6, side * 0.15, 0), 0.24, 0.34, 0.04), playerPale)),
+    part(panel(round(0.12, 7, 0, 0.05), 0.29, 0.44, 0.05), playerDeep),
+    part(panel(chamfered(0.16, 0.035, 0, 0.11, 0), 0.43, 0.455, 0), ink),
+    part(panel(chamfered(0.028, 0.09, 0, 0.08, 0), 0.43, 0.457, 0), ink),
     part(loft(5, [
       { at: [0, 0.45, 0], width: 0.05, height: 0.04 },
       { at: [0, 0.5, -0.14], width: 0.16, height: 0.09 },
       { at: [0, 0.44, -0.23], width: 0, height: 0 },
     ]), playerPale, plume),
-    part(panel(shield, 0.22, 0.3, 0.02), cream),
-    part(panel(chamfered(0.05, 0.25, 0.255, 0.02, 0), 0.29, 0.315, 0), playerDeep),
-    part(panel(chamfered(0.17, 0.05, 0.255, 0.07, 0), 0.29, 0.318, 0), playerDeep),
-    part(panel(chamfered(0.09, 0.09, -0.24, -0.01), 0.18, 0.3), playerDeep, sway),
-    part(blade(panel([[-0.04, 0.05], [0.04, 0.05], [0.036, 0.46], [0, 0.56], [-0.036, 0.46]], 0.23, 0.27, 0.02)), cream, sway),
-    part(blade(panel(chamfered(0.19, 0.05, 0, 0.045, 0.01), 0.23, 0.29, 0.01)), brass, sway),
-    part(blade(panel(chamfered(0.04, 0.13, 0, -0.04, 0), 0.23, 0.27, 0.01)), brass, sway),
-    ...key(0, 0.4, -0.23, 0.22),
+    part(panel(chamfered(0.12, 0.05, 0.22, 0.02, 0), 0.2, 0.25, 0), playerDeep),
+    part(panel(shield, 0.22, 0.3, 0.02), playerDeep),
+    part(panel([[0.29, 0.02], [0.37, 0.14], [0.45, 0.02], [0.45, -0.035], [0.37, 0.075], [0.29, -0.035]], 0.3, 0.315, 0),
+      cream),
+    part(panel(chamfered(0.14, 0.07, -0.25, -0.01, 0), 0.19, 0.27, 0), playerDeep, sway),
+    part(blade(panel([[-0.065, 0.05], [0.065, 0.05], [0.058, 0.55], [0, 0.68], [-0.058, 0.55]], 0.23, 0.27, 0.02)),
+      cream, sway),
+    part(blade(panel(chamfered(0.2, 0.05, 0, 0.035, 0), 0.23, 0.29, 0)), ink, sway),
+    part(blade(panel(chamfered(0.045, 0.14, 0, -0.06, 0), 0.23, 0.27, 0)), playerDeep, sway),
+    ...key(0, 0.4, -0.25, 0.22),
   ])
 }
 
-/** A marble with a swirl in its glass: the facets take their colour from where they lie, so rolling shows. */
+/** A round glass marble with a cream swirl down it from the top: each facet takes its colour from where it lies. */
 function swirled(radius: number, center: Triple, motion: Motion) {
-  const all = boulder(radius, 1).getAttribute('position').array
-  const bands: number[][] = [[], [], []]
+  const all = boulder(radius, 2).getAttribute('position').array
+  const bands: number[][] = [[], []]
   for (let i = 0; i < all.length; i += 9) {
     const [x, y, z] = [0, 1, 2].map((axis) => (all[i + axis] + all[i + 3 + axis] + all[i + 6 + axis]) / 3)
-    const turns = Math.atan2(y, z) / (Math.PI * 2) + (x / radius) * 0.5
-    bands[Math.floor((turns + 2) * 6) % 3].push(...all.slice(i, i + 9))
+    const turns = Math.atan2(x, z) / (Math.PI * 2) + Math.acos(y / Math.hypot(x, y, z)) * 0.34
+    bands[Number((turns * 2 + 4) % 1 < 0.36)].push(...all.slice(i, i + 9))
   }
-  return [playerPale, cream, playerDeep].map((color, i) => part(solid(bands[i]).translate(...center), color, motion))
+  return [playerPale, cream].map((color, i) => part(solid(bands[i]).translate(...center), color, motion))
 }
 
-// A cart pushing a great glass marble in a scoop.
+// A cart carrying a great glass marble in an open cradle.
 function marbler(): Model {
-  const scoop: Spot[] = [[-0.31, 0.36], [-0.29, 0.05], [-0.15, -0.09], [0.15, -0.09], [0.29, 0.05], [0.31, 0.36]]
-  const hollow: Spot[] = [[-0.23, 0.36], [-0.21, 0.09], [-0.12, -0.02], [0.12, -0.02], [0.21, 0.09], [0.23, 0.36]]
   return model([
     ...pair((side) => wheel(side * 0.3, 0.09, -0.27, 0.09, 0.08)).flat(),
-    part(panel(chamfered(0.48, 0.34, 0, -0.23), 0.08, 0.2), player),
-    part(panel(chamfered(0.3, 0.2, 0, -0.27), 0.2, 0.3, 0.05), playerDeep),
-    part(rim(scoop, hollow, 0.08, 0.2), playerDeep),
-    part(panel(hollow, 0.08, 0.11, 0), ink),
-    ...swirled(0.19, [0, 0.27, 0.16], { spin: true, joint: [0, 0.27, 0.16], turn: [1, 0, 0], rate: 0.5 }),
-    ...key(0, 0.42, -0.3, 0.3, 0.068),
+    part(panel(chamfered(0.48, 0.27, 0, -0.25), 0.08, 0.2), player),
+    part(panel(chamfered(0.3, 0.17, 0, -0.27), 0.2, 0.3, 0.05), playerDeep),
+    ...pair((side) => [
+      part(panel([[side * 0.24, -0.12], [side * 0.31, -0.12], [side * 0.31, 0.24], [side * 0.25, 0.3]], 0.08, 0.2, 0.015),
+        playerDeep),
+      part(panel(round(0.045, 8, side * 0.272, 0.27), 0.08, 0.23, 0.02), ink),
+    ]).flat(),
+    ...swirled(0.175, [0, 0.24, 0.16], { spin: true, joint: [0, 0.24, 0.16], turn: [0, 1, 0], rate: 0.4 }),
+    ...key(0, 0.42, -0.3, 0.3),
   ])
 }
 
-// A long torch on wheels: ribbed grip, and a wide head with its lens tipped up to the sky.
+// A long torch on wheels: ribbed grip, a wide head with a big round lens, and the light it throws ahead.
 function torch(): Model {
   const tube = (from: number, to: number, width: number, color: number, wider = width) =>
     part(loft(6, [
       { at: [0, 0.17, from], width, height: width },
       { at: [0, 0.17, to], width: wider, height: wider },
     ]), color)
+  const lens = (radius: number, height: number, color: number) =>
+    part(panel(round(radius, 10), 0, height, 0).rotateX(0.35).translate(0, 0.33, 0.21), color)
+  const ray = (from: number, to: number, wide: number, color: number) =>
+    part(panel([[from, 0.36], [to, 0.36], [to * wide, 0.68], [from * wide, 0.68]], 0.24, 0.25, 0), color)
   return model([
-    ...pair((side) => [...wheel(side * 0.13, 0.06, 0.04, 0.06), ...wheel(side * 0.13, 0.06, -0.24, 0.06)]).flat(),
-    tube(-0.36, -0.29, 0.15, brass, 0.2),
-    tube(-0.29, 0.11, 0.18, player),
-    ...[0, 1, 2].map((i) => tube(-0.23 + i * 0.12, -0.19 + i * 0.12, 0.215, ink)),
-    tube(0.11, 0.21, 0.2, playerDeep, 0.36),
-    tube(0.21, 0.31, 0.36, playerDeep),
-    part(panel(round(0.17), -0.012, 0.02, 0.015).rotateX(0.55).translate(0, 0.27, 0.31), brass),
-    part(panel(round(0.13), -0.006, 0.014, 0.008).rotateX(0.55).translate(0, 0.295, 0.315), cream),
-    part(panel(chamfered(0.07, 0.11, 0, -0.01), 0.26, 0.3), cream),
-    ...key(0, 0.36, -0.21, 0.26, 0.058),
+    ...pair((side) => [...wheel(side * 0.13, 0.06, -0.06, 0.06), ...wheel(side * 0.13, 0.06, -0.37, 0.06)]).flat(),
+    tube(-0.5, -0.43, 0.14, bone, 0.2),
+    tube(-0.43, 0.02, 0.18, player),
+    ...[0, 1, 2].map((i) => tube(-0.36 + i * 0.13, -0.31 + i * 0.13, 0.215, ink)),
+    tube(0.02, 0.14, 0.2, playerDeep, 0.38),
+    tube(0.14, 0.3, 0.4, playerDeep),
+    lens(0.17, 0.025, bone),
+    lens(0.135, 0.04, cream),
+    part(panel(round(0.035, 6, 0.045, 0), 0.04, 0.048, 0).rotateX(0.35).translate(0, 0.33, 0.21), playerPale),
+    ray(-0.11, -0.05, 2.6, playerPale),
+    ray(-0.02, 0.02, 2.6, playerPale),
+    ray(0.05, 0.11, 2.6, playerPale),
+    ...key(0, 0.36, -0.3, 0.26, 0.9),
   ])
 }
 
@@ -256,61 +276,67 @@ function magnet(): Model {
   ])
 }
 
-// A low wide body with two great claw arms, their jaws opening and closing.
+// A toy grabber: a squat carriage that reaches out with lazy tongs and one claw, stretching as it runs.
 function grabber(): Model {
-  const arm = (side: -1 | 1) => {
-    const jaw = (inward: -1 | 1) => {
-      const x = (across: number) => side * (0.25 - inward * across)
-      return part(
-        panel([[x(0.015), 0.04], [x(0.1), 0.09], [x(0.115), 0.19], [x(0.02), 0.29], [x(0.06), 0.18], [x(0.045), 0.11]],
-          0.18, 0.25, 0),
-        inward > 0 ? cream : bone,
-        { joint: [x(0.015), 0.2, 0.05], turn: [0, side * inward * 0.3, 0], rate: 1.1, phase: 0.5 },
-      )
-    }
-    return [
-      part(panel([[side * 0.1, -0.09], [side * 0.3, -0.04], [side * 0.3, 0.05], [side * 0.2, 0.05], [side * 0.1, 0]],
-        0.13, 0.23, 0), playerDeep),
-      part(panel(round(0.072, 7, side * 0.25, 0.035), 0.16, 0.28, 0.035), player),
-      jaw(1),
-      jaw(-1),
-    ]
-  }
+  const [half, swing, rate] = [0.075, 0.22, 0.9]
+  const step = half * Math.SQRT2
+  // Each pair of crossed bars opens and closes about its own pin, and all further out ride along.
+  const reach = (crosses: number): Triple => [0, 0, crosses * half * Math.SQRT2 * swing]
+  const tongs = [0, 1, 2].flatMap((i) => {
+    const z = -0.03 + (i + 0.5) * step
+    const bar = (lean: -1 | 1) =>
+      part(panel(chamfered(half * 2 + 0.02, 0.032, 0, 0, 0), 0, 0.022, 0)
+        .rotateY((lean * Math.PI) / 4).translate(0, 0.2 + lean * 0.012, z),
+      lean < 0 ? playerPale : cream, { joint: [0, 0.2, z], turn: [0, lean * swing, 0], slide: reach(i + 0.5), rate })
+    return [bar(-1), bar(1), part(panel(round(0.018, 5, 0, z), 0.22, 0.245, 0), ink, { slide: reach(i + 0.5), rate })]
+  })
+  const end = -0.03 + 3 * step
+  const jaw = (side: -1 | 1) =>
+    part(panel([[side * 0.01, 0], [side * 0.11, 0.04], [side * 0.115, 0.13], [side * 0.03, 0.18], [side * 0.065, 0.11],
+      [side * 0.055, 0.065]].map(([x, z]): Spot => [x, z + end]), 0.17, 0.24, 0),
+    cream, { joint: [0, 0.2, end], turn: [0, side * 0.3, 0], slide: reach(3), rate })
   return model([
-    ...pair((side) => wheel(side * 0.18, 0.065, -0.13, 0.065, 0.07)).flat(),
-    part(panel(chamfered(0.32, 0.26, 0, -0.07), 0.07, 0.2, 0.04), player),
-    part(panel(round(0.09, 8, 0, -0.04), 0.2, 0.29, 0.05), playerPale),
-    part(panel(round(0.035, 6, 0, -0.01), 0.29, 0.31, 0), ink),
-    ...pair(arm).flat(),
-    ...key(0, 0.33, -0.2, 0.2, 0.055),
+    ...pair((side) => [...wheel(side * 0.26, 0.07, -0.06, 0.07), ...wheel(side * 0.26, 0.07, -0.2, 0.07)]).flat(),
+    part(panel(chamfered(0.46, 0.2, 0, -0.13), 0.07, 0.17, 0.035), playerDeep),
+    part(panel(chamfered(0.24, 0.16, 0, -0.12), 0.17, 0.27, 0.05), player),
+    ...tongs,
+    part(panel(round(0.055, 8, 0, end), 0.17, 0.26, 0.025), player, { slide: reach(3), rate }),
+    jaw(-1),
+    jaw(1),
+    ...key(0, 0.36, -0.18, 0.27, 0.9),
   ])
 }
 
-// A narrow launcher cart that throws a fat yo-yo out ahead of it on its string. The yo-yo leans, so its face shows.
+// One big yo-yo lying flat, a star spinning on its face, its string looping back to the finger ring.
 function yoyo(): Model {
-  const lean = 0.75
-  const throwing: Motion = { slide: [0, 0, 0.09], rate: 0.8 }
-  const spinning: Motion = {
-    ...throwing, spin: true, joint: [0, 0.23, 0.19], turn: [Math.cos(lean), Math.sin(lean), 0],
-  }
-  // Built with its axle upright, then tipped over towards the side.
-  const tipped = (geometry: BufferGeometry) => geometry.rotateZ(lean - Math.PI / 2).translate(0, 0.23, 0.19)
-  const disc = (from: number, to: number, color: number, radius = 0.17) =>
-    part(tipped(panel(round(radius, 8), from, to, 0.025)), color, spinning)
+  const throwing: Motion = { slide: [0, 0, 0.06], rate: 0.8 }
+  const spinning: Motion = { ...throwing, spin: true, joint: [0, 0, 0.17], turn: [0, 1, 0] }
+  // A flat cream band winding out from the hub.
+  const spiral = Array.from({ length: 20 }, (_, i) => {
+    const at = (step: number, out: number): Triple => {
+      const [angle, far] = [step * 0.55, 0.025 + step * 0.0058 + out]
+      return [Math.sin(angle) * far, 0.182, 0.17 + Math.cos(angle) * far]
+    }
+    const [from, to, across, along] = [at(i, 0), at(i, 0.028), at(i + 1, 0.028), at(i + 1, 0)]
+    return [from, to, across, from, across, along].flat()
+  })
+  const path: Spot[] = [[0.02, 0.01], [0.11, -0.07], [0.1, -0.17], [-0.05, -0.2], [-0.08, -0.27], [0, -0.32]]
+  const string = path.slice(1).map(([x, z], i) => {
+    const [fromX, fromZ] = path[i]
+    const far = Math.hypot(x - fromX, z - fromZ)
+    const [offX, offZ] = [((z - fromZ) / far) * 0.015, ((fromX - x) / far) * 0.015]
+    return part(panel([[fromX + offX, fromZ + offZ], [x + offX, z + offZ], [x - offX, z - offZ], [fromX - offX, fromZ - offZ]],
+      0.09, 0.11, 0), cream)
+  })
   return model([
-    ...pair((side) => [...wheel(side * 0.11, 0.055, -0.16, 0.055, 0.05), ...wheel(side * 0.11, 0.055, -0.33, 0.055, 0.05)])
-      .flat(),
-    part(panel(chamfered(0.17, 0.28, 0, -0.25), 0.05, 0.16), playerDeep),
-    part(panel(chamfered(0.045, 0.3, 0, -0.08, 0), 0.19, 0.23, 0), brass, throwing),
-    disc(-0.085, -0.03, playerDeep),
-    disc(-0.03, 0.025, cream, 0.075),
-    disc(0.025, 0.09, player),
-    part(tipped(rim(round(0.12, 10), round(0.085, 10), 0.09, 0.098)), cream, spinning),
-    part(tipped(panel(round(0.032, 6), 0.09, 0.11, 0)), brass, spinning),
-    part(tipped(panel(round(0.022, 5, 0.053, 0), 0.09, 0.1, 0)), cream, spinning),
-    part(rim(round(0.055, 6, 0, -0.41), round(0.028, 6, 0, -0.41), 0.14, 0.17), cream),
-    ...key(0, 0.3, -0.25, 0.16, 0.055),
-  ])
+    part(panel(round(0.19, 12, 0, 0.17), 0.05, 0.16, 0.035), player, throwing),
+    part(panel(round(0.155, 12, 0, 0.17), 0.16, 0.175, 0), playerDeep, throwing),
+    part(solid(spiral.flat()), cream, spinning),
+    part(panel(round(0.03, 6, 0, 0.17), 0.175, 0.2, 0.01), ink, spinning),
+    ...string,
+    part(rim(round(0.088, 8, 0, -0.39), round(0.05, 8, 0, -0.39), 0.08, 0.12), cream),
+    ...key(0, 0.24, -0.06, 0.1, 0.72),
+  ], 'swim', 0.04)
 }
 
 // A tin ship: pointed hull, cannon ports down each side, three billowing sails.
@@ -325,8 +351,8 @@ function galleon(): Model {
     return [
       part(cloth(panel([[-w, -0.075], [-w * 0.5, -0.035], [w * 0.5, -0.035], [w, -0.075], [w * 0.75, 0.085], [-w * 0.75, 0.085]],
         -0.01, 0.015, 0)), cream, billow),
-      part(cloth(panel(chamfered(width * 1.08, 0.018, 0, -0.08, 0), 0, 0.022, 0)), brass, billow),
-      part(panel(chamfered(0.026, 0.026, 0, z, 0), 0.17, 0.4, 0), brass),
+      part(cloth(panel(chamfered(width * 1.08, 0.018, 0, -0.08, 0), 0, 0.022, 0)), playerDeep, billow),
+      part(panel(chamfered(0.026, 0.026, 0, z, 0), 0.17, 0.4, 0), playerDeep),
     ]
   }
   return model([
@@ -335,7 +361,7 @@ function galleon(): Model {
     part(panel(deck, 0.14, 0.17, 0), playerDeep),
     ...pair((side) => [-0.17, 0.05].map((z) =>
       part(panel(chamfered(0.1, 0.05, side * 0.215, z, 0), 0.13, 0.18, 0), ink))).flat(),
-    part(panel(chamfered(0.026, 0.15, 0, 0.43, 0), 0.16, 0.19, 0), brass),
+    part(panel(chamfered(0.026, 0.15, 0, 0.43, 0), 0.16, 0.19, 0), cream),
     ...sail(0.2, 0.32, 0),
     ...sail(0.02, 0.44, 0.15),
     ...sail(-0.18, 0.34, 0.3),
@@ -357,12 +383,12 @@ function submarine(): Model {
       0.14, 0.17, 0), player)),
     part(panel(chamfered(0.19, 0.27, 0, -0.01, 0.075), 0.26, 0.4, 0.035), playerPale),
     part(panel(round(0.06, 8, 0, 0.035), 0.4, 0.415, 0), cream),
-    part(panel(round(0.022, 5, 0, -0.07), 0.4, 0.49, 0), brass),
-    part(panel(chamfered(0.05, 0.09, 0, -0.045, 0), 0.47, 0.5, 0), brass),
+    part(panel(round(0.022, 5, 0, -0.07), 0.4, 0.49, 0), ink),
+    part(panel(chamfered(0.05, 0.09, 0, -0.045, 0), 0.47, 0.5, 0), ink),
     ...[0.19, 0.28].map((z) => part(panel(round(0.033, 6, 0, z), 0.28, 0.315, 0), cream)),
-    part(panel(chamfered(0.28, 0.045, 0, -0.42, 0), 0.14, 0.18, 0), brass, blades),
-    part(panel(chamfered(0.045, 0.045, 0, -0.42, 0), 0.02, 0.3, 0), brass, blades),
-    ...key(0, 0.38, -0.22, 0.24, 0.058),
+    part(panel(chamfered(0.28, 0.045, 0, -0.42, 0), 0.14, 0.18, 0), cream, blades),
+    part(panel(chamfered(0.045, 0.045, 0, -0.42, 0), 0.02, 0.3, 0), cream, blades),
+    ...key(0, 0.38, -0.22, 0.24, 0.95),
   ])
 }
 
@@ -377,22 +403,22 @@ function drummer(): Model {
     const stick = (geometry: BufferGeometry) => geometry.rotateY(-side * 0.55).translate(side * 0.19, 0, -0.08)
     return [
       part(panel(chamfered(0.085, 0.17, side * 0.18, -0.12, 0), 0.28, 0.36, 0), player, beat),
-      part(stick(panel(chamfered(0.026, 0.2, 0, 0.08, 0), 0.35, 0.37, 0.006)), brass, beat),
+      part(stick(panel(chamfered(0.026, 0.2, 0, 0.08, 0), 0.35, 0.37, 0.006)), ink, beat),
       part(stick(panel(round(0.035, 6, 0, 0.19), 0.34, 0.39, 0.02)), cream, beat),
     ]
   }
   return model([
     ...pair((side) => foot(side, 0.09, -0.27, ink, 0.1, 0.15)),
-    part(panel(round(radius, 10, 0, z), 0.07, 0.25, 0), playerDeep),
-    part(rim(round(radius, 10, 0, z), round(radius * 0.8, 10, 0, z), 0.25, 0.29), brass),
+    part(panel(round(radius, 10, 0, z), 0.07, 0.25, 0), player),
+    part(rim(round(radius, 10, 0, z), round(radius * 0.8, 10, 0, z), 0.25, 0.29), playerDeep),
     part(panel(round(radius * 0.8, 10, 0, z), 0.25, 0.27, 0), cream),
     ...ropes,
     part(panel(chamfered(0.3, 0.17, 0, -0.19), 0.08, 0.34, 0.05), player),
     part(panel(round(0.105, 6, 0, -0.2), 0.34, 0.42, 0.03), cream),
     part(panel(round(0.095, 6, 0, -0.215), 0.42, 0.55, 0.03), playerPale),
-    sphere(0.04, [0, 0.58, -0.215], brass),
+    sphere(0.04, [0, 0.58, -0.215], cream),
     ...pair(arm).flat(),
-    ...key(0, 0.36, -0.37, 0.2, 0.055),
+    ...key(0, 0.36, -0.37, 0.2, 0.9),
   ])
 }
 
@@ -406,7 +432,7 @@ function biplane(): Model {
   const body = (z: number, width: number) => ({ at: [0, 0.18, z] as Triple, width, height: width })
   return model([
     part(loft(6, [body(-0.33, 0.04), body(-0.12, 0.11), body(0.08, 0.17), body(0.16, 0.17)]), playerDeep),
-    part(loft(6, [body(0.14, 0.2), body(0.21, 0.17)]), brass),
+    part(loft(6, [body(0.14, 0.2), body(0.21, 0.17)]), bone),
     part(loft(6, [body(0.21, 0.07), body(0.27, 0)]), cream),
     ...wing(0.13, 0.86, 0.1, playerDeep, cream),
     ...wing(-0.03, 0.92, 0.29, playerPale, player),
@@ -415,7 +441,7 @@ function biplane(): Model {
     part(panel(chamfered(0.035, 0.11, 0, -0.32, 0.01), 0.21, 0.31, 0.012), cream),
     part(panel(chamfered(0.27, 0.04, 0, 0.245, 0.012), 0.16, 0.2, 0.01), ink, blades),
     part(panel(chamfered(0.04, 0.04, 0, 0.245, 0.012), 0.045, 0.315, 0.008), ink, blades),
-    ...key(0, 0.36, -0.15, 0.2, 0.06),
+    ...key(0, 0.36, -0.15, 0.2, 0.95),
   ], 'fly', 0.22)
 }
 
@@ -428,7 +454,7 @@ function starship(): Model {
       part(loft(6, [ring(from, width * 0.8), ring(from + 0.08, width), ring(to - 0.1, width)]), color),
       part(loft(6, [ring(to - 0.1, width), ring(to, 0)]), cream),
       part(loft(5, [ring(from - 0.04, width * 0.75), ring(from, width * 0.6)]), ink),
-      part(loft(4, [ring(from - 0.13, 0), ring(from - 0.03, width * 0.55)]), brass, flicker),
+      part(loft(4, [ring(from - 0.13, 0), ring(from - 0.03, width * 0.55)]), cream, flicker),
     ]
   }
   return model([
@@ -437,7 +463,7 @@ function starship(): Model {
     ...pair((side) => part(
       panel([[side * 0.2, -0.02], [side * 0.38, -0.27], [side * 0.38, -0.36], [side * 0.2, -0.27]], 0.13, 0.18, 0.012),
       playerDeep)),
-    part(panel(round(0.055, 8, 0, 0.13), 0.23, 0.265, 0.012), brass),
+    part(panel(round(0.055, 8, 0, 0.13), 0.23, 0.265, 0.012), cream),
     part(panel(round(0.035, 8, 0, 0.13), 0.26, 0.275, 0.006), ink),
     ...pair((side) => part(panel(chamfered(0.07, 0.05, side * 0.17, 0, 0), 0.2, 0.235, 0.006), cream)),
     ...key(0, 0.37, -0.15, 0.24),
