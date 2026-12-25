@@ -73,7 +73,7 @@ export class View {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     this.renderer.toneMapping = ACESFilmicToneMapping
     this.actors = new Actors(this.scene, this.glows, world)
-    this.effects = new Effects(this.scene, (kind) => this.actors.shape(kind), this.actors.kinds)
+    this.effects = new Effects(this.scene, this.glows, (kind) => this.actors.shape(kind), this.actors.kinds)
     this.cold = coldLight()
     this.scene.add(this.cold)
     this.renderer.compile(this.scene, this.camera)
@@ -135,8 +135,13 @@ export class View {
           break
         case 'blast':
           this.addShake(event.radius > 3 ? 1 : 0.3)
-          this.effects.ring(event, palette.rim, event.radius)
-          this.effects.flash(event, event.radius)
+          this.effects.blast(event, event.radius)
+          break
+        case 'knock':
+          this.effects.knock(event)
+          break
+        case 'swallow':
+          this.effects.swallow(event, world)
           break
         case 'close':
           this.effects.streak(event, player)
@@ -202,7 +207,7 @@ export class View {
     this.scenery.update(world, now)
     this.glows.clear()
     this.actors.update(world, playerStep, seconds, death !== null || this.rewound !== null)
-    this.effects.update(step, playerStep)
+    this.effects.update(step, playerStep, world)
     this.glows.flush()
 
     const light = this.cold.material.uniforms.amount
