@@ -116,7 +116,12 @@ class Cast {
       const { x, y, z } = this.at.fromArray(at).applyMatrix4(dummy.matrix)
       this.glows.add(x, y, z, size * dummy.scale.x, color, shine)
       if (!flame || at[2] > -0.2) continue
-      for (let i = 1; i < 5; i++) this.glows.add(x, y, z + i * flame * 0.18, size * (0.9 - i * 0.13), color, shine * (1 - i * 0.18))
+      // More links in a longer one, or it would fall apart into dots.
+      const links = Math.ceil(4 * Math.max(1, flame ** 2))
+      for (let i = 1; i <= links; i++) {
+        const along = i / links
+        this.glows.add(x, y, z + along * flame * 0.72, size * (1 - along * 0.6), color, shine * (1 - along * 0.75))
+      }
     }
   }
 }
@@ -148,6 +153,8 @@ export class Actors {
   /** The player's speed, and how much of it is sideways, both evened out. */
   private pace = 0
   private slip = 0
+  /** The level of heat its engines show. */
+  private glow = 0
   private flash = 0
 
   constructor(scene: Scene, glows: Glows, world: World) {
@@ -263,7 +270,7 @@ export class Actors {
     return this.dummy
   }
 
-  private placePlayer({ player, velocity, character, stride, shave, aim, size, twists }: World, step: number) {
+  private placePlayer({ player, velocity, character, stride, shave, aim, size, twists, heatLevel }: World, step: number) {
     // It settles with travel, not time, so a stopped ship hangs in the middle of its turn.
     const settling = stride ? Math.min(1, step * 4) : 1
     this.pace += (Math.hypot(velocity.x, velocity.z) - this.pace) * settling
@@ -274,7 +281,12 @@ export class Actors {
     dummy.rotation.x -= clamp(this.pace * 0.03, 0.15)
     dummy.rotation.z += clamp(this.slip * 0.13, 0.6)
     const burn = clamp(this.pace * 0.2, 1)
-    this.bodies[character].add(dummy, plain, stride, 1, 0.6 + 0.4 * burn, burn)
+    // Easing in and out over a third of a cell or so.
+    this.glow += (heatLevel - this.glow) * settling * 0.75
+    this.bodies[character].add(dummy, plain, stride, 1, (0.6 + 0.4 * burn) * (1 + this.glow * 0.3), burn * (1 + this.glow * 0.5))
+    // It lights up from below, and its tail turns white.
+    this.glows.add(player.x, FLIGHT - 0.1, player.z + size.length * 0.2, size.length * 2.4, palette.flame, this.glow * 0.3)
+    this.glows.add(player.x, FLIGHT, player.z + size.length * 0.55, size.length * 0.7, palette.white, this.glow * 0.5)
     // Over the tail, clear of the nose and of what it fires.
     for (let i = 0; i < twists.size; i++) {
       this.rest.power.add(this.stand({ x: player.x, z: player.z + size.length * (0.2 + i * 0.3) }, 0.2), plain, stride, 1, 0.5)

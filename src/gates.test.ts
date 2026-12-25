@@ -85,14 +85,12 @@ test('dying inside loses the prize, and a rewind does not go on with it', () => 
   assert.equal(world.pickups.count, 0)
 })
 
-test('a Full Stop holds the clock and no breath ends inside', () => {
+test('a Full Stop holds the clock', () => {
   const world = running()
   world.safeTravel = Infinity
   enter(world)
   drive(world, 0.3, 0, 1)
-  world.damage(world.addEnemy('shard', world.player.x + 3, world.player.z - 3, 0), Infinity)
   wait(world, 1)
-  assert.equal(world.breath, 1)
   world.charge = 1
   world.stopTime()
   const { rush, travel } = world

@@ -157,7 +157,7 @@ function play(kind: CharacterKind, seed: number) {
   let frames = 0
   while (!world.collapsing) {
     const move = steer(world, random)
-    // Flown in strokes, with a rest long enough to let each breath out.
+    // Flown in strokes, with a rest between them.
     if (frames % (4 * FRAMES_PER_SECOND) < 3 * FRAMES_PER_SECOND) world.drag(move.x * FRAME, move.z * FRAME)
     if (world.charge >= 1) world.stopTime()
     world.update(FRAME)
@@ -196,9 +196,9 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
     ...comboKinds.filter((kind) => !coverage.combos.has(kind)),
-    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath', 'bait', 'lasso', 'gate', 'prize', 'burst'].filter((event) => !coverage.events.has(event)),
+    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'heat', 'bait', 'lasso', 'gate', 'prize', 'burst'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
-    // What a run that never loses and never turns back still meets. Breaths come from elsewhere.
+    // What a run that never loses and never turns back still meets.
     ...['halo', 'seeker', 'corsair', 'mortar', 'graviton', 'pulsar'].filter((kind) => !coverage.dares.has(kind)),
   ]
   assert.deepEqual(missing, [])

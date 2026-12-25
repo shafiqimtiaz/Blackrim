@@ -363,10 +363,9 @@ export const tuning = {
   pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel, later for the heavy
   massGlide: 0.3,
   // Time powers, all by feel. The reasons are in docs/plan.md.
-  // One breath: what is done in one stroke. It is let out after `still` seconds without a drag, and from `from` kills
-  // and near misses it pays their number squared, up to `most`, times `pays`. So two long ones beat one endless one.
-  // `tick` is the seconds between two steps of its count, and `shown` how long it stays. All by feel.
-  breath: { still: 0.4, from: 5, most: 12, pays: 0.5, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
+  // Kills and near misses in a row burn the ship hotter: a level at each of `at`, and with each its own gun fires faster by
+  // `faster`. After every `lasts` cells flown without one it falls back a level. All by feel.
+  heat: { at: [5, 12, 24], lasts: 3.5, faster: 0.12, names: ['Warm', 'Red hot', 'White hot'] },
   close: { gap: 0.2, charge: 0.25, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long

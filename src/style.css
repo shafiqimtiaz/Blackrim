@@ -187,31 +187,6 @@ i {
   }
 }
 
-/* The tally of a breath: the player's own pale and orange, larger for a larger count. */
-#breath {
-  position: fixed;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: max-content;
-  opacity: 0;
-  font-family: var(--display);
-  line-height: 1.1;
-  text-shadow: var(--shade), var(--shade);
-  pointer-events: none;
-}
-#breath b {
-  font-weight: 600;
-  font-size: calc(21px + var(--count, 3) * 1.1px);
-}
-#breath span {
-  color: var(--accent);
-  font-weight: 600;
-  font-size: calc(17px + var(--count, 3) * 0.6px);
-}
-
 #hud {
   position: fixed;
   z-index: 1;

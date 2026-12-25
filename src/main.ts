@@ -123,7 +123,7 @@ function popUp(event: GameEvent) {
     const at = { x: event.x, z: Math.min(event.z, flight.world.rimZ - 0.3) }
     hud.popUp(at, `+${event.points}`, orange)
   }
-  if (event.type === 'breath') hud.ring(event)
+  if (event.type === 'heat') hud.popUp(flight.world.player, tuning.heat.names[event.level - 1], orange)
   if (event.type === 'close') hud.popUp(event, `+${event.points}`, orange)
 }
 
@@ -218,7 +218,6 @@ function frame(now: number) {
     flight.do((world) => world.update(seconds))
     if (world.started && !world.lobby && !world.death) lived += seconds
     world.events.forEach(handle)
-    if (!world.death && (world.velocity.x || world.velocity.z)) hud.hush()
     // Dares count on the real world only, and are saved at once. The results tell of a ship won.
     if (tally.update(save, world, world.events, seconds).length) store(save)
     buzz(world.events)

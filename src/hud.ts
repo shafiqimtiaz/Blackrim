@@ -85,8 +85,6 @@ export class Hud {
   private labels = element('labels')
   private ways = element('forks')
   private popups = element('popups')
-  private breath = element('breath')
-  private rung: { count: number; points: number; since: number } | null = null
   private copyLog = element('copyLog')
   private bookButton = element('bookButton')
   private offers = element('offers')
@@ -117,7 +115,6 @@ export class Hud {
     this.stretch = -1
     this.hinting = false
     this.popups.replaceChildren()
-    this.hush()
     write(this.copyLog, 'Copy run log')
     for (const banner of [this.banner, this.worldBanner]) banner.replaceChildren()
   }
@@ -128,37 +125,6 @@ export class Hud {
 
   showHint() {
     this.hinting = true
-  }
-
-  /** Rings out a breath over the ship, where it was let out. */
-  ring({ x, z, count, points }: Point & { count: number; points: number }) {
-    this.hush()
-    this.rung = { count, points, since: performance.now() }
-    // Clear of the ship and of the clock round it, and above any words already up there.
-    const at = this.view.project({ x, z: z - 0.65 }, 0)
-    const banner = this.banner.getAnimations().length ? this.banner.getBoundingClientRect().top : Infinity
-    this.breath.style.translate =
-      `clamp(8px, ${at.x * innerWidth}px - 50%, 100vw - 100% - 8px) calc(${Math.min(at.y * innerHeight, banner)}px - 100%)`
-    this.breath.style.setProperty('--count', String(Math.min(count, tuning.breath.most)))
-    this.countUp()
-    this.breath.animate({ opacity: [0, 1, 1, 0], offset: [0, 0.06, 0.8, 1] }, { duration: tuning.breath.shown * 1000 })
-  }
-
-  /** A new drag cuts the tally short. */
-  hush() {
-    this.breath.getAnimations().forEach((animation) => animation.cancel())
-    this.rung = null
-  }
-
-  private countUp() {
-    if (!this.rung) return
-    const { count, points, since } = this.rung
-    const { most, tick } = tuning.breath
-    const steps = Math.min(count, most)
-    const step = still.matches ? steps : Math.min(steps, 1 + Math.floor((performance.now() - since) / 1000 / tick))
-    const [total, pays] = this.breath.children as unknown as HTMLElement[]
-    write(total, `${Math.round((count * step) / steps)} in one breath`)
-    write(pays, `+${Math.round((points * step) / steps)}`)
   }
 
   popUp(at: Point, text: string, color: string) {
@@ -231,7 +197,6 @@ export class Hud {
     if (world.charge < 1) this.hinting = false
     this.hint.hidden = !running || !this.hinting
 
-    this.countUp()
     this.start.hidden = death !== null || world.started
     this.copyLog.hidden = !lobby || save.log.length < tuning.runLog.offeredFrom
     this.bookButton.hidden = !lobby
