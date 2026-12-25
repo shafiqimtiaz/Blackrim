@@ -1,5 +1,6 @@
 import { type Enemy, enemyStats } from './enemies.ts'
 import type { CharacterKind } from './lobby.ts'
+import { bend, fall, shove } from './physics.ts'
 import { turnTowards } from './steer.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
@@ -42,10 +43,13 @@ export function moveBullet(world: World, bullet: Bullet, travel: number) {
     const swing = Math.sin(flown + travel * stats.weaveRate) - Math.sin(flown)
     bullet.x += bullet.side * stats.weave * swing
   }
+  if (stats.life - bullet.life >= stats.fly) speed = 0
+  bend(bullet, speed, fall(world, bullet), travel)
   bullet.x += bullet.dx * speed * travel
   bullet.z += bullet.dz * speed * travel
   bullet.life -= travel
-  if (stats.lob && bullet.life <= 0) world.explode(bullet, stats.splash, stats.damage, stats.push)
+  if (stats.pull) shove(world, bullet, stats.reach, -stats.pull * travel)
+  if ((stats.lob || stats.pull) && bullet.life <= 0) world.explode(bullet, stats.splash, stats.damage, stats.push)
   return bullet.life > 0 && Math.abs(bullet.z - world.player.z) < tuning.bulletRange
 }
 
@@ -92,49 +96,50 @@ const ring = 8
 /** Each character's volley. `turn` swaps between -1 and 1. It returns one of its main bullets. */
 const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number) => Bullet> = {
   // Twin barrels line up with the robot's own gun, the others get them beside their attack.
-  robot: (shoot, _, twins) =>
+  needle: (shoot, _, twins) =>
     Array.from({ length: twins + 1 }, (_, i) => shoot('gun', 0, spread(i, twins + 1) * 0.14))[0],
-  top: (shoot) => shoot('disc'),
-  globe: (shoot) => {
+  halo: (shoot) => shoot('disc'),
+  frost: (shoot) => {
     shoot('ice', -0.06, -0.1)
     return shoot('ice', 0.06, 0.1)
   },
-  alarm: (shoot) =>
+  pulsar: (shoot) =>
     Array.from({ length: ring }, (_, i) =>
-      shoot('chime', (i / ring) * Math.PI * 2, 0, tuning.characters.alarm.length / 2))[0],
-  dealer: (shoot) => {
-    for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('card', angle)
-    return shoot('card')
+      shoot('pulse', (i / ring) * Math.PI * 2, 0, tuning.characters.pulsar.length / 2))[0],
+  fantail: (shoot) => {
+    for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('blade', angle)
+    return shoot('blade')
   },
-  knight: (shoot) => shoot('slash'),
-  marbler: (shoot) => shoot('marble'),
-  torch: (shoot) => shoot('beam'),
-  magnet: (shoot, turn) => shoot('homing', turn * 0.9, turn * 0.22, 0.2),
-  grabber: (shoot) => {
-    shoot('pincer', -0.45, -0.3).side = -1
-    const right = shoot('pincer', 0.45, 0.3)
+  scythe: (shoot) => shoot('crescent'),
+  nova: (shoot) => shoot('star'),
+  lance: (shoot) => shoot('beam'),
+  seeker: (shoot, turn) => shoot('homing', turn * 0.9, turn * 0.22, 0.2),
+  caliper: (shoot) => {
+    shoot('claw', -0.45, -0.3).side = -1
+    const right = shoot('claw', 0.45, 0.3)
     right.side = 1
     return right
   },
-  yoyo: (shoot) => shoot('string', 0, 0, -tuning.bullets.string.length / 2),
-  galleon: (shoot, turn) => {
-    if (turn < 0) return shoot('cannonball')
-    shoot('cannonball', -Math.PI / 2, -0.2, 0.3)
-    return shoot('cannonball', Math.PI / 2, 0.2, 0.3)
+  tether: (shoot) => shoot('tether', 0, 0, -tuning.bullets.tether.length / 2),
+  corsair: (shoot, turn) => {
+    if (turn < 0) return shoot('slug')
+    shoot('slug', -Math.PI / 2, -0.2, 0.3)
+    return shoot('slug', Math.PI / 2, 0.2, 0.3)
   },
-  submarine: (shoot) => {
-    shoot('torpedo').side = -1
-    const other = shoot('torpedo')
+  helix: (shoot) => {
+    shoot('helix').side = -1
+    const other = shoot('helix')
     other.side = 1
     return other
   },
-  drummer: (shoot) => shoot('drumbeat'),
-  biplane: (shoot) => {
+  breaker: (shoot) => shoot('wave'),
+  mortar: (shoot) => {
     shoot('gun')
-    shoot('bomb', -0.25, -0.2)
-    return shoot('bomb', 0.25, 0.2)
+    shoot('shell', -0.25, -0.2)
+    return shoot('shell', 0.25, 0.2)
   },
-  starship: (shoot) => {
+  graviton: (shoot) => shoot('well'),
+  trident: (shoot) => {
     for (const across of [-0.5, 0.5]) shoot('gun', 0, across)
     return shoot('gun')
   },
@@ -188,7 +193,7 @@ export class Arsenal {
     const twins = this.levels.twin
     const main = attacks[world.character](shoot, this.volleys % 2 ? -1 : 1, twins)
     world.events.push({ type: 'shoot', bullet: main.kind })
-    if (world.character !== 'robot') {
+    if (world.character !== 'needle') {
       for (let i = 0; i < twins; i++) shoot('gun', 0, (i % 2 ? -1 : 1) * (0.18 + Math.floor(i / 2) * 0.14))
     }
     for (let i = 1; i <= this.levels.extraLine; i++) {
@@ -197,7 +202,7 @@ export class Arsenal {
   }
 
   private fire(world: World, kind: WeaponKind, level: number) {
-    if (kind === 'rocket' || kind === 'missile' || kind === 'beam' || kind === 'ice') {
+    if (kind === 'rocket' || kind === 'missile' || kind === 'beam' || kind === 'ice' || kind === 'well') {
       world.events.push({ type: 'shoot', bullet: kind })
     }
     for (let i = 0; i < level; i++) {
@@ -219,6 +224,9 @@ export class Arsenal {
         case 'ice':
         case 'beam':
           this.launch(world, kind, 0, offset * 0.24)
+          break
+        case 'well':
+          this.launch(world, 'well', offset * 0.7)
           break
         case 'mine':
           this.launch(world, 'mine', 0, offset * 0.4, tuning.characters[world.character].length)

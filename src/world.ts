@@ -4,6 +4,7 @@ import {
 import { type BossKind, leapHeight } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
+import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
 import { Waves } from './waves.ts'
@@ -12,9 +13,13 @@ import { Waves } from './waves.ts'
 export type Point = { x: number; z: number }
 type Size = { width: number; length: number }
 export type Shot = Point & { vx: number; vz: number; life: number; close: boolean }
-export type Obstacle = Point & { kind: 'rock' | 'wall'; hits: number; tint: number }
+export type ObstacleKind = 'asteroid' | 'fragment' | 'hulk'
+/** Loose things that drift, in cells per cell of travel, and turn, in radians. */
+export type Obstacle = Point & {
+  kind: ObstacleKind; hits: number; tint: number; vx: number; vz: number; mass: number; angle: number; spin: number
+}
 export type Pickup = Point & { kind: 'coin' | 'weapon' | 'shield' | 'bomb' | 'hourglass' }
-export type Death = 'enemy' | 'darkness'
+export type Death = 'enemy' | 'hole'
 /** Everything with a body that breaks into shards. */
 export type BodyKind = CharacterKind | EnemyKind | Obstacle['kind']
 export type GameEvent =
@@ -27,6 +32,10 @@ export type GameEvent =
   | { type: 'spark'; x: number; z: number; from: SparkKind }
   /** A body comes apart. It was heading along dx, dz and the blow came along pushX, pushZ. */
   | { type: 'break'; x: number; z: number; kind: BodyKind; dx: number; dz: number; pushX: number; pushZ: number }
+  /** Two bodies knock together, hard enough to hurt. */
+  | { type: 'knock'; x: number; z: number }
+  /** The hole has it. */
+  | { type: 'swallow'; x: number; z: number; kind: BodyKind }
   | { type: 'blast'; x: number; z: number; radius: number }
   | { type: 'kill'; x: number; z: number; kind: EnemyKind; points: number }
   | { type: 'coin' }
@@ -72,12 +81,14 @@ export class World {
   bullets = new Pool<Bullet>(600, () => ({ kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, side: 0, struck: [] }))
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
-    kind: 'soldier', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
+    kind: 'shard', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
     frozen: 0, coins: 0, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0, close: false,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
-  obstacles = new Pool<Obstacle>(24, () => ({ kind: 'rock', x: 0, z: 0, hits: 0, tint: 0 }))
-  darknessZ = tuning.darkness.startBehind
+  obstacles = new Pool<Obstacle>(48, () => ({
+    kind: 'asteroid', x: 0, z: 0, hits: 0, tint: 0, vx: 0, vz: 0, mass: 1, angle: 0, spin: 0,
+  }))
+  horizonZ = tuning.hole.startBehind
   /** Total distance moved in any direction while time ran. This is the world's clock. */
   travel = 0
   /** Total distance the player moved, also while time stood still. */
@@ -91,7 +102,7 @@ export class World {
   /** Cells per second, for show only. */
   velocity: Point = { x: 0, z: 0 }
   shield = false
-  /** Travel left during which nothing but the darkness can end the run. */
+  /** Travel left during which nothing but the black hole can end the run. */
   safeTravel = 0
   /** Seconds left of the same safety, after a revive. */
   safeSeconds = 0
@@ -118,7 +129,7 @@ export class World {
   constructor(random: () => number = Math.random, lobby: Lobby | null = null) {
     this.random = random
     this.lobby = lobby
-    this.character = lobby?.save.character ?? 'robot'
+    this.character = lobby?.save.character ?? 'needle'
   }
 
   get size(): Size {
@@ -130,11 +141,18 @@ export class World {
     return Math.min(maxMultiplier, 1 + Math.floor(this.combo / killsPerTier))
   }
 
-  /** 0 while the darkness is off screen, 1 when it touches the player. */
+  /** 0 while the black hole is off screen, 1 when it touches the player. */
   get danger() {
     const touching = tuning.player.length / 2
-    const gap = (this.darknessZ - this.player.z - touching) / (tuning.darkness.dangerBehind - touching)
+    const gap = (this.horizonZ - this.player.z - touching) / (tuning.hole.dangerBehind - touching)
     return this.death ? 0 : Math.max(0, Math.min(1, 1 - gap))
+  }
+
+  /** The rim of the hole as it is drawn, straight below the player. What drifts past is swallowed there. */
+  get rimZ() {
+    const { trueUntil, beyondShare } = tuning.hole
+    const behind = this.horizonZ - this.player.z
+    return this.player.z + Math.min(behind, trueUntil + (behind - trueUntil) * beyondShare)
   }
 
   drag(x: number, z: number) {
@@ -171,7 +189,7 @@ export class World {
       this.movePlayer(moveX / steps, moveZ / steps)
       this.runWorld(travel / steps)
     }
-    if (!this.death && !this.lobby && this.stopTravel <= 0) this.moveDarkness(seconds, travel / seconds)
+    if (!this.death && !this.lobby && this.stopTravel <= 0) this.moveHole(seconds, travel / seconds)
   }
 
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
@@ -217,23 +235,37 @@ export class World {
     this.started = false
     this.safeSeconds = safeSeconds
     this.pending = { x: 0, z: 0 }
-    this.darknessZ = this.player.z + tuning.darkness.startBehind
+    this.horizonZ = this.player.z + tuning.hole.startBehind
     this.shots.filter((shot) => !this.within(shot, clears))
     this.enemies.filter((enemy) => isBoss(enemy.kind) || !this.within(enemy, clears))
     this.events.push({ type: 'revive' })
+  }
+
+  /** Reports it gone and returns false, to end a filter with. */
+  private swallow({ x, z, kind }: Enemy | Obstacle) {
+    this.events.push({ type: 'swallow', x, z, kind })
+    return false
   }
 
   private within(at: Point, radius: number) {
     return Math.hypot(at.x - this.player.x, at.z - this.player.z) < radius
   }
 
-  /** Slides along whatever is in the way. Time still runs while pushing, so walls can be shot down. */
+  /** Slides along whatever is in the way and leans on it. Time still runs, so it can also be shot down. */
   private movePlayer(x: number, z: number) {
     const from = { ...this.player }
     this.player.x += x
-    if (this.obstacleAt(this.player, this.size)) this.player.x = from.x
+    const beside = this.obstacleAt(this.player, this.size)
+    if (beside) {
+      this.player.x = from.x
+      if (this.stopTravel <= 0) lean(beside, x, 0)
+    }
     this.player.z += z
-    if (this.obstacleAt(this.player, this.size)) this.player.z = from.z
+    const ahead = this.obstacleAt(this.player, this.size)
+    if (ahead) {
+      this.player.z = from.z
+      if (this.stopTravel <= 0) lean(ahead, 0, z)
+    }
   }
 
   private obstacleAt(at: Point, size: Size): Obstacle | undefined {
@@ -259,17 +291,19 @@ export class World {
     this.enemies.filter((enemy) => {
       moveEnemy(this, enemy, travel)
       if (isBoss(enemy.kind)) return true
-      return enemy.z < this.darknessZ && Math.abs(enemy.x - this.player.x) < tuning.waves.leaveSideways
+      if (swallowed(this, enemy)) return this.swallow(enemy)
+      return Math.abs(enemy.x - this.player.x) < tuning.waves.leaveSideways
     })
-    this.obstacles.filter((obstacle) => {
-      obstacle.tint -= travel
-      return obstacle.z < this.darknessZ
-    })
+    this.obstacles.filter((obstacle) => moveObstacle(this, obstacle, travel) || this.swallow(obstacle))
+    collide(this)
     this.shots.filter((shot) => {
+      const down = fall(this, shot)
+      shot.vx += down.x * travel
+      shot.vz += down.z * travel
       shot.x += shot.vx * travel
       shot.z += shot.vz * travel
       shot.life -= travel
-      if (!this.obstacleAt(shot, tuning.shot)) return shot.life > 0
+      if (!this.obstacleAt(shot, tuning.shot)) return shot.life > 0 && !swallowed(this, shot)
       this.events.push({ type: 'spark', x: shot.x, z: shot.z, from: 'shot' })
       return false
     })
@@ -323,12 +357,12 @@ export class World {
     this.echo = this.echoTravel > 0 ? this.path[0] : null
   }
 
-  private moveDarkness(seconds: number, playerSpeed: number) {
-    const { creepSpeed, chaseSpeed, chaseAtPlayerSpeed, maxBehind } = tuning.darkness
+  private moveHole(seconds: number, playerSpeed: number) {
+    const { creepSpeed, chaseSpeed, chaseAtPlayerSpeed, maxBehind } = tuning.hole
     const chase = Math.min(1, playerSpeed / chaseAtPlayerSpeed)
-    this.darknessZ -= (creepSpeed + (chaseSpeed - creepSpeed) * chase) * seconds
-    this.darknessZ = Math.min(this.darknessZ, this.player.z + maxBehind)
-    if (this.darknessZ < this.player.z + tuning.player.length / 2) this.die('darkness')
+    this.horizonZ -= (creepSpeed + (chaseSpeed - creepSpeed) * chase) * seconds
+    this.horizonZ = Math.min(this.horizonZ, this.player.z + maxBehind)
+    if (this.horizonZ < this.player.z + tuning.player.length / 2) this.die('hole')
   }
 
   private collect(travel: number) {
@@ -342,7 +376,7 @@ export class World {
         pickup.x += x * pull
         pickup.z += z * pull
       }
-      if (!overlaps(this.player, this.size, pickup, tuning.pickup)) return pickup.z < this.darknessZ
+      if (!overlaps(this.player, this.size, pickup, tuning.pickup)) return !swallowed(this, pickup)
       this.take(pickup.kind)
       return false
     })
@@ -388,7 +422,7 @@ export class World {
   private landBullets() {
     this.bullets.filter((bullet) => {
       const stats = tuning.bullets[bullet.kind]
-      if (stats.lob) return true
+      if (stats.lob || stats.pull) return true
       const size = bulletSize(bullet)
       const damage = stats.damage * (size.length / stats.length)
       // One that flies on may strike more than one body in the same step.
@@ -431,6 +465,7 @@ export class World {
       const obstacle = this.obstacles.items[i]
       if (overlaps(point, reach, obstacle, tuning.obstacles[obstacle.kind])) this.damage(obstacle, damage)
     }
+    shove(this, point, radius * tuning.collide.blastReach, push)
   }
 
   /** The push is a direction and a strength. Heavier enemies move less. */
@@ -439,19 +474,18 @@ export class World {
     target.tint = tuning.hitTintTravel
     if (target.hits > 0) {
       this.events.push({ type: 'hit' })
-      if ('pushX' in target && !isBoss(target.kind)) {
+      if (!('pushX' in target)) {
+        target.vx += push.x / target.mass
+        target.vz += push.z / target.mass
+      } else if (!isBoss(target.kind)) {
         const { mass } = tuning.enemies[target.kind]
         target.pushX += push.x / mass
         target.pushZ += push.z / mass
       }
       return
     }
-    if (target.kind === 'rock' || target.kind === 'wall') {
-      this.obstacles.remove(target as Obstacle)
-      this.break(target, target.kind, 0, 1, push)
-      return
-    }
-    const enemy = target as Enemy
+    if (!('pushX' in target)) return this.shatter(target, push)
+    const enemy = target
     this.enemies.remove(enemy)
     this.combo++
     this.comboTravel = tuning.combo.windowTravel
@@ -460,8 +494,31 @@ export class World {
     this.score += points
     this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points })
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
-    if (enemy.kind === 'parcel' || isBoss(enemy.kind)) this.drop('weapon', enemy)
+    if (enemy.kind === 'courier' || isBoss(enemy.kind)) this.drop('weapon', enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
+    const { wreckMass, wreckShove } = tuning.collide
+    if (isBoss(enemy.kind) || tuning.enemies[enemy.kind].mass >= wreckMass) shove(this, enemy, wreckShove.reach, wreckShove.strength)
+  }
+
+  /** An asteroid splits into fragments that fly on the way it was hit. The rest just breaks. */
+  private shatter(rock: Obstacle, push: Point) {
+    const { x, z, kind, vx, vz, angle } = rock
+    this.obstacles.remove(rock)
+    this.break(rock, kind, Math.sin(angle), Math.cos(angle), push)
+    if (kind !== 'asteroid') return
+    const { count, speedX } = tuning.obstacles.fragments
+    const away = push.x || push.z ? Math.atan2(push.x, push.z) : angle
+    for (let i = 0; i < count; i++) {
+      const heading = away + (i / (count - 1) - 0.5) * 2
+      const [dx, dz] = [Math.sin(heading), Math.cos(heading)]
+      this.addObstacle('fragment', x + dx * 0.3, z + dz * 0.3, vx + dx * speedX, vz + dz * speedX)
+    }
+  }
+
+  addObstacle(kind: ObstacleKind, x: number, z: number, vx: number, vz: number) {
+    const { hits, mass } = tuning.obstacles[kind]
+    const spin = (this.random() * 2 - 1) * (kind === 'hulk' ? 0 : 1.6)
+    Object.assign(this.obstacles.spawn(), { kind, x, z, hits, tint: 0, vx, vz, mass, angle: 0, spin })
   }
 
   drop(kind: Pickup['kind'], at: Point, scatter = 0) {

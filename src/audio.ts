@@ -13,7 +13,7 @@ export type Mood = {
   world: WorldKind
   /** How fast time runs, from 0 when still to 1 at full speed. */
   pace: number
-  /** 0 to 1 as the darkness closes in. */
+  /** 0 to 1 as the black hole closes in. */
   danger: number
   /** 1 to 3. */
   multiplier: number
@@ -138,7 +138,7 @@ class Music {
 
   /** The first room's loops and the shared ones, one after another so decoding never piles up. */
   async preload() {
-    for (const name of ['bed-bedroom', 'lead-bedroom', 'pulse', 'drive', 'dark', 'boss']) await this.load(name)
+    for (const name of ['bed-drift', 'lead-drift', 'pulse', 'drive', 'dark', 'boss']) await this.load(name)
   }
 
   /** A file that fails to load stays silent, and the rest play on. */
@@ -314,9 +314,9 @@ class Music {
 
 /** Kinds of shot that sound like something other than the pop-gun. */
 const shots: Partial<Record<string, SoundName>> = {
-  homing: 'zip', card: 'zip', beam: 'zap', ice: 'glint', chime: 'glint', disc: 'twang', string: 'twang', pincer: 'twang',
-  slash: 'whoosh', rocket: 'whoosh', missile: 'whoosh', torpedo: 'whoosh', bomb: 'whoosh', marble: 'thump',
-  cannonball: 'thump', drumbeat: 'thump', mine: 'thump',
+  homing: 'zip', blade: 'zip', beam: 'zap', ice: 'glint', pulse: 'glint', disc: 'twang', tether: 'twang', claw: 'twang',
+  crescent: 'whoosh', rocket: 'whoosh', missile: 'whoosh', helix: 'whoosh', shell: 'whoosh', star: 'thump',
+  slug: 'thump', wave: 'thump', mine: 'thump', well: 'thump',
 }
 
 /** The least time between two of a sound, so a big fight stays clean. */
@@ -329,7 +329,7 @@ const VOICES = 20
 const SMALL_VOICES = 12
 
 function bodySound(kind: BodyKind): SoundName {
-  if (kind === 'rock' || kind === 'wall') return 'wood'
+  if (kind in tuning.obstacles) return 'wood'
   const bodies: Partial<Record<string, { width: number; length: number }>> =
     { ...tuning.characters, ...tuning.enemies, ...tuning.bosses }
   if (kind in tuning.bosses) return 'huge'
@@ -428,7 +428,7 @@ export class SoundEngine {
         return this.sound('horn', 0.5)
       case 'death':
         this.duck()
-        return this.sound(event.cause === 'darkness' ? 'lightsOut' : 'unwind', 0.6)
+        return this.sound(event.cause === 'hole' ? 'lightsOut' : 'unwind', 0.6)
       case 'bomb':
         return this.sound('bomb', 0.5)
       case 'shieldBreak':
@@ -436,6 +436,10 @@ export class SoundEngine {
         return this.sound('shieldBreak', 0.5)
       case 'character':
         return this.sound('fanfare', 0.4)
+      case 'knock':
+        return this.sound('wood', 0.16)
+      case 'swallow':
+        return this.sound('thud', 0.12)
       case 'close':
         return this.sound('close', 0.22)
       case 'hard':

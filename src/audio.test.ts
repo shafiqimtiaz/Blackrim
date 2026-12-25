@@ -6,7 +6,7 @@ import { killPitch, type Mood, mixOf, Tape } from './audio.ts'
 import { createBuzzer } from './haptics.ts'
 import type { GameEvent } from './world.ts'
 
-const run: Mood = { place: 'run', world: 'bedroom', pace: 0, danger: 0, multiplier: 1, boss: false, stopped: false }
+const run: Mood = { place: 'run', world: 'drift', pace: 0, danger: 0, multiplier: 1, boss: false, stopped: false }
 
 test('layers come in with pace and combo, and time slows the tape and muffles it', () => {
   const still = mixOf(run)
@@ -61,7 +61,7 @@ test('every effect renders without clipping or silence', () => {
 test('haptics give one buzz a frame, the strongest, and do not rattle', () => {
   const buzzer = createBuzzer()
   const close: GameEvent = { type: 'close', x: 0, z: 0 }
-  const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'soldier', points: 1 }
+  const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'shard', points: 1 }
   assert.equal(buzzer([kill], 0), null)
   assert.equal(buzzer([kill], 100), 'light')
   assert.equal(buzzer([close], 130), null)

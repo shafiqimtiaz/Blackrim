@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { behaviourColor, palette, rooms } from './palette.ts'
+import { behaviourColor, palette, regions } from './palette.ts'
 import { worldKinds } from './worlds.ts'
 
 /** A colour in OKLab, where equal steps look equally different. */
@@ -20,41 +20,26 @@ function oklab(color: number) {
 }
 const distance = (a: number, b: number) => Math.hypot(...oklab(a).map((value, i) => value - oklab(b)[i]))
 const lightness = (color: number) => oklab(color)[0]
-const hex = (color: number) => `#${color.toString(16)}`
 
-const threats = { ...behaviourColor, player: palette.player, ink: palette.ink }
-
-function standsOut(ground: number, least: number, where: string) {
-  for (const [name, color] of Object.entries(threats)) {
-    const apart = distance(ground, color)
-    assert.ok(apart >= least, `${name} on ${where} ${hex(ground)}: ${apart.toFixed(3)} is under ${least}`)
-  }
-}
-
-test('every toy colour stands out on every floor, and on what lies on it', () => {
+test('the dark stays dark in every region, and every threat burns far brighter', () => {
   for (const kind of worldKinds) {
-    const { floor, second, seam, light, props } = rooms[kind]
-    for (const ground of [floor, second, seam, light]) standsOut(ground, 0.13, kind)
-    for (const prop of props) standsOut(prop, 0.085, kind)
-    for (const wood of [palette.wood, palette.woodPale]) assert.ok(distance(floor, wood) >= 0.08, `${kind} obstacles`)
+    const { void: dark, gas } = regions[kind]
+    assert.ok(lightness(dark) <= 0.16, `${kind} is too light`)
+    for (const cloud of gas) assert.ok(lightness(cloud) <= 0.32, `${kind} has gas that is too light`)
+    for (const [name, color] of Object.entries(behaviourColor)) {
+      for (const ground of [dark, ...gas]) {
+        assert.ok(lightness(color) - lightness(ground) >= 0.3, `${name} is lost in the ${kind}`)
+      }
+    }
   }
 })
 
-test('floors are calm, pale to mid, and far lighter than the dark', () => {
-  for (const kind of worldKinds) {
-    const { floor, second, seam } = rooms[kind]
-    assert.ok(lightness(floor) >= 0.68, `${kind} floor is too dim`)
-    for (const mark of [second, seam]) {
-      assert.ok(Math.abs(lightness(mark) - lightness(floor)) <= 0.07, `${kind} pattern ${hex(mark)} is too strong`)
-    }
-    assert.ok(lightness(floor) - lightness(palette.darknessBack) >= 0.35, `${kind} hides the dark`)
-  }
-})
-
-test('the six rooms have floors you can tell apart', () => {
-  for (const [i, a] of worldKinds.entries()) {
-    for (const b of worldKinds.slice(i + 1)) {
-      assert.ok(distance(rooms[a].floor, rooms[b].floor) >= 0.035, `${a} and ${b} share a floor`)
+test('no two behaviours share a colour, and even the darkest hull shows', () => {
+  const colors = Object.entries(behaviourColor)
+  for (const [i, [name, color]] of colors.entries()) {
+    for (const [other, against] of colors.slice(i + 1)) {
+      assert.ok(distance(color, against) >= 0.09, `${name} looks like ${other}`)
     }
   }
+  for (const kind of worldKinds) assert.ok(distance(palette.night, regions[kind].void) >= 0.13, `hulls vanish in the ${kind}`)
 })

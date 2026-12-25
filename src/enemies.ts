@@ -1,4 +1,5 @@
 import { type BossKind, moveBoss } from './bosses.ts'
+import { fall } from './physics.ts'
 import { ball, circle, seek, sway, turnTowards, vee } from './steer.ts'
 import { tuning } from './tuning.ts'
 import type { Point, World } from './world.ts'
@@ -52,9 +53,13 @@ export function moveEnemy(world: World, enemy: Enemy, travel: number) {
   enemy.frozen -= travel
   enemy.x += enemy.pushX * travel
   enemy.z += enemy.pushZ * travel
-  const fade = Math.exp(-tuning.pushFade * travel)
-  enemy.pushX *= fade
-  enemy.pushZ *= fade
+  if (!isBoss(enemy.kind)) {
+    const { mass } = tuning.enemies[enemy.kind]
+    const fade = Math.exp((-tuning.pushFade / (1 + mass * tuning.massGlide)) * travel)
+    const down = fall(world, enemy)
+    enemy.pushX = (enemy.pushX + (down.x / mass) * travel) * fade
+    enemy.pushZ = (enemy.pushZ + (down.z / mass) * travel) * fade
+  }
   if (enemy.frozen > 0) return
   enemy.age += travel
   enemy.windup = 0
@@ -62,9 +67,9 @@ export function moveEnemy(world: World, enemy: Enemy, travel: number) {
   minds[enemy.kind](world, enemy, travel, groupOf(world, enemy))
 }
 
-/** How much of a shot gets through. A bulldozer's blade takes half of whatever meets it head on. */
+/** How much of a shot gets through. An aegis's shield takes half of whatever meets it head on. */
 export const shotShare = (target: { kind: string; dx?: number; dz?: number }, shot: { dx: number; dz: number }) =>
-  target.kind === 'bulldozer' && shot.dx * target.dx! + shot.dz * target.dz! < -0.7 ? tuning.moves.bladeShare : 1
+  target.kind === 'aegis' && shot.dx * target.dx! + shot.dz * target.dz! < -0.7 ? tuning.moves.bladeShare : 1
 
 /** What the members of one pack know about each other, taken once per step. */
 type Group = {
@@ -75,7 +80,7 @@ type Group = {
   lead: Enemy
   /** One of them is striking. */
   busy: boolean
-  /** How many of them are marbles, and where the middle of their bunch is. */
+  /** How many of them are motes, and where the middle of their bunch is. */
   bunched: number
   x: number
   z: number
@@ -112,8 +117,8 @@ function gather(world: World, groups: Map<number, Group>) {
     if (!group.count || member.slot < group.lead.slot) group.lead = member
     group.count++
     group.busy ||= member.act === WINDING || member.act === STRIKING
-    if (member.kind !== 'marble') continue
-    const place = ball(member.slot, tuning.enemies.marble.spacing)
+    if (member.kind !== 'mote') continue
+    const place = ball(member.slot, tuning.enemies.mote.spacing)
     group.bunched++
     group.x += member.x - place.x
     group.z += member.z + place.back
@@ -125,7 +130,7 @@ function gather(world: World, groups: Map<number, Group>) {
     }
     group.x /= group.bunched || 1
     group.z /= group.bunched || 1
-    if (group.count < group.was) group.scattered = world.travel + tuning.moves.marble.scatterTravel
+    if (group.count < group.was) group.scattered = world.travel + tuning.moves.mote.scatterTravel
   }
 }
 
@@ -210,42 +215,42 @@ type Mind = (world: World, enemy: Enemy, travel: number, group: Group) => void
 
 /** One way of moving for each kind. Its colour says which sort: see Behaviour in tuning.ts. */
 const minds: Record<CrowdKind, Mind> = {
-  soldier: straight,
-  steamroller: straight,
-  bulldozer: straight,
-  truck: straight,
+  shard: straight,
+  monolith: straight,
+  aegis: straight,
+  hauler: straight,
 
   // The front goes ragged and closes up again.
-  racer: (_, enemy, travel) => surge(enemy, travel, 0.25, 2.2, enemy.slot * 1.9),
+  dart: (_, enemy, travel) => surge(enemy, travel, 0.25, 2.2, enemy.slot * 1.9),
   // The whole diamond glides on the same beat.
-  paperplane: (_, enemy, travel) => surge(enemy, travel, 0.45, 3, 0),
+  arrowhead: (_, enemy, travel) => surge(enemy, travel, 0.45, 3, 0),
 
-  hopper: (_, enemy, travel) => {
-    const { rest, leap, wind } = tuning.moves.hopper
+  skipper: (_, enemy, travel) => {
+    const { rest, leap, wind } = tuning.moves.skipper
     const phase = (enemy.age + enemy.slot * 0.53) % (rest + leap)
     if (phase >= rest) advance(enemy, (enemy.speedX * (rest + leap)) / leap, travel)
     else if (phase > rest - wind) enemy.windup = 1 - (rest - phase) / wind
   },
 
-  bumper: (_, enemy, travel) => {
-    const { charge, rev, speedX } = tuning.moves.bumper
+  ram: (_, enemy, travel) => {
+    const { charge, rev, speedX } = tuning.moves.ram
     const phase = enemy.age % (charge + rev)
     if (phase < charge) advance(enemy, enemy.speedX * speedX, travel)
     else enemy.windup = (phase - charge) / rev
   },
 
-  pulltrain: (_, enemy, travel) => sway(enemy, enemy.age + enemy.slot, travel, enemy.speedX, 0.7, 1.5),
+  tendril: (_, enemy, travel) => sway(enemy, enemy.age + enemy.slot, travel, enemy.speedX, 0.7, 1.5),
 
-  marble: (world, enemy, travel, group) => {
+  mote: (world, enemy, travel, group) => {
     sway(enemy, enemy.age, travel, enemy.speedX, 0.6, 2.2)
-    const place = ball(enemy.slot, tuning.enemies.marble.spacing)
-    const open = world.travel < group.scattered ? tuning.moves.marble.scatter : 1
+    const place = ball(enemy.slot, tuning.enemies.mote.spacing)
+    const open = world.travel < group.scattered ? tuning.moves.mote.scatter : 1
     const close = Math.min(1, travel * 4)
     enemy.x += (group.x + place.x * open - enemy.x) * close
     enemy.z += (group.z - place.back * open - enemy.z) * close
   },
 
-  pinwheel: (world, enemy, travel) => {
+  twister: (world, enemy, travel) => {
     enemy.timer -= travel
     if (enemy.act === STRIKING) {
       advance(enemy, enemy.speedX * 2.2, travel)
@@ -265,17 +270,17 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.timer = 0.45
   },
 
-  kite: (_, enemy, travel, group) => {
+  vane: (_, enemy, travel, group) => {
     const { lead } = group
     if (enemy.slot === lead.slot) return sway(enemy, enemy.age, travel, enemy.speedX, 0.6, 1.8)
-    const { spacing } = tuning.enemies.kite
+    const { spacing } = tuning.enemies.vane
     const place = vee(enemy.slot - lead.slot, spacing, spacing * 0.75)
     seek(enemy, lead.x + place.x, lead.z - place.back, enemy.speedX * 2.5 * travel)
     enemy.dx = lead.dx
     enemy.dz = lead.dz
   },
 
-  puncher: (world, enemy, travel, group) => {
+  stalker: (world, enemy, travel, group) => {
     const { player } = world
     const ready = !group.busy && distanceTo(world, enemy) < 1.7 && enemy.z < player.z + 0.5
     if (strike(world, enemy, travel, ready)) return void (group.busy = true)
@@ -284,13 +289,13 @@ const minds: Record<CrowdKind, Mind> = {
     seek(enemy, player.x + side * 1.1, player.z - (side ? 0.7 : 1.5), enemy.speedX * travel)
   },
 
-  chatterer: (world, enemy, travel, group) => {
+  fang: (world, enemy, travel, group) => {
     const ready = !group.busy && enemy.age > 1.5 + enemy.slot * 0.2 && distanceTo(world, enemy) < 2.4
     if (strike(world, enemy, travel, ready)) return void (group.busy = true)
     circle(enemy, world.player, 1.3, 1.9, sideOf(enemy) * 0.5, enemy.speedX * 1.6 * travel)
   },
 
-  speedboat: (world, enemy, travel, group) => {
+  orbiter: (world, enemy, travel, group) => {
     const ready = !group.busy && enemy.age > 3 && distanceTo(world, enemy) < 2.6
     if (strike(world, enemy, travel, ready)) return void (group.busy = true)
     const tight = Math.max(0, enemy.age - 1) * 0.2
@@ -299,7 +304,7 @@ const minds: Record<CrowdKind, Mind> = {
     circle(enemy, world.player, across, deep, sideOf(enemy) * 0.5, enemy.speedX * 1.7 * travel)
   },
 
-  buggy: (world, enemy, travel) => {
+  flanker: (world, enemy, travel) => {
     const { player } = world
     // The first lies in wait ahead, the rest run round to the flanks and close together.
     const side = enemy.slot ? sideOf(enemy) : 0
@@ -312,7 +317,7 @@ const minds: Record<CrowdKind, Mind> = {
     else advance(enemy, enemy.speedX * 0.3, travel)
   },
 
-  stuntplane: (world, enemy, travel, group) => {
+  diver: (world, enemy, travel, group) => {
     const off = enemy.x - world.player.x
     const above = world.player.z - enemy.z
     const ready = !group.busy && enemy.age > 1 && Math.abs(off) < 0.2 && above > 1.2 && above < 3.2
@@ -325,7 +330,7 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.z += enemy.speedX * 0.3 * travel
   },
 
-  whirligig: (world, enemy, travel) => {
+  wisp: (world, enemy, travel) => {
     turnTowards(enemy, world.player.x - enemy.x, world.player.z - enemy.z, tuning.homingTurn * travel)
     advance(enemy, enemy.speedX, travel)
     const beat = enemy.age * 6 + enemy.slot * 2.1
@@ -333,31 +338,31 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.z += Math.sin(beat * 0.7) * 0.8 * travel
   },
 
-  musicbox: (world, enemy, travel) => {
+  beacon: (world, enemy, travel) => {
     aim(world, enemy, travel)
-    const { period, surge: share, speedX } = tuning.moves.musicbox
+    const { period, surge: share, speedX } = tuning.moves.beacon
     const surging = (enemy.age + enemy.slot * 0.4) % period < share
     advance(enemy, enemy.speedX * (surging ? speedX : 0.3), travel)
   },
 
-  popgun: (world, enemy, travel) => {
+  gunner: (world, enemy, travel) => {
     if (!aim(world, enemy, travel)) advance(enemy, enemy.speedX, travel)
   },
 
-  tank: (world, enemy, travel) => {
+  turret: (world, enemy, travel) => {
     if (aim(world, enemy, travel)) return
     turnTowards(enemy, world.player.x - enemy.x, world.player.z - enemy.z, 0.3 * travel)
     advance(enemy, enemy.speedX, travel)
   },
 
-  helicopter: streamSideways,
+  strafer: streamSideways,
 
-  moneybox: (world, enemy, travel) => {
+  geode: (world, enemy, travel) => {
     sway(enemy, enemy.age, travel, enemy.speedX, 0.18, 6)
     const off = enemy.x - world.player.x
     if (Math.abs(off) < 1) enemy.x += (Math.sign(off) || 1) * 0.25 * travel
   },
-  parcel: (_, enemy, travel) => sway(enemy, enemy.age, travel, enemy.speedX, 0.12, 4),
+  courier: (_, enemy, travel) => sway(enemy, enemy.age, travel, enemy.speedX, 0.12, 4),
 }
 
 function streamSideways(world: World, enemy: Enemy, travel: number) {

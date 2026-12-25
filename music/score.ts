@@ -80,30 +80,30 @@ type World = {
 }
 
 export const worldScores: Record<WorldKind, World> = {
-  bedroom: {
+  drift: {
     pad: 'felt', lead: 'musicBox', comb: 'musicBox', bass: 'x.......o.......',
     figure: { with: 'feltPiano', pattern: 'o...o...o...o...', octave: 0 },
   },
-  kitchen: {
+  belt: {
     pad: 'tin', lead: 'glasses', bass: 'x.....o...x.o...', plucked: true,
     drum: { sound: 'pans', pattern: 'x.o.o.x.o.o.x.oo' },
   },
-  bathroom: {
+  nebula: {
     pad: 'water', lead: 'marimba', comb: 'marimba', bass: 'x...........o...',
     figure: { with: 'marimba', pattern: 'o..o..o...o..o..', octave: 0 },
     drum: { sound: 'bubbles', pattern: '..o....x.....o.o' },
   },
-  garden: {
+  graveyard: {
     pad: 'breeze', lead: 'whistle', bass: 'x.....x.x.......', plucked: true,
     figure: { with: 'ukulele', pattern: 'x..ox.o.x..ox.o.', octave: 0 },
     drum: { sound: 'blocks', pattern: '..x...o...x..o.o' },
   },
-  attic: {
+  hive: {
     pad: 'dust', lead: 'bowedSaw', comb: 'celesta', bass: 'x...............',
     figure: { with: 'celesta', pattern: '....o.......o.o.', octave: 2 },
     drum: { sound: 'creaks', pattern: '......o.........' },
   },
-  workshop: {
+  rim: {
     pad: 'oil', lead: 'keys', comb: 'keys', bass: 'x..x..x...x.x...',
     figure: { with: 'keys', pattern: '..x...x...x...x.', octave: 0 },
     drum: { sound: 'clockwork', pattern: 'x.o.x.o.x.o.x.oo' },

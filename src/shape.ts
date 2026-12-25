@@ -1,10 +1,11 @@
 import {
-  BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, ConeGeometry,
+  BufferGeometry, Color, ConeGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry,
+  SphereGeometry, TorusGeometry,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Motion, Triple } from './rig.ts'
 
-// The building blocks of every body. Models face +z, stand on y = 0 and are measured in cells.
+// The building blocks of every body. Models face +z, lie round y = 0 and are measured in cells.
 
 /** One cross-section of a body: where its middle is, and how wide and tall it is there. */
 export type Ring = { at: Triple; width: number; height: number }
@@ -12,9 +13,34 @@ export type Ring = { at: Triple; width: number; height: number }
 export const triangles = (corners: number[]) =>
   new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3))
 
+/** A diamond cross-section at z: half as wide as `width` each way, `up` to its ridge and `down` to its keel. */
+export type Station = { z: number; width: number; up: number; down?: number; x?: number; y?: number }
+
 /**
- * A closed faceted body through a row of rings that run roughly along z. The way to make torsos, heads, necks,
- * tails and limbs: few rings and 5 to 8 sides give big clean facets. A ring of width 0 makes a point.
+ * The look of the game: a body lofted through a few diamonds, so its facets run long and sharp.
+ * Hulls, wings with some depth, blades, crystals, claws. A station of width 0 makes a point.
+ */
+export function hull(stations: Station[]): BufferGeometry {
+  const corners: number[] = []
+  const at = ({ z, width, up, down = up, x = 0, y = 0 }: Station, i: number): Triple =>
+    [[x + width / 2, y, z], [x, y + up, z], [x - width / 2, y, z], [x, y - down, z]][i % 4] as Triple
+  const from = [...stations].sort((a, b) => a.z - b.z)
+  for (let s = 0; s + 1 < from.length; s++) {
+    for (let i = 0; i < 4; i++) {
+      const [a, b, c, d] = [at(from[s], i), at(from[s], i + 1), at(from[s + 1], i), at(from[s + 1], i + 1)]
+      if (from[s].width) corners.push(...a, ...c, ...b)
+      if (from[s + 1].width) corners.push(...b, ...c, ...d)
+    }
+  }
+  const [tail, nose] = [from[0], from[from.length - 1]]
+  if (tail.width) corners.push(...at(tail, 0), ...at(tail, 1), ...at(tail, 2), ...at(tail, 0), ...at(tail, 2), ...at(tail, 3))
+  if (nose.width) corners.push(...at(nose, 0), ...at(nose, 2), ...at(nose, 1), ...at(nose, 0), ...at(nose, 3), ...at(nose, 2))
+  return triangles(corners)
+}
+
+/**
+ * A closed faceted body through a row of rings that run roughly along z.  Six sides or eight look like toys: take `hull` for sharp things and 20 sides for round ones.
+ * A ring of width 0 makes a point.
  */
 export function loft(sides: number, rings: Ring[]): BufferGeometry {
   const corner = ({ at, width, height }: Ring, i: number): Triple => {
@@ -89,46 +115,6 @@ export const post = (sides: number, rings: [y: number, width: number, depth?: nu
     .rotateX(-Math.PI / 2)
     .translate(x, 0, z)
 
-/** A flat polygon of corners in space, fanned from its first. */
-const fan = (out: number[], ...[first, ...rest]: Triple[]) => {
-  for (let i = 0; i + 1 < rest.length; i++) out.push(...first, ...rest[i], ...rest[i + 1])
-}
-
-/**
- * A pressed tin panel: a top-view outline raised from bottom to top, its upper edge chamfered. No underside,
- * because nothing ever looks from there. The outline must be seen whole from its own middle.
- */
-export function panel(outline: Spot[], bottom: number, top: number, chamfer = 0.025): BufferGeometry {
-  const { ring, middle: [midX, midZ] } = arrange(outline)
-  const shoulder = top - Math.min(chamfer, top - bottom)
-  const inset = ([x, z]: Spot): Triple => {
-    const far = Math.hypot(x - midX, z - midZ)
-    const keep = far ? Math.max(0, 1 - chamfer / far) : 0
-    return [midX + (x - midX) * keep, top, midZ + (z - midZ) * keep]
-  }
-  const corners: number[] = []
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length]
-    if (shoulder > bottom) fan(corners, [a[0], bottom, a[1]], [b[0], bottom, b[1]], [b[0], shoulder, b[1]], [a[0], shoulder, a[1]])
-    if (chamfer) fan(corners, [a[0], shoulder, a[1]], [b[0], shoulder, b[1]], inset(b), inset(a))
-    fan(corners, [midX, top, midZ], inset(a), inset(b))
-  })
-  return triangles(corners)
-}
-
-/** A flat rim between two outlines of as many corners, with its outer wall: hoops, loops, gunwales. */
-export function rim(outer: Spot[], inner: Spot[], bottom: number, top: number): BufferGeometry {
-  const [out, back] = [arrange(outer).ring, arrange(inner).ring]
-  const corners: number[] = []
-  out.forEach((a, i) => {
-    const j = (i + 1) % out.length
-    const [b, c, d] = [out[j], back[j], back[i]]
-    fan(corners, [a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], [d[0], top, d[1]])
-    fan(corners, [a[0], bottom, a[1]], [b[0], bottom, b[1]], [b[0], top, b[1]], [a[0], top, a[1]])
-  })
-  return triangles(corners)
-}
-
 /** An outline of so many sides round a middle. */
 export const round = (radius: number, sides = 8, x = 0, z = 0, long = radius): Spot[] =>
   Array.from({ length: sides }, (_, i) => {
@@ -136,46 +122,41 @@ export const round = (radius: number, sides = 8, x = 0, z = 0, long = radius): S
     return [x + Math.sin(angle) * radius, z + Math.cos(angle) * long]
   })
 
-/** A rectangle with its corners cut off. */
-export function chamfered(width: number, length: number, x = 0, z = 0, cut = Math.min(width, length) * 0.28): Spot[] {
-  const [w, l] = [width / 2, length / 2]
-  // Without a cut it is a plain four-cornered plate, for details too small to show one.
-  if (!cut) return [[x + w, z + l], [x + w, z - l], [x - w, z - l], [x - w, z + l]]
-  return ([
-    [w - cut, l], [w, l - cut], [w, cut - l], [w - cut, -l], [cut - w, -l], [-w, cut - l], [-w, l - cut], [cut - w, l],
-  ] as Spot[]).map(([across, along]) => [x + across, z + along])
-}
-
 /** A cone standing on its base, for horns, teeth, quills and beaks. */
 export const spike = (radius: number, height: number, sides = 4) =>
   new ConeGeometry(radius, height, sides).translate(0, height / 2, 0)
 export const gem = (radius: number) => new OctahedronGeometry(radius)
 export const boulder = (radius: number, detail = 0) => new IcosahedronGeometry(radius, detail)
 
-const scratch = new Color()
-/** Neighbouring facets differ a touch in lightness, so big flat areas still read as cut polygons. */
-const FACET_CONTRAST = 0.05
+/** Properly round, lit smoothly: eyes, cores, planets. */
+export const ball = (radius: number, detail = 6) => new SphereGeometry(radius, detail * 2, detail)
+/** A thin smooth ring lying flat. */
+export const band = (radius: number, tube: number, detail = 48) =>
+  new TorusGeometry(radius, tube, 6, detail).rotateX(Math.PI / 2)
 
-/** Gives a shape its colour and its motion, ready to be assembled. */
-export function part(shape: BufferGeometry, color: number, motion: Motion = {}): BufferGeometry {
+const scratch = new Color()
+
+/**
+ * Gives a shape its colour, its motion and how much it glows by itself, ready to be assembled.
+ * 0 is only lit, 0.3 stays bright in the dark, 1 and up burns. Round shapes keep their smooth shading.
+ */
+export function part(shape: BufferGeometry, color: number, motion: Motion = {}, glow = 0): BufferGeometry {
   const flat = shape.index ? shape.toNonIndexed() : shape
+  if (!(shape instanceof SphereGeometry || shape instanceof TorusGeometry)) flat.computeVertexNormals()
   const at = flat.getAttribute('position')
   const { joint = [0, 0, 0], turn = [0, 0, 0], slide = [0, 0, 0], phase = 0, rate = 1, spin = false } = motion
-  const colors: number[] = []
-  for (let i = 0; i < at.count; i++) {
-    const facet = Math.floor(i / 3)
-    scratch.set(color).offsetHSL(0, 0, (((facet * 7) % 5) / 4 - 0.5) * FACET_CONTRAST)
-    colors.push(scratch.r, scratch.g, scratch.b)
-  }
-  const every = (values: number[]) =>
+  scratch.set(color)
+  const every = (...values: number[]) =>
     new Float32BufferAttribute(Array.from({ length: at.count }, () => values).flat(), values.length)
   return new BufferGeometry()
     .setAttribute('position', at)
-    .setAttribute('color', new Float32BufferAttribute(colors, 3))
-    .setAttribute('joint', every(joint))
-    .setAttribute('turn', every(turn))
-    .setAttribute('slide', every(slide))
-    .setAttribute('beat', every([phase, rate, Number(spin)]))
+    .setAttribute('normal', flat.getAttribute('normal'))
+    .setAttribute('color', every(scratch.r, scratch.g, scratch.b))
+    .setAttribute('glow', every(glow))
+    .setAttribute('joint', every(...joint))
+    .setAttribute('turn', every(...turn))
+    .setAttribute('slide', every(...slide))
+    .setAttribute('beat', every(phase, rate, Number(spin)))
 }
 
 export const assemble = (parts: BufferGeometry[]): BufferGeometry => mergeGeometries(parts)

@@ -1,3 +1,4 @@
+import { appName } from '../capacitor.config.json'
 import { moodOf, SoundEngine } from './audio.ts'
 import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
@@ -10,6 +11,7 @@ import { tuning } from './tuning.ts'
 import { View } from './view.ts'
 import { type GameEvent, World } from './world.ts'
 
+document.title = appName
 const save = load()
 const sound = new SoundEngine(save)
 const mute = element('mute')
@@ -94,7 +96,7 @@ function handle(event: GameEvent) {
       }
       break
     case 'close':
-      hud.popUp(event, 'Close', `#${palette.playerPale.toString(16)}`)
+      hud.popUp(event, 'Close', `#${palette.accent.toString(16)}`)
       break
     case 'wave':
       hud.announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')

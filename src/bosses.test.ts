@@ -12,7 +12,7 @@ function fight(kind: BossKind, x = 0, z = -3) {
   world.waves.update = () => {}
   world.arsenal.update = () => {}
   world['die'] = () => {}
-  world['moveDarkness'] = () => {}
+  world['moveHole'] = () => {}
   const boss = world.addEnemy(kind, x, z, tuning.bosses[kind].speedX)
   world.drag(0, 0)
   /** Moves the world by one step of travel without moving the player. */
@@ -61,7 +61,7 @@ test('every boss shows each attack for at least half a cell before it comes', ()
 })
 
 test('the jack-in-the-box leaps over you to where you were, and rings the floor with two ways through', () => {
-  const { world, boss, tick, until } = fight('jackbox', 0, -2)
+  const { world, boss, tick, until } = fight('maul', 0, -2)
   until(() => leapHeight(boss) > 0.8)
   world.player.x = 1.5
   // Passing overhead, it touches nothing.
@@ -83,7 +83,7 @@ test('the jack-in-the-box leaps over you to where you were, and rings the floor 
 })
 
 test('the train charges in a dead straight line past you, then spills coals and rests', () => {
-  const { world, boss, until } = fight('express', 1, -2.5)
+  const { world, boss, until } = fight('spear', 1, -2.5)
   until(() => boss.act === 2)
   const [dx, dz] = [boss.dx, boss.dz]
   const from = { x: boss.x, z: boss.z }
@@ -91,25 +91,25 @@ test('the train charges in a dead straight line past you, then spills coals and 
   until(() => boss.act === 3)
   assert.ok(Math.abs((boss.x - from.x) * dz - (boss.z - from.z) * dx) < 0.01)
   assert.ok((boss.x - from.x) * dx + (boss.z - from.z) * dz > 3)
-  assert.equal(world.shots.count, tuning.attacks.express.coals)
+  assert.equal(world.shots.count, tuning.attacks.spear.coals)
   assert.ok(world.shots.items.slice(0, world.shots.count).every((shot) => Math.hypot(shot.vx, shot.vz) <= 1.001))
 })
 
 test('the steamboat breathes a spiral with room between its arms', () => {
-  const { world, boss, until } = fight('steamboat')
+  const { world, boss, until } = fight('eye')
   until(() => boss.act === 3)
-  const { strike, every, arms, spin, speed } = tuning.attacks.steamboat
+  const { strike, every, arms, spin, speed } = tuning.attacks.eye
   assert.ok(world.shots.count >= (strike / every - 1) * arms)
   // Between one arm passing a place and the next there is this much open floor.
   assert.ok(((Math.PI * 2) / arms / spin) * speed > 1)
 })
 
 test('the carousel throws three rings with ways through, and swings its arms only at what is close', () => {
-  const far = fight('carousel', 0, -3)
+  const far = fight('ringkeeper', 0, -3)
   far.until(() => far.boss.act === 3)
-  const { ring, rings } = tuning.attacks.carousel
+  const { ring, rings } = tuning.attacks.ringkeeper
   assert.ok(far.world.shots.count < ring * rings && far.world.shots.count > (ring * rings) / 2)
-  const near = fight('carousel', 0, -1.6)
+  const near = fight('ringkeeper', 0, -1.6)
   near.until(() => near.boss.act === 3)
   const angles = shotAngles(near.world)
   assert.ok(angles.length >= 5)
@@ -118,15 +118,15 @@ test('the carousel throws three rings with ways through, and swings its arms onl
 })
 
 test('the nutcracker dashes twice, then calls the chattering teeth', () => {
-  const { world, boss, until } = fight('nutcracker')
-  const teeth = () => world.enemies.items.slice(0, world.enemies.count).filter((e) => e.kind === 'chatterer').length
+  const { world, boss, until } = fight('matriarch')
+  const teeth = () => world.enemies.items.slice(0, world.enemies.count).filter((e) => e.kind === 'fang').length
   until(() => teeth() > 0, 40)
   assert.equal(boss.slot, 3)
-  assert.equal(teeth(), tuning.attacks.nutcracker.teeth)
+  assert.equal(teeth(), tuning.attacks.matriarch.teeth)
 })
 
-test('the clock moves in ticks and strikes aimed bursts on the beat', () => {
-  const { world, boss, tick, until } = fight('clock', 0, -3.4)
+test('the metronome moves in ticks and strikes aimed bursts on the beat', () => {
+  const { world, boss, tick, until } = fight('metronome', 0, -3.4)
   let still = 0
   for (let i = 0; i < 25; i++) {
     const { x, z } = boss
@@ -136,10 +136,10 @@ test('the clock moves in ticks and strikes aimed bursts on the beat', () => {
   assert.ok(still > 12, `${still}`)
   until(() => boss.act === 2)
   until(() => boss.act === 3)
-  const { strikes, shots, gap } = tuning.attacks.clock
+  const { strikes, shots, gap } = tuning.attacks.metronome
   assert.equal(world.shots.count, strikes * shots)
   // At two cells off, neighbouring blades leave room for a toy and a shot.
-  assert.ok(gap * 2 > tuning.characters.robot.width + tuning.shot.width)
+  assert.ok(gap * 2 > tuning.characters.needle.width + tuning.shot.width)
 })
 
 test('every boss can be beaten by the robot with two weapons in under 40 seconds or so', () => {
@@ -148,7 +148,7 @@ test('every boss can be beaten by the robot with two weapons in under 40 seconds
     world.waves.update = () => {}
     world.waves.wave = 7
     world['die'] = () => {}
-    world['moveDarkness'] = () => {}
+    world['moveHole'] = () => {}
     world.arm('twin')
     world.arm('wide')
     world.addEnemy(kind, 0, -5, tuning.bosses[kind].speedX)

@@ -97,7 +97,7 @@ function assertFinite(label: string, item: object) {
 
 /** Checked after every simulated second of a run. */
 function checkSecond(world: World, state: { score: number; fullFor: Record<string, number> }, label: string) {
-  const { player, darknessZ, score, charge } = world
+  const { player, horizonZ, score, charge } = world
   assertFinite(`${label} player`, player)
 
   const pools: Record<string, Pooled> = {
@@ -124,9 +124,9 @@ function checkSecond(world: World, state: { score: number; fullFor: Record<strin
   assert.ok(score >= state.score, `${label} score fell from ${state.score} to ${score}`)
   state.score = score
   assert.ok(charge >= 0 && charge <= 1, `${label} charge is ${charge}`)
-  // Full Stop freezes the darkness while the player runs on, so it may fall behind by the stop's travel.
-  const limit = tuning.darkness.maxBehind + (world.stopTravel > 0 ? tuning.stop.travel : 0)
-  const behind = darknessZ - player.z
+  // Full Stop freezes the black hole while the player runs on, so it may fall behind by the stop's travel.
+  const limit = tuning.hole.maxBehind + (world.stopTravel > 0 ? tuning.stop.travel : 0)
+  const behind = horizonZ - player.z
   assert.ok(behind <= limit + 1e-9, `${label} darkness ${behind} cells behind`)
 }
 

@@ -2,79 +2,62 @@ import { type EnemyKind, isBoss } from './enemies.ts'
 import { type Behaviour, tuning } from './tuning.ts'
 import type { WorldKind } from './worlds.ts'
 
-// Colour tells you behaviour, in painted tin. Red comes straight, magenta hunts you, blue shoots, green weaves,
-// gold drops coins, violet drops a weapon. Teal is always you.
+// Everything flies through the dark, so a body shows by its lit facets and says what it does by what glows on it.
+// Red comes straight, cyan hunts you, magenta shoots, green weaves, gold drops coins. Orange is yours: your fins and
+// engines, and the pods that bring you weapons.
 export const behaviourColor: Record<Behaviour, number> = {
-  straight: 0xe2483a,
-  hunts: 0xbf2a80,
-  shoots: 0x335fc0,
-  weaves: 0x3f9645,
-  coins: 0xf0b020,
-  weapon: 0x7648c6,
+  straight: 0xff3b55,
+  hunts: 0x5ff3ff,
+  shoots: 0xff5fd8,
+  weaves: 0x6dff8a,
+  coins: 0xffd24a,
+  weapon: 0xff8038,
 }
 
 export const palette = {
-  player: 0x127f89,
-  playerPale: 0x7cc4c0,
-  playerDeep: 0x0c5660,
-  cream: 0xfff6e3,
-  bone: 0xe6d8bd,
-  brass: 0xc49a48,
-  ink: 0x23303a,
-  ice: 0x58b7e8,
-  darkness: 0x120f1c,
-  darknessBack: 0x342b4a,
-  ember: 0xd9843c,
-  steel: 0x9a958a,
-  // The two obstacles: walnut and beech.
-  wood: 0x8a6a50,
-  woodPale: 0xa88a6c,
+  /** The player's ships, from lit to shaded, with dark glass and one accent. */
+  white: 0xf4f6fb,
+  silver: 0xc4cbdc,
+  glass: 0x14161f,
+  accent: 0xff8038,
+  /** Your shots. */
+  needle: 0xfff3e4,
+  /** Enemy hulls, from pale to dark. */
+  bone: 0xd9deea,
+  iron: 0x4a5268,
+  slate: 0x3f4d66,
+  night: 0x27303f,
+  /** Red crystal in its shade, and the dark plates round it. */
+  garnet: 0x9b1d38,
+  umber: 0x39222f,
+  ice: 0xc9f1ff,
+  rock: 0x45434f,
+  /** The burning gas round the hole, from its rim outwards. */
+  rim: 0xffdba0,
+  flame: 0xff7324,
 }
 
-type Room = {
-  /** The floor, its second material (rug, path, spill, tile) and its seams. All close in lightness. */
-  floor: number
-  second: number
-  seam: number
-  /** Where a window or lamp falls on the floor. */
-  light: number
-  /** The night beyond, the lamp or moon, and the light thrown back up by the floor. */
-  fog: number
-  sun: number
-  bounce: number
-  /** Where the sun stands, seen from the player. */
-  sunFrom: [x: number, y: number, z: number]
-  mote: number
-  /** What lies about, from pale to deep. */
-  props: [pale: number, soft: number, mid: number, deep: number]
+type Region = {
+  /** Shown as it is entered. */
+  name: string
+  /** The dark itself, and the lines of the grid. */
+  void: number
+  grid: number
+  /** Two tints of the gas far below. */
+  gas: [number, number]
+  /** Light from above and thrown back from below. The hole's own light is the same everywhere. */
+  sky: number
+  under: number
 }
 
-/** It is night in every room, but floors stay pale to mid so shots, toys and the dark all show. */
-export const rooms: Record<WorldKind, Room> = {
-  bedroom: {
-    floor: 0xbcb1b6, second: 0xa7aac2, seam: 0xaa9fa5, light: 0xd9dfee, fog: 0x6d7092, sun: 0xdfe6ff,
-    bounce: 0xb9b4c8, sunFrom: [-3.5, 6, -1], mote: 0xeef2ff, props: [0xe9e3d8, 0xc9aeb4, 0x8f93ab, 0x6f6a80],
-  },
-  kitchen: {
-    floor: 0xd8d0bd, second: 0xcdc4b0, seam: 0xc3beb2, light: 0xf6e9c8, fog: 0x8c7a6c, sun: 0xffe9c4,
-    bounce: 0xd2c2a8, sunFrom: [1.5, 7, -2], mote: 0xfffaee, props: [0xf4efe2, 0xc6d0d2, 0xa3a9ac, 0x7d7f86],
-  },
-  bathroom: {
-    floor: 0xb9d3d2, second: 0xa8c6ca, seam: 0xd0e2df, light: 0xdcf0ea, fog: 0x5f7f8c, sun: 0xe9fbff,
-    bounce: 0xaecbcc, sunFrom: [2.5, 7, 1], mote: 0xffffff, props: [0xf1f3ee, 0xd9c7c4, 0x93aab0, 0x6b6e7c],
-  },
-  garden: {
-    floor: 0xa3b595, second: 0xb6a991, seam: 0x90a384, light: 0xc5d6c2, fog: 0x3f5560, sun: 0xeaf1ff,
-    bounce: 0x8fa08c, sunFrom: [-2, 6.5, 2], mote: 0xf2dbe0, props: [0xd5ddc9, 0x94a58b, 0x78897a, 0x9c7764],
-  },
-  attic: {
-    floor: 0xbca893, second: 0xb29e8a, seam: 0xa8937f, light: 0xdbceb8, fog: 0x55463f, sun: 0xffe4bd,
-    bounce: 0xa38f7c, sunFrom: [-3.2, 7, 1.6], mote: 0xfff0d2, props: [0xd8cdb8, 0xb5a58c, 0xa38d79, 0x7d6a5d],
-  },
-  workshop: {
-    floor: 0x99adc0, second: 0x90a5b9, seam: 0xaec1d3, light: 0xd6cfb4, fog: 0x3d4a62, sun: 0xfbf3ea,
-    bounce: 0x97a9bd, sunFrom: [3.5, 6, -0.5], mote: 0xf3e6c4, props: [0xd5d9da, 0xbfae85, 0x9b8a67, 0x74706e],
-  },
+/** Regions differ in their dark, their gas and what drifts far below. All stay near black, so every threat shows. */
+export const regions: Record<WorldKind, Region> = {
+  drift: { name: 'The Drift', void: 0x07070c, grid: 0x5c6b9e, gas: [0x141a38, 0x0c1024], sky: 0xcfd8ff, under: 0x3a1408 },
+  belt: { name: 'Shatter Belt', void: 0x0a0807, grid: 0x8a6f52, gas: [0x2a1a10, 0x140e0c], sky: 0xffe6cc, under: 0x3a1408 },
+  nebula: { name: 'Veil Nebula', void: 0x0a0612, grid: 0x7a5cae, gas: [0x3a1a56, 0x0e2a3c], sky: 0xe2d2ff, under: 0x3a1430 },
+  graveyard: { name: 'Ship Graveyard', void: 0x060b0c, grid: 0x4f8286, gas: [0x0e2a2c, 0x0a1618], sky: 0xccf0ee, under: 0x2e1a0c },
+  hive: { name: 'The Hive', void: 0x0c060a, grid: 0x9a4a72, gas: [0x3a1028, 0x1a0a1e], sky: 0xffd6e6, under: 0x3a0c1c },
+  rim: { name: 'Last Light', void: 0x0c0704, grid: 0xb06a38, gas: [0x4a2008, 0x241006], sky: 0xffe2c4, under: 0x5a2008 },
 }
 
 export const enemyColor = (kind: EnemyKind) =>

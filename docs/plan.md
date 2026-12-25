@@ -1,107 +1,151 @@
-# Time Stop Run: how it is made
+# How it is made
 
-A wind-up toy runs through a house at night. Your finger turns its key: while you drag, its spring turns and every other
-toy in the house runs too. Lift your finger and the springs stop. Behind you, room by room, the lights go out.
+You fly a needle-sharp ship, and the black hole behind you eats everything. Time only moves while your finger does.
+The name is kept in one place, `appName` in `capacitor.config.json`.
 
-This overhaul keeps the feel and replaces everything you see and hear around it.
+## Why a black hole
 
-## Why toys
-
-Toys explain the rule by themselves: a toy only moves while its key turns. Every toy is a traditional or invented one,
-drawn from scratch. Nothing here may look like another game, or like a known toy brand, film or character.
+The version before this one was about toys. It played well and looked childish. The rule of the game is that
+moving makes time run, and a black hole is the one thing in nature that bends time, so the chase, the rule and the
+picture now say the same thing. Every ship and creature is drawn from scratch. Nothing may look like a known film, game or
+brand.
 
 ## What stays exactly as it was
 
-Drag, settle time, top speed, the darkness, and the numbers of every bullet that existed. The Tin Robot, the free
-starter, has the old hitbox and the old gun, so a run with it plays like the build that felt right. New numbers sit beside the
-old ones in `src/tuning.ts`: `push` on bullets, `mass` on enemies, and the time powers.
+Drag, settle time, top speed, how fast the hole follows, and the numbers of every bullet. The Needle, the free starter, has
+the old hitbox and the old gun, so a run with it plays like the build that felt right.
 
-## What the research says
+## The look
 
-- The original tells enemies apart by colour and shows behaviour before anything else. We keep that rule: coral comes
-  straight, magenta hunts, blue shoots, green weaves, gold drops coins, violet drops a weapon, teal is the player.
-- Reviewers praised how readable it stays while the screen fills up. So the floor stays plain and props stay low,
-  pale and off the running line.
-- Hard mode there opens at a best score of 10,000 and is switched by an object on the floor. Ours does the same.
-- One continue per run there too.
-- Its characters are mostly animals that share a look. Ours are toys, each with its own silhouette, hitbox and attack.
+- **Long, sharp facets.** Bodies are lofted through a few diamond sections: `hull` in `shape.ts`. Wings are thin plates
+  with a ridge. What is round is properly smooth: `ball` and `band`. Nothing is boxy or eight-sided.
+- **Dark, with lights that speak.** Space is near black. Hulls are pale for you and dark for them, and what glows on a
+  body says what it does: red comes straight, cyan hunts, magenta shoots, green weaves, gold drops coins, orange is
+  yours or brings you a weapon. Red ones glow all over, the others at their eyes and edges.
+- **The hole is always there.** It fills the bottom of the screen, with a burning rim and swirling gas, and it lights
+  everything from behind. Far off it is drawn a little nearer than it is (`rimZ` in `world.ts`), so it never leaves the screen.
+- **A thin grid** hangs under the action, sinks towards the hole and dents under anything heavy.
+- Menus are slim and clean: Saira Extra Condensed and Barlow Condensed, white on black, one orange accent, thin lines.
 
-Sources: [Automaton review](https://automaton-media.com/articles/impressionjp/time-locker-review/),
-[Renote guide](https://renote.net/articles/18473), [Famitsu on hard mode](https://app.famitsu.com/20170306_987171/),
-[TouchArcade review](https://toucharcade.com/2016/07/22/time-locker-review/) (search summary only, the page refused us).
+## Physics
+
+All of it runs on the player's travel, so it stops when the finger does. The rules are in `physics.ts`.
+
+- **Gravity.** The hole bends shots, bullets and loot, and drags in light enemies and rocks, harder the closer they are. What
+  crosses the rim is swallowed. Luring a hunter into it works.
+- **Asteroids** drift, turn and bounce. Lean on one and it starts to move. Shot down it splits into three fragments that
+  fly on the way it was hit, and a rock thrown fast enough hurts what it hits. Hulks are long wrecks that bar the way.
+- **Shoves.** Hits, blasts and heavy bodies going up push everything near. A light enemy flies, a heavy one drifts for longer.
+  One knocked hard into the next hurts both.
+- **Wrecks** break into tumbling pieces that fall towards the hole, stretch, and vanish at its rim.
+- **Gravity well.** A weapon that flies out, stops, drags in whatever is near and bursts.
 
 ## Three ideas of our own
 
-Each one comes from the rule that movement is time.
-
-1. **Full Stop.** Near misses fill a clock drawn round the player. When it is full, a tap stops time for four cells of
-   travel: the player moves and fires, and nothing else does, not even the darkness. Bullets hang where they left the
-   barrel and all go at once when time resumes. *Why:* the game's rule is "the world moves when you do". This is the
-   one moment the player breaks it, and it is earned by standing close to danger, which is what the rule tempts you to do.
-2. **The echo.** An hourglass brings back your past self. It runs the exact path you ran a moment ago and fires your
-   attack from there. *Why:* time here is made of your own movement, so your movement can be played back.
-3. **Rewind.** The continue is not a respawn. The springs, cogs and tin panels fly back together and the run goes on, with 3 s
-   of safety that start when you first move. *Why:* time was yours to stop, so you can wind it back once, for 10 coins.
+1. **Full Stop.** Near misses fill a clock drawn round the ship. When it is full, a tap stops time for four cells of travel:
+   you move and fire, and nothing else does, not even the hole. Your shots hang where they left the barrel and all go at once.
+2. **The echo.** A time crystal brings back your past self. It flies the exact path you flew a moment ago and fires your attack.
+3. **Rewind.** The continue is not a respawn. The pieces of your ship fly back together, once a run, for 10 coins, with 3 s
+   of safety.
 
 ## The cast
 
-Every player toy carries a brass wind-up key that turns as it runs. That key is the sign of the player.
+Seen from above every one must be told apart by its outline alone. Facing +z.
 
-| Toy | Attack | | Toy | Attack |
-| --- | --- | --- | --- | --- |
-| Tin Robot | Straight shot | | Magnet | Bolts that seek |
-| Spinning Top | Discs that ricochet | | Grabber | Pincers that close |
-| Snow Globe | Ice that freezes | | Yo-yo | A strike on a string |
-| Alarm Clock | Rings all round | | Tin Galleon | Broadsides |
-| Card Dealer | A fan of cards | | Submarine | Twin weaving torpedoes |
-| Tin Knight | A wide sword sweep | | Drummer | A drum wave that widens |
-| Marble Cart | A marble that grows | | Biplane | Bombs lobbed ahead |
-| Torch | A piercing beam | | Starship | Three lanes |
+### Ships
 
-Enemies are toys whose springs run when yours does. Colour says what they do, and each kind moves in its own way.
+White and silver hulls, dark glass, orange fins and engines. They differ in outline first, and each carries its weapon in plain sight.
 
-- **Straight (red):** soldiers in a wedge, racers in a stampede, slow steamrollers abreast, a dump truck, paper planes
-  in a diamond, bulldozers armoured in front, spring hoppers that leap and rest, bumper cars that rev and charge.
-- **Hunts (magenta):** punchers that crouch and strike, speedboats that circle, buggies that flank, stunt planes that
-  stoop, whirligigs in a cloud, chattering teeth that lunge one at a time.
-- **Weaves (green):** pull-along trains, marbles that roll as one, pinwheels that dart, kites in a V.
-- **Shoots (blue):** music boxes that ring out notes, pop-gun shooters, helicopters, tanks.
-- **Carriers:** the money box (gold) drops coins, the walking parcel (violet) drops a weapon.
+| Ship | Outline | Attack |
+| --- | --- | --- |
+| Needle | Needle nose, long thin swept-back wings | Straight shot |
+| Frostbite | A splinter of white with four pale-blue ice blades fanned back | Two ice shards |
+| Fantail | Short body, five feather blades spread behind like a fan | Fan of blades |
+| Scythe | One great crescent wing, points forward, small body in its middle | Crescent sweep |
+| Lance | Long thin spear with a glowing slot down its length, tiny fins | Piercing beam |
+| Seeker | Three-pointed star: long nose and two thin arms, an eye in the middle | Seeking bolts |
+| Helix | Two slim hulls side by side, crossed by thin spars that turn | Twin spirals |
+| Trident | Three long prongs forward from one narrow tail | Three lanes |
+| Mortar | Forward-swept wings with a round shell held in each | Lobbed shells |
+| Halo | Small dart hung in a thin smooth ring that turns | Ricochet rings |
+| Pulsar | Round smooth core with eight thin rays, long and short | Rings all round |
+| Nova | Open claw of four curved blades round a burning star | Growing star |
+| Caliper | Two long hooked arms reaching forward, slim body behind | Closing claws |
+| Tether | Slim hull with two long tines, an arc of light between them | Lightning tether |
+| Corsair | Long hull with raked fins down both sides like oars | Broadsides |
+| Breaker | Wide arrow with a bowed bright shield plate at its nose | Shock wave |
+| Graviton | Split hull: two halves apart, a small black hole with a bright rim between them | Gravity wells |
 
-Rooms, each with its own giant boss:
+### Enemies
 
-1. **Bedroom:** floorboards and a rug under moonlight. *Old Jack*, a jack-in-the-box that leaps.
-2. **Kitchen:** checkered tiles and spilled flour. *The Runaway*, a train that charges in straight lines.
-3. **Bathroom:** wet tiles and bubbles. *The Undertow*, a steamboat that breathes spirals of bubbles.
-4. **Garden:** grass, giant leaves and moonlit dew. *The Carousel*, which spins out rings with gaps.
-5. **Attic:** dusty boards and boxes, dust hanging in the air. *The Old General*, a nutcracker who calls the teeth.
-6. **Workshop:** the clockmaker's bench, brass and blueprints. *The Second Hand*, a mantel clock that strikes on the beat.
+| Enemy | Outline | Behaviour |
+| --- | --- | --- |
+| Shard | Tumbling red crystal with a splinter at its side | Straight, loose wedge |
+| Dart | Very long thin red splinter with two barbs | Straight, fast, ragged front |
+| Arrowhead | Broad flat red wing, all one edge | Straight, gliding as a diamond |
+| Skipper | Small four-pointed red caltrop | Straight, rests and leaps |
+| Ram | Blunt red wedge with two forward horns | Straight, charges and stops |
+| Hauler | Long train of three red crystals on a dark spine | Straight, fast convoy |
+| Aegis | Dark wedge behind a wide curved red shield | Straight, half a shot gets through its front |
+| Monolith | Huge dark slab blades closed round a red core | Straight, slow wall with a gap |
+| Stalker | Dark swept-wing hunter, one cyan eye | Hunts: sidles up, winds up, strikes |
+| Orbiter | Long dark hull with one long outrigger blade | Hunts: circles closer, then rams |
+| Flanker | Slim twin-tailed interceptor, wings swept forward | Hunts from both sides |
+| Diver | Wide thin wing, no body to speak of | Hunts: crosses above, drops straight down |
+| Wisp | Small cyan spark trailing three dark threads | Hunts, homing swarm |
+| Fang | Two curved jaws open towards you | Hunts: circles, bites in turn |
+| Tendril | Long jointed serpent with green edges, swims | Weaves |
+| Mote | Tiny green seed crystal | Weaves, tight shoal that scatters |
+| Twister | Three-armed turning blade, green tips | Weaves: hovers, darts |
+| Vane | Green-edged kite of two leaves | Weaves, flies in a vee behind its leader |
+| Beacon | Magenta lens in a slow dark ring | Shoots rings |
+| Gunner | Narrow dark body, one long glowing barrel | Shoots one aimed shot |
+| Turret | Heavy dark hexapod of blades, a thick barrel | Shoots heavy, slow |
+| Strafer | Wide gunship, a row of magenta ports along its side | Shoots streams sideways |
+| Geode | Cracked dark rock full of gold crystal | Drops coins |
+| Courier | Pale pod with orange bands and a tail light | Drops a weapon |
 
-The darkness is the lights going out behind you.
+### Bosses
+
+Dark and huge, each with one burning part that says where to look, and one move of its own.
+
+| Boss | Region | Shape and move |
+| --- | --- | --- |
+| The Maul | The Drift | Four great closing jaws round a furnace: leaps on you and rings the floor |
+| The Longspear | Shatter Belt | One immense black spear with a burning edge: takes aim and runs you through |
+| The Undertow | Veil Nebula | A smooth black eye in long drifting tendrils: spins out spirals of shots |
+| The Ringkeeper | Ship Graveyard | Dark sphere, two counter-turning rings of blades: spins up and sweeps |
+| The Matriarch | The Hive | Winged crystal queen with a crown of thorns: circles, dashes, calls her swarm |
+| The Metronome | Last Light | A long pendulum blade over a white-hot weight: moves in ticks, strikes on the beat |
+
+### Regions
+
+The Drift, Shatter Belt, Veil Nebula, Ship Graveyard, The Hive, Last Light: 55 cells each. They change the tint of the
+dark, the gas far below, what drifts under the grid, the enemies, the boss and the music. What lies below stays
+dim and slow, so nothing down there is taken for a threat.
 
 ## How it is built
 
-Rules (no three.js, tested in Node): `world.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`, `worlds.ts`,
-`lobby.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
-Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `scenery.ts` (with `floor.ts`, `horizon.ts` and
-`darkness.ts`), `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`,
-`share.ts`. Sound: `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
+Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
+`worlds.ts`, `lobby.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
+`rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
+`audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
 
 ### Models
 
-- A model is `() => Model`: a geometry, a gait and an altitude (`models/model.ts`). It faces +z, stands on y = 0, is
-  measured in cells, and fills its hitbox from `tuning.ts` when seen from above. Keys, wings and masts may stick
-  out; the body may not be much smaller than the hitbox either, or hits look unfair.
-- Bodies are made with `loft`, `plate`, `spike` and `gem` from `shape.ts`, coloured with `part` and joined with
-  `assemble`. No boxes.
-- Parts move with a `Motion` in `rig.ts`: a turn about a joint, a slide, a phase and a rate per cell travelled. The
-  vertex shader does it, so a herd is one draw call, and every wheel and leg freezes with time.
-- Budget: 150 to 450 triangles for a character or crowd enemy, up to 1,200 for a boss.
-- Look at them with `npm run dev`, then `/gallery.html`, or `node tools/shoot.ts gallery out.png "set=crowd&view=game"`.
+- A model is `() => Model`: a geometry, a gait and its lights (`models/model.ts`). It faces +z, lies round y = 0 and is
+  measured in cells. Its solid middle fills its hitbox from `tuning.ts` when seen from above. Wing tips, blades and
+  tails may reach well past it, never the heavy part.
+- `part(shape, color, motion, glow)` paints a piece, `assemble` joins them. A `Light` is a soft halo.
+- Parts move with a `Motion` in `rig.ts`: a turn about a joint, a slide, a phase and a rate per cell travelled. The vertex
+  shader does it, so a swarm is one draw call, and every blade freezes with time.
+- Budget: up to 600 triangles for a ship or enemy, 3,000 for a boss. No shadows.
+- Look at them with `node tools/shoot.ts gallery out.png "set=ships|crowd|bosses|items&view=game&travel=0.3&only=needle"`.
 
 ### Events and mood
 
-- The world pushes a `GameEvent` for anything worth showing or hearing. `view.show`, `sound.play`, `buzz` and
-  `main.ts` each answer the same list. `break` carries the body kind, its heading and the push, for shards.
+- The world pushes a `GameEvent` for anything worth showing or hearing. `view.show`, `sound.play`, `buzz` and `main.ts`
+  each answer the same list. `break` carries the body kind, its heading and the push, for the pieces.
 - `sound.setMood` gets a `Mood` every frame.
 - Clocks: `world.travel` is the world's time. `world.stride` is the player's own, and also runs during a Full Stop.

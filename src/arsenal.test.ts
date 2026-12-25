@@ -7,12 +7,12 @@ import { World } from './world.ts'
 
 const FRAME = 1 / 60
 
-function arena(character: CharacterKind = 'robot') {
+function arena(character: CharacterKind = 'needle') {
   const world = new World(() => 0.5)
   world.character = character
   world.waves.update = () => {}
   world['die'] = () => {}
-  world['moveDarkness'] = () => {}
+  world['moveHole'] = () => {}
   return world
 }
 
@@ -31,7 +31,7 @@ function volley(character: CharacterKind) {
   return world
 }
 
-const truck = (world: World, x: number, z: number) => Object.assign(world.addEnemy('truck', x, z, 0), { hits: 1000 })
+const truck = (world: World, x: number, z: number) => Object.assign(world.addEnemy('hauler', x, z, 0), { hits: 1000 })
 const hurt = (enemy: { hits: number }) => 1000 - enemy.hits
 const kinds = (world: World) => world.bullets.items.slice(0, world.bullets.count).map((bullet) => bullet.kind)
 
@@ -49,7 +49,7 @@ function damageDone(character: CharacterKind, weapons: ('twin' | 'extraLine')[] 
 }
 
 test('every character does between 0.8 and 1.7 times the damage of the robot', () => {
-  const robot = damageDone('robot')
+  const robot = damageDone('needle')
   for (const character of characterKinds) {
     const share = damageDone(character) / robot
     assert.ok(share >= 0.8 && share <= 1.7, `${character} ${share.toFixed(2)}`)
@@ -79,32 +79,32 @@ test('each volley is heard once, and the echo fires from where it is', () => {
 })
 
 test('the robot fires one plain shot', () => {
-  assert.deepEqual(kinds(volley('robot')), ['gun'] satisfies BulletKind[])
+  assert.deepEqual(kinds(volley('needle')), ['gun'] satisfies BulletKind[])
 })
 
 test('a disc flies on to three more enemies, then is spent', () => {
-  const world = volley('top')
+  const world = volley('halo')
   const trucks = [[0, -1], [1.2, -1.4], [-1.2, -1.8], [1.2, -3], [-1.2, -3.6]].map(([x, z]) => truck(world, x, z))
   run(world, 4)
   assert.equal(trucks.filter((enemy) => hurt(enemy) > 0).length, 1 + tuning.bullets.disc.bounces)
   assert.equal(world.bullets.count, 0)
 })
 
-test('a marble grows, hits harder, and only goes through light enemies', () => {
-  const world = volley('marbler')
-  const light = world.addEnemy('marble', 0, -0.8, 0)
+test('a star grows, hits harder, and only goes through light enemies', () => {
+  const world = volley('nova')
+  const light = world.addEnemy('mote', 0, -0.8, 0)
   const near = truck(world, 0, -2.5)
   const behind = truck(world, 0, -3.5)
   run(world, 0.4)
-  assert.ok(bulletSize(world.bullets.items[0]).width > tuning.bullets.marble.width)
+  assert.ok(bulletSize(world.bullets.items[0]).width > tuning.bullets.star.width)
   run(world, 2)
   assert.ok(!world.enemies.items.slice(0, world.enemies.count).includes(light))
-  assert.ok(hurt(near) > tuning.bullets.marble.damage * 1.3)
+  assert.ok(hurt(near) > tuning.bullets.star.damage * 1.3)
   assert.equal(hurt(behind), 0)
 })
 
 test('pincers start wide and close ahead', () => {
-  const world = volley('grabber')
+  const world = volley('caliper')
   const [a, b] = world.bullets.items
   const apart = () => Math.abs(a.x - b.x)
   const start = apart()
@@ -119,8 +119,8 @@ test('pincers start wide and close ahead', () => {
 })
 
 test('the string hits everything on its line at once, then is gone', () => {
-  const world = volley('yoyo')
-  const line = [-0.8, -1.5, -2.2].map((z) => world.addEnemy('popgun', 0, z, 0))
+  const world = volley('tether')
+  const line = [-0.8, -1.5, -2.2].map((z) => world.addEnemy('gunner', 0, z, 0))
   const beside = truck(world, 1, -1)
   run(world, FRAME)
   assert.deepEqual(line.map((enemy) => enemy.hits < enemy.fullHits), [true, true, true])
@@ -129,12 +129,12 @@ test('the string hits everything on its line at once, then is gone', () => {
   assert.equal(world.bullets.count, 0)
 })
 
-test('a lobbed bomb passes over what is in the way and bursts where it lands', () => {
-  const world = volley('biplane')
+test('a lobbed shell passes over what is in the way and bursts where it lands', () => {
+  const world = volley('mortar')
   const bomb = world.bullets.items[1]
-  const { speedX, life } = tuning.bullets.bomb
+  const { speedX, life } = tuning.bullets.shell
   const spot = { x: bomb.x + bomb.dx * speedX * life, z: bomb.z + bomb.dz * speedX * life }
-  Object.assign(world.obstacles.spawn(), { kind: 'wall', x: 0, z: -1.2, hits: 100, tint: 0 })
+  world.addObstacle('hulk', 0, -1.2, 0, 0)
   const under = truck(world, spot.x, spot.z)
   run(world, life - 0.1)
   assert.equal(hurt(under), 0)
@@ -143,7 +143,7 @@ test('a lobbed bomb passes over what is in the way and bursts where it lands', (
 })
 
 test('a drum wave widens, and hurts and shoves what is in its cone', () => {
-  const world = volley('drummer')
+  const world = volley('breaker')
   const inside = truck(world, 0.9, -2)
   const outside = truck(world, 2.5, -2)
   run(world, 1.2)
