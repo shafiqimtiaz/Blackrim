@@ -64,43 +64,34 @@ const settle = (page: any) =>
       }),
   )
 
-/** Two twists drift in, are named, say more once time stands, and one is taken by flying through it. Nothing stops the ship. */
-async function takeTwist(page: any, scope: string, { drag, shot }: any) {
+/** An enemy carries a named power, says more once time stands, and breaking it hands the power over. Nothing stops the ship. */
+async function stealPower(page: any, scope: string, { drag, shot }: any) {
   const offers = page.locator('#offers')
-  const spot = await page.evaluate(() => {
-    const { flight, view } = window as any
-    let at: any
-    flight.do((world: any) => {
-      world.die = () => {}
-      world.nearMiss = () => {}
-      world.enemies.count = world.shots.count = world.obstacles.count = world.pickups.count = 0
-      world.horizonZ = world.player.z + 6
-      const twists = ['bait', 'pup']
-      twists.forEach((twist, i) => world.drop('twist', { x: world.player.x + (i * 2 - 1) * 0.75, z: world.player.z - 2 }, 0, { twist }))
-      at = world.pickups.items.slice(0, 2).map(({ x, z }: any) => ({ x: x - world.player.x, z: z - world.player.z }))
-    })
-    return { at, cell: view.cellPixels }
-  })
+  await page.evaluate(() => (window as any).flight.do((world: any) => {
+    world.die = () => {}
+    world.nearMiss = () => {}
+    world.enemies.count = world.shots.count = world.obstacles.count = world.pickups.count = 0
+    world.horizonZ = world.player.z + 6
+    world.promote(world.addEnemy('shard', world.player.x + 0.8, world.player.z - 2, 0), 'pup')
+  }))
   await settle(page)
-  await shot('twists')
-  const does = offers.locator('.does').first()
-  check(scope, 'two twists are named, and say what they do once time stands', (await offers.locator('> div').count()) === 2 &&
-    (await does.isVisible()), (await offers.innerText()).replaceAll('\n', ' '))
+  await shot('power-carried')
+  check(scope, 'a power is named on who carries it, and says what it does once time stands',
+    (await offers.innerText()).includes('Little one') && (await offers.locator('.does').first().isVisible()),
+    (await offers.innerText()).replaceAll('\n', ' '))
   const from = await read(page)
-  await drag(spot.at[1].x * spot.cell, spot.at[1].z * spot.cell)
+  await page.evaluate(() => (window as any).flight.do((world: any) => {
+    // With what the burst below needs to come out of it.
+    for (let i = 1; i < 4; i++) world.addEnemy('shard', world.player.x + i / 4, world.rimZ + 0.5, 0)
+    world.damage(world.enemies.find((enemy: any) => enemy.captain), Infinity)
+  }))
+  await drag(0, -60)
   await settle(page)
   const after = await page.evaluate(() => [...(window as any).world.twists])
-  check(scope, 'flying through one takes it, and the ship never stops', after.includes('pup') && !after.includes('bait') &&
-    (await read(page)).z < from.z - 1.5, after.join())
-  check(scope, 'the other is gone', !(await offers.innerText()).includes('Bait'))
-  await shot('twist-taken')
-  // Its words stay clear of the ship and of the clock round it.
-  const clear = await page.evaluate(() => {
-    const { world, view } = window as any
-    const nose = view.project({ x: world.player.x, z: world.player.z - 0.5 }, 0).y * innerHeight
-    return nose - document.getElementById('banner')!.getBoundingClientRect().bottom
-  })
-  check(scope, 'its banner stays clear of the ship', clear > 0, `${Math.round(clear)} px`)
+  check(scope, 'breaking it steals the power, and the ship never stops', after.join() === 'pup' && (await read(page)).z < from.z, after.join())
+  check(scope, 'what the ship holds is named under the score', (await page.locator('#held').innerText()).includes('Little one'))
+  check(scope, 'the hole shows how full it is', (await page.locator('#fill').innerText()) === '●●●○')
+  await shot('power-held')
   await page.evaluate(() => (window as any).flight.do((world: any) => {
     delete world.die
     delete world.nearMiss
@@ -338,7 +329,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   }
 
   if (!naturalDeath) {
-    await takeTwist(page, scope, { drag, shot })
+    await stealPower(page, scope, { drag, shot })
     await breathe(page, scope, { touch, shot })
   }
 

@@ -4,9 +4,10 @@ import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import { type ComboKind, comboKinds, completes } from './combos.ts'
 import { Tally } from './dares.ts'
 import { freezeOnTrail } from './paths.ts'
+import { seeded } from './random.ts'
 import { newSave, read } from './save.ts'
 import { tuning } from './tuning.ts'
-import { offerTwists, type TwistKind, twistKinds } from './twists.ts'
+import { deal, type TwistKind, twistKinds, twistPool } from './twists.ts'
 import { World } from './world.ts'
 
 const FRAME = 1 / 60
@@ -22,8 +23,6 @@ function run(world: World, seconds: number, x = 0, z = -1) {
 function emptyWorld(random = () => 0.5) {
   const world = new World(random)
   world.waves.update = () => {}
-  // Past every mark, so that no score brings twists.
-  world.marks = 100
   run(world, 0.1)
   return world
 }
@@ -80,17 +79,14 @@ test('a player with no ship won can make at least three', () => {
   assert.ok(open.length >= 3, `${open}`)
 })
 
-test('a pair of twists or of weapons holds one that completes a combo, if there is any', () => {
-  const offered = (gained: string) => {
-    const world = new World(() => 0.99)
-    gain(world, gained)
-    offerTwists(world)
-    world['offerArms']({ x: 0, z: 0 })
-    return world.pickups.items.slice(0, world.pickups.count).flatMap(({ twist, weapon }) => twist ?? weapon ?? [])
-  }
-  assert.ok(offered('mine').includes('pup'))
-  assert.ok(offered('pup').includes('mine'))
-  assert.equal(new Set(offered('pup')).size, 4)
+test('what is on offer often makes a combo, if anything would', () => {
+  const world = emptyWorld(seeded(1))
+  gain(world, 'mine')
+  const share = (deals: () => string | null, half: string) =>
+    Array.from({ length: 200 }, deals).filter((kind) => kind === half).length / 200
+  assert.ok(share(() => deal(world, twistPool(world)), 'pup') > 0.4)
+  gain(world, 'mutiny')
+  assert.ok(share(() => deal(world, world.arsenal.offers()), 'helper') > 0.4)
 })
 
 test('messy eater: the little one drops a mine after every meal', () => {
@@ -141,7 +137,7 @@ test('sulky moon: twice the size, and it drags enemies in', () => {
 })
 
 test('press gang: what the helper or an ally breaks joins them, up to a number', () => {
-  const { most } = tuning.combos.pressGang
+  const { most } = tuning.twists.mutiny
   const world = fuse('pressGang')
   for (let i = 0; i < most + 3; i++) {
     const at = enemy(world, 2, 2)
@@ -192,8 +188,8 @@ test('snowball: at full speed only a boss stops you, and the ice lasts longer', 
 
 test('indigestion: the hole spits up what it ate, on your side', () => {
   for (const combo of [true, false]) {
-    const world = combo ? fuse('spatBack') : holding('overfed')
-    for (let i = 0; i < tuning.twists.overfed.every; i++) world.addEnemy('shard', 0, world.rimZ + 1, 0)
+    const world = combo ? fuse('spatBack') : holding('bait')
+    for (let i = 0; i < tuning.hole.burst.every; i++) world.addEnemy('shard', 0, world.rimZ + 1, 0)
     run(world, 0.1)
     assert.equal(world.allies.count, combo ? tuning.combos.spatBack.most : 0)
   }

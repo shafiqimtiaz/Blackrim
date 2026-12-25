@@ -170,6 +170,7 @@ function play(kind: CharacterKind, seed: number) {
     for (const event of world.events) {
       coverage.events.add(event.type)
       if (event.type === 'boss') coverage.enemies.add(event.boss)
+      if (event.type === 'combo') coverage.combos.add(event.combo)
       if (event.type === 'kill') coverage.enemies.add(event.kind)
     }
     world.events.length = 0
@@ -177,7 +178,6 @@ function play(kind: CharacterKind, seed: number) {
     if (frames % FRAMES_PER_SECOND === 0) checkSecond(world, state, label)
     assert.ok(frames < FRAME_LIMIT, `${label} stopped before the goal`)
   }
-  world.combos.forEach((combo) => coverage.combos.add(combo))
   assertFinite(`${label} dares`, tally.best)
   assert.equal(new Set(save.won).size, save.won.length, `${label} a ship won twice`)
 }
@@ -196,7 +196,7 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
     ...comboKinds.filter((kind) => !coverage.combos.has(kind)),
-    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath', 'bait', 'lasso', 'gate', 'prize'].filter((event) => !coverage.events.has(event)),
+    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath', 'bait', 'lasso', 'gate', 'prize', 'burst'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
     // What a run that never loses and never turns back still meets. Breaths come from elsewhere.
     ...['halo', 'seeker', 'corsair', 'mortar', 'graviton', 'pulsar'].filter((kind) => !coverage.dares.has(kind)),

@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import { dares, Tally } from './dares.ts'
 import { characterKinds, type CharacterKind } from './lobby.ts'
 import { newSave, read } from './save.ts'
-import { twistKinds } from './twists.ts'
 import { type GameEvent, World } from './world.ts'
 
 const FRAME = 1 / 60
@@ -34,7 +33,8 @@ const byEvents: [CharacterKind, GameEvent[], GameEvent[]][] = [
   ['fantail', times(3, { type: 'wave', wave: 3, bonus: 0 }), [{ type: 'wave', wave: 4, bonus: 0 }]],
   ['scythe', [{ type: 'breath', ...at, count: 7, points: 0 }, { type: 'breath', ...at, count: 7, points: 0 }], [{ type: 'breath', ...at, count: 8, points: 0 }]],
   ['nova', [{ type: 'death', cause: 'enemy' }], [{ type: 'death', cause: 'hole' }]],
-  ['seeker', times(2, { type: 'rout' }), [{ type: 'rout' }]],
+  ['seeker', [{ type: 'burst', ...at }], [{ type: 'burst', ...at }]],
+  ['helix', times(3, { type: 'twist', twist: 'pup', ...at }), [{ type: 'twist', twist: 'bait', ...at }]],
   ['corsair', times(39, { type: 'coin' }), [{ type: 'coin' }]],
   ['breaker', [...times(4, { type: 'knock', ...at, rock: true }), ...times(9, { type: 'knock', ...at })], [{ type: 'knock', ...at, rock: true }]],
   ['mortar', times(2, { type: 'stop' }), [{ type: 'stop' }]],
@@ -145,19 +145,9 @@ test('the Caliper wants the old weapon, not just a pass', () => {
   }
 })
 
-test('three twists at once win the Helix', () => {
-  const { world, won, see } = run()
-  twistKinds.slice(0, 2).forEach((twist) => world.twists.add(twist))
-  see()
-  assert.ok(!won.includes('helix'))
-  world.twists.add(twistKinds[2])
-  see()
-  assert.ok(won.includes('helix'))
-})
-
 test('the results name the ship won, else the locked one come nearest to', () => {
   const { save, tally, see } = run()
-  see([{ type: 'stop' }, { type: 'stop' }, { type: 'rout' }])
+  see([{ type: 'stop' }, { type: 'stop' }, { type: 'burst', ...at }])
   assert.equal(tally.nearest(save), 'mortar')
   save.won.push('mortar')
   assert.equal(tally.nearest(save), 'seeker')
@@ -175,8 +165,8 @@ test('old saves keep the ships they had runs left with, and the one last flown',
   assert.deepEqual(won({ character: 'kettle', runs: { dart: 1, magnet: 3, mortar: 1, gone: 2, toString: 1 } }),
     ['mortar', 'needle', 'seeker'])
   assert.deepEqual(won({ won: ['halo', 'halo', 'top', 'gone'], character: 'halo' }), ['halo', 'needle'])
-  const save = read(JSON.stringify({ coins: 12, best: 9, runs: { halo: 1 }, goals: [{}], wreck: null, captainHints: 2 }))
-  assert.deepEqual([save.coins, save.best, save.captainHints], [12, 9, 2])
+  const save = read(JSON.stringify({ coins: 12, best: 9, runs: { halo: 1 }, goals: [{}], wreck: null, stopHints: 2 }))
+  assert.deepEqual([save.coins, save.best, save.stopHints], [12, 9, 2])
   assert.ok(!('runs' in save) && !('goals' in save))
   assert.deepEqual(read(JSON.stringify(save)).won, save.won)
 })

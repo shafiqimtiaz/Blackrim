@@ -150,7 +150,7 @@ export class View {
         case 'swallow':
           this.effects.swallow(event, world)
           break
-        case 'throwUp':
+        case 'burst':
           this.addShake(0.5)
           this.effects.ring(event, palette.flame, 2.6)
           this.scenery.ripple(event, 2.6)

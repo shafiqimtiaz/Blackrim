@@ -2,10 +2,10 @@ import {
   Arsenal, type Bullet, type BulletKind, bulletSize, ricochet, type WeaponKind,
 } from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
-import { bowl, type ComboKind, formCombos, strikePins } from './combos.ts'
+import { bowl, type ComboKind, formCombos, pairs, strikePins } from './combos.ts'
 import { type CrowdKind, type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import { crossFork, type Fork, openFork } from './journey.ts'
-import { type Gate, rushTravel, updateOffers } from './gates.ts'
+import { type Gate, rushTravel, updateGate } from './gates.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
@@ -13,8 +13,7 @@ import type { Wreck } from './save.ts'
 import { tuning } from './tuning.ts'
 import { freezeOnTrail, layTrail, type Moon, moveMoon } from './paths.ts'
 import {
-  type Ally, deal, defect, draw, flyBullet, markAt, moveAlly, movePup, offerTwists, recruit, returns, throwUp, turnCoats,
-  type TwistKind, twistPool,
+  type Ally, burst, enlist, flyBullet, moveAlly, movePup, recruit, returns, turnCoats, type TwistKind,
 } from './twists.ts'
 import { Waves } from './waves.ts'
 import { type WorldKind, worldKinds } from './worlds.ts'
@@ -29,9 +28,11 @@ export type Obstacle = Point & {
   kind: ObstacleKind; hits: number; tint: number; vx: number; vz: number; mass: number; angle: number; spin: number
 }
 export type Pickup = Point & {
-  kind: 'coin' | 'weapon' | 'twist' | 'shield' | 'bomb' | 'hourglass' | 'wreck'
+  kind: 'coin' | 'weapon' | 'shield' | 'bomb' | 'hourglass' | 'wreck'
   weapon: WeaponKind | null
-  twist: TwistKind | null
+  /** Speed left from being thrown up by the hole. */
+  vx: number
+  vz: number
 }
 export type Death = 'enemy' | 'hole'
 /** Everything with a body that breaks into shards. */
@@ -67,7 +68,8 @@ export type GameEvent =
   | { type: 'stop' }
   | { type: 'resume' }
   | { type: 'revive' }
-  | { type: 'weapon'; weapon: WeaponKind }
+  /** A weapon is had, and where it was. */
+  | { type: 'weapon'; weapon: WeaponKind; x: number; z: number }
   /** A pack comes in behind a captain. */
   | { type: 'captain' }
   /** The last ship has been reached or left behind. */
@@ -84,12 +86,12 @@ export type GameEvent =
   /** The hard mode pad was touched. */
   | { type: 'hard'; locked: boolean }
   | { type: 'character'; character: CharacterKind }
-  /** A twist is had, and what a loan brings on top. */
-  | { type: 'twist'; twist: TwistKind; more: TwistKind[] }
+  /** And a twist. */
+  | { type: 'twist'; twist: TwistKind; x: number; z: number }
   /** Two halves have fused. */
   | { type: 'combo'; combo: ComboKind }
-  /** The hole throws rocks back from here on its rim. */
-  | { type: 'throwUp'; x: number; z: number }
+  /** The hole has had its fill, and throws up loot from here on its rim. */
+  | { type: 'burst'; x: number; z: number }
   /** The path has closed on itself. */
   | { type: 'lasso'; points: Point[] }
   /** Something the hole ate has paid. */
@@ -119,11 +121,11 @@ export class World {
   bullets = new Pool<Bullet>(600, () => ({
     kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, side: 0, power: 1, back: false, struck: [], mate: false, again: 0, grown: 1,
   }))
-  pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0, weapon: null, twist: null }))
+  pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0, weapon: null, vx: 0, vz: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'shard', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
     frozen: 0, coins: 0, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0, close: false,
-    captain: false, slide: 0,
+    captain: false, loot: null, slide: 0,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
   obstacles = new Pool<Obstacle>(48, () => ({
@@ -195,12 +197,6 @@ export class World {
   swings = 0
   /** The last enemies the hole ate, for it to spit up again. */
   meals: CrowdKind[] = []
-  /** How many of the score's marks have been passed. */
-  marks = 0
-  /** A mark was passed, and its pair of twists waits for room. Never more than one pair. */
-  owed = false
-  /** Where the last twists were offered. */
-  offeredAt = Infinity
   /** The ships won, which open more twists. */
   won: CharacterKind[]
   /** Seconds rested towards a held breath's heavier volley. */
@@ -214,8 +210,10 @@ export class World {
   moon: Moon | null = null
   allies = new Pool<Ally>(32, () => ({ kind: 'shard', x: 0, z: 0, dx: 0, dz: -1, life: 0, untilHit: 0 }))
   pup: (Point & { rest: number }) | null = null
-  /** Things swallowed towards the next throw-up. */
-  private eaten = 0
+  /** Enemies swallowed towards the next burst. */
+  eaten = 0
+  /** Enemies broken since Mutiny last took one. */
+  sinceMutiny = 0
   /** Seconds the player's shots still fly on once it stops. */
   private lastWord = 0
   /** The share of its size a shaved ship is down to. */
@@ -241,17 +239,6 @@ export class World {
   get multiplier() {
     const behind = this.horizonZ - this.player.z
     return this.lobby ? 1 : tuning.hole.pays.find(({ within }) => behind < within)?.times ?? 1
-  }
-
-  /** How far the score has come from the last mark to the next. */
-  get markShare() {
-    const last = this.marks ? markAt(this.marks - 1) : 0
-    return (this.score - last) / (markAt(this.marks) - last)
-  }
-
-  /** Whether there is a weapon or a twist about to fly to. */
-  get offering() {
-    return this.pickups.some(({ kind }) => kind === 'weapon' || kind === 'twist')
   }
 
   /** Fast enough to break a light enemy by flying into it. */
@@ -353,10 +340,10 @@ export class World {
   private comeOut() {
     this.rush = 0
     this.events.push({ type: 'prize' })
-    offerTwists(this)
+    burst(this)
   }
 
-  addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
+  addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1): Enemy {
     const { toughFromWave, toughStep, toughMost } = tuning.waves
     const hits = isBoss(kind) ? tuning.boss.hits[Math.min(this.borders.length, tuning.boss.hits.length - 1)] : tuning.enemies[kind].hits
     const same = kind === 'geode' || kind === 'courier' || isBoss(kind)
@@ -372,13 +359,14 @@ export class World {
     return Object.assign(enemy, {
       kind, x, z, dx, dz, speedX: speedX * (this.hard ? hard.speed : 1), age: 0, untilShot: 0.5, tint: 0, frozen: 0,
       coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0,
-      close: false, captain: false, slide: 0,
+      close: false, captain: false, loot: null, slide: 0,
     })
   }
 
-  promote(enemy: Enemy) {
+  promote(enemy: Enemy, loot: TwistKind | null = null) {
     const { hits, atLeast } = tuning.captain
     enemy.captain = true
+    enemy.loot = loot
     enemy.hits = enemy.fullHits = Math.max(atLeast, enemy.hits * hits)
     this.events.push({ type: 'captain' })
   }
@@ -436,13 +424,11 @@ export class World {
   /** Reports it gone and returns false, to end a filter with. */
   swallow({ x, z, kind }: Enemy | Obstacle, times = 1) {
     this.events.push({ type: 'swallow', x, z, kind })
-    // What it threw up and gets back doesn't count, or it would feed itself.
-    if (this.twists.has('overfed') && kind !== 'fragment') this.eaten++
-    if (this.twists.has('overfed') && kind in tuning.enemies) {
-      this.meals.push(kind as CrowdKind)
-      if (this.meals.length > tuning.combos.spatBack.most) this.meals.shift()
-    }
-    if (this.twists.has('bait') && kind in tuning.enemies) {
+    if (!(kind in tuning.enemies)) return false
+    this.eaten++
+    this.meals.push(kind as CrowdKind)
+    if (this.meals.length > tuning.combos.spatBack.most) this.meals.shift()
+    if (this.twists.has('bait')) {
       const points = this.earn(enemyStats[kind as EnemyKind].points * times)
       this.events.push({ type: 'bait', x, z, points })
     }
@@ -486,7 +472,7 @@ export class World {
     }
     this.meetWreck()
     crossFork(this)
-    updateOffers(this)
+    updateGate(this)
     if (this.stopTravel > 0) return this.runStopped(travel)
     this.travel += travel
     this.safeTravel -= travel
@@ -505,9 +491,9 @@ export class World {
       return Math.hypot(obstacle.x - this.player.x, obstacle.z - this.player.z) < tuning.waves.lostBeyond
     })
     if (this.combos.has('pins')) strikePins(this)
-    if (this.eaten >= tuning.twists.overfed.every) {
+    if (this.eaten >= tuning.hole.burst.every) {
       this.eaten = 0
-      throwUp(this)
+      burst(this)
     }
     this.allies.filter((ally) => {
       if (moveAlly(this, ally, travel)) return true
@@ -553,7 +539,7 @@ export class World {
     // One left by the start still comes in ahead.
     wreck.z = Math.min(wreck.z, player.z - nearest)
     const x = player.x + (this.random() * 2 - 1) * aside
-    this.drop('wreck', { x, z: wreck.z }, 0, { weapon: wreck.weapon })
+    this.drop('wreck', { x, z: wreck.z }, 0, wreck.weapon)
   }
 
   private passWreck() {
@@ -562,12 +548,17 @@ export class World {
     this.events.push({ type: 'passed' })
   }
 
-  /** The old weapon, or coins if there is no room for it. */
   private salvage(wreck: Pickup) {
     this.passWreck()
-    this.wreckTaken = this.arsenal.offers().includes(wreck.weapon!)
-    if (this.wreckTaken) this.arm(wreck.weapon!)
-    else for (let i = 0; i < tuning.arms.coins; i++) this.drop('coin', wreck, 0.45)
+    this.wreckTaken = this.take(wreck.weapon, wreck)
+  }
+
+  /** Has a weapon taken from here, or coins if there is no room for it. Returns whether there was. */
+  private take(weapon: WeaponKind | null, at: Point) {
+    const room = weapon !== null && this.arsenal.offers().includes(weapon)
+    if (room) this.arm(weapon, at)
+    else for (let i = 0; i < tuning.arms.coins; i++) this.drop('coin', at, 0.45)
+    return room
   }
 
   /** Time stands still, but the player's own weapons still fire. Their bullets hang where they left the barrel. */
@@ -633,10 +624,6 @@ export class World {
   private earn(points: number) {
     const { multiplier } = this
     this.score += points * multiplier
-    while (this.score >= markAt(this.marks)) {
-      this.marks++
-      this.owed = true
-    }
     return points * multiplier
   }
 
@@ -671,17 +658,19 @@ export class World {
     const chase = Math.min(1, playerSpeed / chaseAtPlayerSpeed)
     const gaining = speed * (this.collapse / after) ** 2
     this.horizonZ -= (now(creepSpeed) + (now(chaseSpeed) - now(creepSpeed)) * chase + gaining) * seconds
-    const lead = now(maxBehind) * (this.twists.has('loan') ? tuning.twists.loan.lead : 1)
-    this.horizonZ = Math.min(this.horizonZ, this.player.z + lead)
+    this.horizonZ = Math.min(this.horizonZ, this.player.z + now(maxBehind))
     if (this.horizonZ < this.player.z + tuning.player.length / 2) this.die('hole')
   }
 
   private collect(travel: number) {
     const { magnetSpeedX } = tuning.pickup
-    let chosen: Pickup | null = null
+    const slowed = Math.exp(-tuning.hole.burst.slows * travel)
     this.pickups.filter((pickup) => {
-      // None draws a twist in: it must be easy to fly past.
-      const magnet = pickup.twist ? 0 : pickup.weapon ? tuning.arms.magnet : tuning.pickup.magnet
+      pickup.x += pickup.vx * travel
+      pickup.z += pickup.vz * travel
+      pickup.vx *= slowed
+      pickup.vz *= slowed
+      const magnet = pickup.weapon ? tuning.arms.magnet : tuning.pickup.magnet
       const x = this.player.x - pickup.x
       const z = this.player.z - pickup.z
       const distance = Math.hypot(x, z)
@@ -691,24 +680,15 @@ export class World {
         pickup.z += z * pull
       }
       if (!overlaps(this.player, this.size, pickup, tuning.pickup)) return !swallowed(this, pickup)
-      this.take(pickup)
-      if (pickup.kind === 'weapon' || pickup.kind === 'twist') chosen = { ...pickup }
+      this.pickUp(pickup)
       return false
     })
-    if (chosen) this.dismiss(chosen)
   }
 
-  /** One of two is all you get: the other goes. */
-  private dismiss({ kind, x, z }: Pickup) {
-    const reach = kind === 'twist' ? Infinity : tuning.arms.apart * 3
-    this.pickups.filter((other) => other.kind !== kind || Math.hypot(other.x - x, other.z - z) > reach)
-  }
-
-  private take(pickup: Pickup) {
-    const { kind, weapon, twist } = pickup
+  private pickUp(pickup: Pickup) {
+    const { kind, weapon } = pickup
     if (kind === 'wreck') return this.salvage(pickup)
-    if (kind === 'weapon') return this.arm(weapon!)
-    if (kind === 'twist') return this.gain(twist!)
+    if (kind === 'weapon') return void this.take(weapon, pickup)
     if (kind === 'shield') this.shield = true
     if (kind === 'bomb') this.blast(tuning.crates.bombBlast)
     if (kind === 'hourglass') this.echoTravel = tuning.echo.travel
@@ -740,17 +720,21 @@ export class World {
     return this.enemies.find((enemy) => isBoss(enemy.kind))
   }
 
-  arm(weapon: WeaponKind) {
+  arm(weapon: WeaponKind, { x, z }: Point = this.player) {
     this.arsenal.add(weapon, this.player)
-    this.events.push({ type: 'weapon', weapon })
+    this.events.push({ type: 'weapon', weapon, x, z })
     formCombos(this)
   }
 
-  gain(twist: TwistKind) {
-    this.twists.add(twist)
-    const more = twist === 'loan' ? draw(this, twistPool(this), tuning.twists.loan.more) : []
-    more.forEach((kind) => this.twists.add(kind))
-    this.events.push({ type: 'twist', twist, more })
+  /** A twist takes the place of the one before, unless the two make a combo. */
+  gain(twist: TwistKind, { x, z }: Point = this.player) {
+    this.twists = new Set([...this.twists].filter((held) => pairs(held, twist))).add(twist)
+    if (!this.twists.has('pup')) this.pup = null
+    if (!this.twists.has('moon')) this.moon = null
+    this.trail = []
+    this.shave = 1
+    this.aim = this.rested = 0
+    this.events.push({ type: 'twist', twist, x, z })
     formCombos(this)
   }
 
@@ -773,7 +757,7 @@ export class World {
         const push = { x: bullet.dx * stats.push, z: bullet.dz * stats.push }
         if (stats.splash) this.explode(bullet, stats.splash, damage, stats.push)
         else this.damage(target, damage * shotShare(target, bullet), push, stats.freeze > 0)
-        if (bullet.mate && 'frozen' in target) recruit(this, target)
+        if (bullet.mate && 'frozen' in target) enlist(this, target)
         if (stats.splash || !('frozen' in target)) return false
         // A Windbag's volley goes through them all, to come back.
         if (bullet.again) {
@@ -841,12 +825,17 @@ export class World {
     if (this.still < tuning.breath.still) this.breathKills++
     this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points, chain })
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
+    if (this.twists.has('mutiny') && ++this.sinceMutiny === tuning.twists.mutiny.every) {
+      this.sinceMutiny = 0
+      recruit(this, enemy)
+    }
     if (enemy.captain) this.broken.push(enemy.pack)
+    if (enemy.kind === 'courier') this.take(enemy.loot as WeaponKind | null, enemy)
+    else if (enemy.loot) this.gain(enemy.loot as TwistKind, enemy)
     if (isBoss(enemy.kind)) {
       this.borders.push(this.player.z - tuning.region.nextAhead)
       openFork(this)
     }
-    if (enemy.kind === 'courier') this.offerArms(enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
     const { wreckMass, wreckShove } = tuning.collide
     if (isBoss(enemy.kind) || tuning.enemies[enemy.kind].mass >= wreckMass) shove(this, enemy, wreckShove.reach, wreckShove.strength)
@@ -863,8 +852,7 @@ export class World {
       for (let i = this.enemies.count - 1; i >= 0; i--) {
         const enemy = this.enemies.items[i]
         if (enemy.pack !== pack) continue
-        if (this.twists.has('mutiny')) defect(this, enemy)
-        else this.damage(enemy, enemy.hits)
+        this.damage(enemy, enemy.hits)
       }
     }
     this.broken.length = 0
@@ -882,14 +870,6 @@ export class World {
       this.landBullets()
       this.breakPacks()
     }
-  }
-
-  /** Two different weapons side by side, or coins once there is room for nothing more. */
-  private offerArms({ x, z }: Point) {
-    const { apart, coins } = tuning.arms
-    const pair = deal(this, this.arsenal.offers(), 2)
-    pair.forEach((weapon, i) => this.drop('weapon', { x: x + (i - (pair.length - 1) / 2) * 2 * apart, z }, 0, { weapon }))
-    if (!pair.length) for (let i = 0; i < coins; i++) this.drop('coin', { x, z }, 0.45)
   }
 
   /** An asteroid splits into fragments that fly on the way it was hit. The rest just breaks. */
@@ -913,10 +893,10 @@ export class World {
     Object.assign(this.obstacles.spawn(), { kind, x, z, hits, tint: 0, vx, vz, mass, angle: 0, spin })
   }
 
-  drop(kind: Pickup['kind'], at: Point, scatter = 0, { weapon = null, twist = null }: Partial<Pickup> = {}) {
+  drop(kind: Pickup['kind'], at: Point, scatter = 0, weapon: WeaponKind | null = null) {
     const x = at.x + (this.random() * 2 - 1) * scatter
     const z = at.z + (this.random() * 2 - 1) * scatter
-    Object.assign(this.pickups.spawn(), { kind, x, z, weapon, twist })
+    return Object.assign(this.pickups.spawn(), { kind, x, z, weapon, vx: 0, vz: 0 })
   }
 
   private break({ x, z }: Point, kind: BodyKind, dx: number, dz: number, push: Point) {

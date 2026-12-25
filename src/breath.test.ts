@@ -110,10 +110,10 @@ test('a full stop holds the breath, and death lets it out', () => {
 test('the run log keeps the last runs only, reads as plain lines, and old saves start an empty one', () => {
   const save = read('{"coins":5,"best":90}')
   assert.deepEqual([save.coins, save.best, save.log], [5, 90, []])
-  const run: Run = { at: 74.4, region: 'drift', cause: 'enemy', picks: 1, score: 1234, again: null }
+  const run: Run = { at: 74.4, region: 'drift', cause: 'enemy', score: 1234, again: null }
   for (let score = 0; score <= tuning.runLog.kept; score++) logRun(save, { ...run, score })
   assert.deepEqual([save.log.length, save.log[0].score], [tuning.runLog.kept, 1])
   assert.deepEqual(read(JSON.stringify(save)).log, save.log)
   assert.equal(runLines([run, { ...run, cause: 'hole', again: 2.26 }]),
-    '74 s, drift, enemy, picks 1, score 1234, again -\n74 s, drift, hole, picks 1, score 1234, again 2.3 s')
+    '74 s, drift, enemy, score 1234, again -\n74 s, drift, hole, score 1234, again 2.3 s')
 })

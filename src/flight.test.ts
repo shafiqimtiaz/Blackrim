@@ -14,7 +14,7 @@ const FRAME = 1 / 60
 
 /**
  * Swings from side to side with a rest now and then, until it is lost. With `seed` it first can't be lost: it beats
- * five bosses, takes every twist it can, flies loops and plays on a while with them. What the twists did goes into `met`.
+ * five bosses, steals one power after another, flies loops and plays on a while with them. What the twists did goes into `met`.
  */
 function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   // Through the flight, so that the replay gets the same.
@@ -33,6 +33,14 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
           world.charge = 1
         })
       }
+      const unseen = twistKinds.find((kind) => !met.has(kind))
+      if (unseen && frame % 400 === 0) {
+        flight.do((world) => {
+          const captain = world.addEnemy('shard', world.player.x + 3, world.player.z - 3, 0)
+          world.promote(captain, unseen)
+          world.damage(captain, Infinity)
+        })
+      }
       // Something for the ram to fly into, and something on the ice.
       if (world.ramming && frame % 50 === 0) {
         flight.do((world) => world.addEnemy('shard', world.player.x, world.player.z - 0.3, 0))
@@ -49,10 +57,8 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
         flight.do((world) => Reflect.deleteProperty(world, 'die'))
       }
     }
-    // Through any gate or twist while it can't be lost, or they would be left to luck. First what has not been seen at work.
-    const twist = (fresh: boolean) =>
-      world.pickups.find(({ twist, z }) => twist !== null && z < world.player.z && fresh !== met.has(twist))
-    const gate = safe ? world.gate ?? twist(true) ?? twist(false) : null
+    // Through any gate while it can't be lost, or they would be left to luck.
+    const gate = safe ? world.gate : null
     const circling = safe && !gate && frame % 500 < 80
     const resting = !circling && !gate && frame % 200 > 150
     const turn = (frame / 60) * Math.PI * 2
@@ -71,7 +77,6 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
     const saw = (type: string) => world.events.some((event) => event.type === type)
     const shot = (test: (bullet: Bullet) => boolean) => world.bullets.items.slice(0, world.bullets.count).some(test)
     const worked: Partial<Record<TwistKind, boolean>> = {
-      overfed: saw('throwUp'),
       mutiny: world.allies.count > 0,
       pup: world.pup !== null && world.pup.rest > 0,
       lastWord: resting && world['lastWord'] > 0 && world.bullets.count > 0,
@@ -82,13 +87,12 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
       tailgater: saw('close'),
       moon: world.moon !== null && world.moon.rest > 0,
       bait: saw('bait'),
-      loan: world.horizonZ - world.player.z <= tuning.hole.maxBehind[0] * tuning.twists.loan.lead,
       ram: world.ramming && saw('kill'),
       looseCannon: world.aim !== 0,
       coldTrail: world.enemies.items.slice(0, world.enemies.count).some((enemy) => enemy.frozen > 0),
     }
     for (const kind of world.twists) if (worked[kind]) met.add(kind)
-    for (const type of ['breath', 'gate', 'prize']) if (saw(type)) met.add(type)
+    for (const type of ['breath', 'gate', 'prize', 'burst']) if (saw(type)) met.add(type)
     world.events.length = 0
   }
 }
@@ -106,10 +110,10 @@ function fuse(flight: Flight, kinds: ComboKind[]) {
 
 const stateOf = (world: World) => {
   const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
-  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, owed, offeredAt, marks, rested, aim, trail, moon, combos, meals } = world
+  const { gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, rested, aim, trail, moon, combos, meals, eaten, sinceMutiny } = world
   return structuredClone({
     route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath,
-    bestBreath, owed, offeredAt, marks, rested, aim, trail, moon, gate, gateDue, rush, combos, meals,
+    bestBreath, rested, aim, trail, moon, gate, gateDue, rush, combos, meals, eaten, sinceMutiny,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
@@ -136,7 +140,7 @@ test('the replay ends exactly as the run did, and starts no further back than it
   }
   assert.ok(long > 5, `only ${long} long runs`)
   assert.ok(forked > 5, `only ${forked} runs took every fork`)
-  assert.deepEqual([...met].sort(), [...twistKinds, 'breath', 'gate', 'prize'].sort())
+  assert.deepEqual([...met].sort(), [...twistKinds, 'breath', 'gate', 'prize', 'burst'].sort())
 })
 
 test('the replay of runs with combos ends exactly as the run did', () => {
@@ -147,8 +151,9 @@ test('the replay of runs with combos ends exactly as the run did', () => {
     const flight = new Flight(save, seed)
     // Two or three at once, and every one in some run.
     fuse(flight, [comboKinds[seed - 1], comboKinds[seed % comboKinds.length], comboKinds[(seed + 2) % comboKinds.length]])
-    fly(flight, seed % 2 ? seed : 0)
+    // Before a stolen power undoes it.
     flight.world.combos.forEach((kind) => made.add(kind))
+    fly(flight, seed % 2 ? seed : 0)
     while (flight.replaying) flight.play(FRAME)
     assert.deepEqual(stateOf(flight.past), stateOf(flight.world))
   }

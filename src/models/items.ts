@@ -53,7 +53,7 @@ const hourglass = (s: number) => [
   part(gem(s * 0.16), white, { slide: [0, 0, s * 0.8], rate: 1.5 }, 1.6),
 ]
 
-/** Three small cards going round: a twist to be had. A gate holds the same hand. */
+/** Three small kites going round: a power, on its pad, over the captain that carries it and on the ship that stole it. */
 const hand = (s: number) => around(3, (a) =>
   part(plate([[0, s * 1.35], [s, 0], [0, -s * 1.35], [-s, 0]], 0.04).translate(0, 0, s * 1.75).rotateY(a), a ? cream : accent, spin(0.5), 0.8))
 const twist = (): Model => hover([
@@ -80,7 +80,6 @@ export const pickupModels: Record<Pickup['kind'], () => Model> = {
     part(ball(0.035, 4).translate(0, 0.11, 0), white, {}, 1.5),
   ], halo(0.55, accent)),
   hourglass: () => hover(hourglass(0.17), halo(0.55, rim)),
-  twist,
   // What the last ship still holds: a smaller cell with a faint light. The ship itself is drawn under it.
   wreck: () => hover(core(0.13), halo(0.3, accent)),
 }
@@ -121,7 +120,7 @@ export const wayModel = (): Model => hover([
 ], halo(0.8, accent))
 
 /**
- * A risky gate: a tall ring of facets leaning to face the eye, with a hand of three cards turning inside. It is
+ * A risky gate: a tall ring of facets leaning to face the eye, with coins turning inside. It is
  * unlike all else that flies, and pale and orange as what is the player's.
  */
 export const gateModel = (): Model => {
@@ -130,14 +129,14 @@ export const gateModel = (): Model => {
   const stand = <T extends BufferGeometry>(shape: T) => shape.scale(1, 1.3, 1).rotateX(tip) as T
   // Unindexed, so that its facets stay flat.
   const ring = (radius: number, tube: number) => stand(new TorusGeometry(radius, tube, 4, 10).toNonIndexed())
-  // Outlined flat, then stood up in the ring's own plane, where they go round like a wheel.
-  const card = plate([[0, 0.1], [0.075, 0], [0, -0.1], [-0.075, 0]], 0.03).rotateX(Math.PI / 2).translate(0, 0.16, 0)
+  // Laid flat, then stood up in the ring's own plane, where they go round like a wheel.
+  const piece = plate(round(0.07, 10), 0.04).rotateX(Math.PI / 2).translate(0, 0.16, 0)
   const wheel: Motion = { turn: [0, -Math.sin(tip), Math.cos(tip)], spin: true, rate: 0.5 }
   return hover([
     part(ring(0.45, 0.035), white, {}, 0.35),
     part(ring(0.38, 0.018), accent, {}, 1),
     ...around(4, (a) => part(stand(splinter(0.4, 0.5, 0.64, 0.1).rotateY(a).rotateX(-Math.PI / 2)), accent, {}, 0.9)),
-    ...around(3, (a) => part(card.clone().rotateZ(a).rotateX(tip), a ? cream : accent, wheel, 0.8)),
+    ...around(3, (a) => part(piece.clone().rotateZ(a).rotateX(tip), gold, wheel, 0.6)),
     part(ball(0.045, 4), rim, {}, 1),
   ], halo(0.5, accent))
 }
@@ -147,6 +146,9 @@ export const captainModel = (): Model => hover([
   part(annulus(0.475, 0.5, 40), rim, {}, 1),
   ...around(4, (a) => part(splinter(0.42, 0.52, 0.66, 0.1).rotateY(a + Math.PI / 4), cream, spin(0.12), 0.9)),
 ])
+
+/** The power itself, by a captain or on the ship. */
+export const powerModel = (): Model => hover(hand(0.05), halo(0.4, accent))
 
 /** A star of four hooked blades, spinning. */
 export const guardModel = (): Model => {

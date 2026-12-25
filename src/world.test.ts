@@ -222,16 +222,11 @@ test('every weapon does more damage than the gun alone', () => {
   for (const weapon of weaponKinds) assert.ok(hitsLanded([weapon]) > gunOnly, weapon)
 })
 
-test('a carrier offers two different weapons, and taking one takes the other away', () => {
+test('a courier carries one weapon for whoever breaks it', () => {
   const world = withoutWaves()
-  world.damage(world.addEnemy('courier', 0, -2.5, 0), 99)
-  const pair = world.pickups.items.slice(0, world.pickups.count).map(({ weapon }) => weapon!)
-  assert.equal(new Set(pair).size, 2)
-  run(world, 1.2, { x: tuning.arms.apart / 1.2, z: -2.5 / 1.2 })
-  const carried = weaponKinds.filter((kind) => world.arsenal.levels[kind])
-  assert.equal(carried.length, 1)
-  assert.ok(pair.includes(carried[0]))
-  assert.equal(world.pickups.count, 0)
+  world.addEnemy('courier', 0, -2.5, 0).loot = 'ice'
+  world.damage(world.enemies.items[0], 99)
+  assert.deepEqual([world.arsenal.levels.ice, world.pickups.count], [1, 0])
 })
 
 test('a full ship is offered only more of what it carries, then coins', () => {
@@ -242,7 +237,8 @@ test('a full ship is offered only more of what it carries, then coins', () => {
   assert.deepEqual(world.arsenal.offers(), carried)
   for (let i = 1; i < levels; i++) carried.forEach((weapon) => world.arm(weapon))
   assert.deepEqual(world.arsenal.offers(), [])
-  world.damage(world.addEnemy('courier', 0, -2.5, 0), 99)
+  world.addEnemy('courier', 0, -2.5, 0).loot = carried[0]
+  world.damage(world.enemies.items[0], 99)
   assert.equal(world.pickups.count, coins)
 })
 
@@ -322,10 +318,10 @@ test('a rocket hurts everything near where it lands', () => {
   assert.equal(world.enemies.count, 1)
 })
 
-test('carriers drop coins and a weapon, which the player picks up', () => {
+test('carriers bring coins and a weapon', () => {
   const world = withoutWaves()
   world.addEnemy('geode', 0, -1.5, 0).coins = 4
-  world.addEnemy('courier', 0, -2.5, 0)
+  world.addEnemy('courier', 0, -2.5, 0).loot = 'twin'
   run(world, 4, { x: 0, z: -1 })
   assert.equal(world.events.filter((event) => event.type === 'coin').length, 4)
   assert.equal(world.events.filter((event) => event.type === 'weapon').length, 1)
@@ -467,8 +463,6 @@ test('the start area has no darkness or enemies until the line is crossed', () =
   assert.equal(world.waves.wave, 0)
   run(world, 2, { x: 0, z: -1 })
   assert.equal(world.lobby, null)
-  // Nothing to choose and nothing that stops it.
-  assert.equal(world.offering, false)
   run(world, 1, { x: 0, z: -1 })
   assert.equal(world.waves.wave, 1)
   assert.ok(world.horizonZ - world.player.z > 3)

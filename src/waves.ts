@@ -2,6 +2,7 @@ import { type BossKind, bossKinds } from './bosses.ts'
 import { type CrowdKind, crowdKinds, type Enemy } from './enemies.ts'
 import { ball, type Place, ranks, vee } from './steer.ts'
 import { tuning } from './tuning.ts'
+import { deal, twistPool } from './twists.ts'
 import type { World } from './world.ts'
 
 export function lineBonus(wave: number) {
@@ -52,6 +53,8 @@ export class Waves {
   private carriers: { kind: 'geode' | 'courier'; coins: number }[] = []
 
   private packs = 0
+  /** How far the player has to be for the next captain. */
+  private captainZ = -tuning.captain.first
   private bosses = 0
   coming: { boss: BossKind; travel: number } | null = null
 
@@ -66,7 +69,6 @@ export class Waves {
       world.score += bonus
       world.events.push({ type: 'wave', wave: this.wave, bonus })
       this.planCarriers(world)
-      if (world.random() < tuning.crates.chance) this.placeCrate(world)
     }
     if (world.player.z > this.nextSpawnZ) return
     this.nextSpawnZ = world.player.z - Math.max(waves.minGap, waves.startGap - this.wave * waves.gapStep)
@@ -90,20 +92,13 @@ export class Waves {
       world.addEnemy(boss, x, z - returnsBeyond + 0.2, tuning.bosses[boss].speedX).coins = coins
       this.coming = null
     } else if (this.bosses === borders.length && player.z <= (borders.at(-1) ?? 0) - tuning.region.bossAfter &&
-      !world.collapsing && !world.rush && !world.offering) {
+      !world.collapsing && !world.rush) {
       const here = world.regionAt(player.z)
       const boss = bossKinds.find((kind) => tuning.bosses[kind].world === here)!
       this.bosses++
       this.coming = { boss, travel: arrivesAfterTravel }
       world.events.push({ type: 'boss', boss })
     }
-  }
-
-  private placeCrate(world: World) {
-    const kinds = world.shield ? (['bomb', 'hourglass'] as const) : (['shield', 'bomb', 'hourglass'] as const)
-    const kind = kinds[Math.floor(world.random() * kinds.length)]
-    const x = world.player.x + (world.random() * 2 - 1) * tuning.waves.sideSpread
-    world.drop(kind, { x, z: world.player.z - tuning.waves.spawnAhead })
   }
 
   private planCarriers(world: World) {
@@ -130,7 +125,7 @@ export class Waves {
   }
 
   private spawnPack(world: World, kind: CrowdKind, coins = 0) {
-    const { waves, sideStream, captain } = tuning
+    const { waves, sideStream } = tuning
     const { random, player } = world
     const { pack, speed, spacing } = tuning.enemies[kind]
     const drawn = pack[0] + Math.floor(random() * (pack[1] - pack[0] + 1))
@@ -142,7 +137,8 @@ export class Waves {
     const reach = kind === 'strafer' ? side * sideStream.sideOffset : (random() * 2 - 1) * waves.sideSpread
     const group = ++this.packs
     const place = formations[kind] ?? loose
-    const led = this.wave >= captain.fromWave && count >= captain.packOf && random() < captain.chance
+    const loot = kind === 'courier' ? deal(world, world.arsenal.offers()) : null
+    const led = this.ledBy(world, kind)
     for (let slot = 0; slot < count; slot++) {
       const { x: across, back } = place(slot, spacing, count)
       let enemy: Enemy
@@ -161,10 +157,21 @@ export class Waves {
         const x = player.x + reach + across * side
         enemy = world.addEnemy(kind, x, player.z - waves.spawnAhead - back, speedX, heading, heading ? 0 : 1)
       }
-      Object.assign(enemy, { pack: group, slot, coins })
+      Object.assign(enemy, { pack: group, slot, coins, loot })
       // The last one in, so that the rest are in the way.
-      if (led && slot === count - 1) world.promote(enemy)
+      if (led && slot === count - 1) world.promote(enemy, deal(world, twistPool(world)))
     }
+  }
+
+  /** Whether this pack comes in behind a captain. A boss gets no such company. */
+  private ledBy(world: World, kind: CrowdKind) {
+    const { apart: [least, longest], most, leads } = tuning.captain
+    const { hits, weight } = tuning.enemies[kind]
+    const { player, enemies, random } = world
+    if (player.z > this.captainZ || !weight || hits > leads || this.coming || world.boss) return false
+    if (enemies.items.slice(0, enemies.count).filter(({ captain }) => captain).length >= most) return false
+    this.captainZ = player.z - least - random() * (longest - least)
+    return true
   }
 
   private spawnObstacle(world: World) {

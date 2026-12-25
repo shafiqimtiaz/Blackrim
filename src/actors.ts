@@ -10,7 +10,7 @@ import { type CharacterKind } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
 import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
-import { captainModel, gateModel, guardModel, helperModel, padModels, pickupModels, type StandingPad, stands, wayModel } from './models/items.ts'
+import { captainModel, gateModel, guardModel, helperModel, padModels, pickupModels, powerModel, type StandingPad, stands, wayModel } from './models/items.ts'
 import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
@@ -130,7 +130,7 @@ export class Actors {
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup' | 'moon' | 'way' | 'gate', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'power' | 'pup' | 'moon' | 'way' | 'gate', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
@@ -165,6 +165,7 @@ export class Actors {
       guard: new Cast(scene, glows, guardModel(), COMPANIONS), helper: new Cast(scene, glows, helperModel(), COMPANIONS),
       shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
       captain: new Cast(scene, glows, captainModel(), COMPANIONS),
+      power: new Cast(scene, glows, powerModel(), COMPANIONS),
       pup: new Cast(scene, glows, bulletModels.well(), 1),
       moon: new Cast(scene, glows, rockModels.asteroid(), 1),
       way: new Cast(scene, glows, wayModel(), 2),
@@ -262,7 +263,7 @@ export class Actors {
     return this.dummy
   }
 
-  private placePlayer({ player, velocity, character, stride, shave, aim }: World, step: number) {
+  private placePlayer({ player, velocity, character, stride, shave, aim, size, twists }: World, step: number) {
     // It settles with travel, not time, so a stopped ship hangs in the middle of its turn.
     const settling = stride ? Math.min(1, step * 4) : 1
     this.pace += (Math.hypot(velocity.x, velocity.z) - this.pace) * settling
@@ -274,6 +275,10 @@ export class Actors {
     dummy.rotation.z += clamp(this.slip * 0.13, 0.6)
     const burn = clamp(this.pace * 0.2, 1)
     this.bodies[character].add(dummy, plain, stride, 1, 0.6 + 0.4 * burn, burn)
+    // Over the tail, clear of the nose and of what it fires.
+    for (let i = 0; i < twists.size; i++) {
+      this.rest.power.add(this.stand({ x: player.x, z: player.z + size.length * (0.2 + i * 0.3) }, 0.2), plain, stride, 1, 0.5)
+    }
   }
 
   private placeEcho(at: Point, character: CharacterKind, stride: number, aim: number) {
@@ -369,6 +374,7 @@ export class Actors {
     if (!enemy.captain) return
     const { width, length } = enemyStats[kind]
     this.rest.captain.add(this.stand(enemy, 0, 0, 1, Math.max(width, length) + 0.25), plain, stride)
+    if (enemy.loot) this.rest.power.add(this.stand(enemy, 0.3, 0, 1, 1.5), plain, stride)
   }
 
   /** A boss leans, crouches, shakes or spins up as its attack comes near, and glows with it. */

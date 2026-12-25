@@ -53,11 +53,11 @@ export const dares: Record<Exclude<CharacterKind, 'needle'>, Dare> = {
   },
   nova: tally('Feed yourself to the black hole', 1, (event) => event.type === 'death' && event.cause === 'hole'),
   lance: hold('Stare down the hole at ×5 for 5 seconds', 5, (world) => world.multiplier === 5),
-  seeker: tally('Topple 3 captains', 3, ({ type }) => type === 'rout'),
+  seeker: tally('Make the hole throw up twice', 2, ({ type }) => type === 'burst'),
   caliper: { say: "Rob your own wreck's weapon", goal: 1, count: (_, { world }) => +world.wreckTaken },
   tether: { say: 'Charge a long way back at the hole in one go', goal: 3, count: (_, { live, back }) => (live ? back : 0) },
   corsair: tally('Hoard 40 coins', 40, ({ type }) => type === 'coin'),
-  helix: { say: 'Juggle 3 twists at once', goal: 3, count: (_, { world }) => world.twists.size },
+  helix: tally('Steal 4 powers', 4, ({ type }) => type === 'twist'),
   breaker: tally('Bonk 5 enemies with rocks', 5, (event) => event.type === 'knock' && event.rock === true),
   mortar: tally('Stop time 3 times', 3, ({ type }) => type === 'stop'),
   trident: { say: 'Find 2 combos', goal: 2, count: (_, { found }) => found },
@@ -68,7 +68,7 @@ const dareKinds = Object.keys(dares) as (keyof typeof dares)[]
 /** The twist a ship opens, if it opens one. */
 export function joins(kind: CharacterKind): string {
   const twist = Object.values(tuning.twists).find((twist) => 'ship' in twist && twist.ship === kind)
-  return twist ? `the ${twist.name} joins the twists` : ''
+  return twist ? `the ${twist.name} joins the powers` : ''
 }
 
 /** How one run is doing on every dare. It only ever looks at the real world, never at the replay's. */

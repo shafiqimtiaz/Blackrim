@@ -96,7 +96,15 @@ i {
   font-weight: 600;
   line-height: 1.15;
   text-align: center;
-  white-space: pre-line;
+}
+#offers b,
+#offers small,
+#offers .how {
+  display: block;
+  font: inherit;
+}
+#offers .how {
+  color: var(--accent);
 }
 
 /* Names and prices under whatever stands on each spot, and where each way on leads. */
@@ -221,26 +229,6 @@ i {
   justify-self: start;
   text-align: left;
 }
-#scoreRow {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-/* How far the score has come towards the next twists. */
-#ring {
-  flex: none;
-  align-self: center;
-  width: 22px;
-  height: 22px;
-  rotate: -90deg;
-  fill: none;
-  stroke: rgba(238, 241, 246, 0.22);
-  stroke-width: 2.5;
-}
-#ringFill {
-  stroke: var(--accent);
-  stroke-dasharray: 1;
-}
 #score {
   font: 300 clamp(58px, 9vmin, 76px)/0.95 var(--display);
 }
@@ -260,11 +248,31 @@ i {
 #combo[data-tier='5'] {
   font-size: 46px;
 }
+/* How near the hole is to its next burst. */
+#fill {
+  position: fixed;
+  top: 0;
+  left: 0;
+  color: var(--accent);
+  font: 8px/1 var(--text);
+  letter-spacing: 3px;
+  opacity: 0.8;
+  pointer-events: none;
+}
 #under {
   display: flex;
   gap: 10px;
   color: var(--dim);
   font-size: 15px;
+}
+/* The stolen power, and what it does while there is time to read. */
+#held {
+  display: grid;
+  max-width: 128px;
+  margin-top: 6px;
+  color: var(--accent);
+  font-size: 15px;
+  line-height: 1.2;
 }
 #best.passed {
   color: var(--ink);
@@ -566,7 +574,7 @@ body[data-place='run'] #prompt {
   }
 }
 
-/* What would make a combo, under a weapon or a twist adrift. */
+/* What would make a combo, under what would bring a half of it. */
 .makes {
   display: flex;
   align-items: center;

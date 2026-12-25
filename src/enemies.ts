@@ -1,7 +1,9 @@
+import type { WeaponKind } from './arsenal.ts'
 import { type BossKind, moveBoss } from './bosses.ts'
 import { fall } from './physics.ts'
 import { ball, circle, seek, sway, turnTowards, vee } from './steer.ts'
 import { tuning } from './tuning.ts'
+import type { TwistKind } from './twists.ts'
 import type { Point, World } from './world.ts'
 
 export type CrowdKind = keyof typeof tuning.enemies
@@ -42,6 +44,8 @@ export type Enemy = Point & {
   close: boolean
   /** It leads its pack: see `captain` in tuning.ts. */
   captain: boolean
+  /** What whoever breaks it takes from it: a captain's twist, a courier's weapon. */
+  loot: TwistKind | WeaponKind | null
   /** Travel left sliding as a pin, see combos.ts. */
   slide: number
 }
