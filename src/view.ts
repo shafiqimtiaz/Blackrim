@@ -136,19 +136,14 @@ export class View {
           break
         case 'blast':
           this.addShake(event.radius > 3 ? 1 : 0.3)
-<<<<<<< HEAD
           this.effects.blast(event, event.radius)
+          this.scenery.ripple(event, event.radius)
           break
         case 'knock':
           this.effects.knock(event)
           break
         case 'swallow':
           this.effects.swallow(event, world)
-=======
-          this.effects.ring(event, palette.rim, event.radius)
-          this.effects.flash(event, event.radius)
-          this.scenery.ripple(event, event.radius)
->>>>>>> origin/main
           break
         case 'close':
           this.effects.streak(event, player)
