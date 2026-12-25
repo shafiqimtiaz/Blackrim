@@ -1,5 +1,6 @@
 import { moodOf, SoundEngine } from './audio.ts'
 import { GameOver } from './gameover.ts'
+import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
 import { Lobby } from './lobby.ts'
 import { enemyColor } from './palette.ts'
@@ -160,6 +161,7 @@ function frame(now: number) {
     world.events.forEach(handle)
     view.show(world.events, world)
     sound.play(world.events, world.multiplier)
+    buzz(world.events)
     sound.setMood(moodOf(world))
     world.events.length = 0
     view.render(world, now / 1000, seconds)

@@ -9,3 +9,7 @@ Every asset in the game, where it came from and its licence. Anything not listed
 
 Alfa Slab One was chosen for its heavy printed-tin slabs, which stay readable on a phone; Barlow Semi Condensed fits
 long names into narrow shelf labels.
+
+## Sound
+
+The music and every sound effect are original, made by the code in `music/` and `src/audio.ts`.
