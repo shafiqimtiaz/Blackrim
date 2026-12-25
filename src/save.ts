@@ -66,6 +66,7 @@ export const collectCoin = (save: Save, hard: boolean) => (save.coins += hard ? 
 /** Why the lost run can't be rewound, or nothing if it can. */
 export function rewindRefusal(save: Save, world: World): string {
   if (world.revived) return 'Only once a run'
+  if (world.collapsing) return 'Not from the collapse'
   const { price } = tuning.revive
   return save.coins < price ? `Needs ${price} coins, you have ${save.coins}` : ''
 }

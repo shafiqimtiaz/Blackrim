@@ -7,7 +7,7 @@ import { assemble, ball, boulder, gem, hull, part, plate } from './shape.ts'
 import { createGas, createGate, createGrid, createHole, createStars, DENTS, RIPPLES } from './space.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
-import { type WorldKind, worldAt, worldKinds } from './worlds.ts'
+import { type WorldKind, worldKinds } from './worlds.ts'
 
 /** One region turns into the next over this many cells. */
 const BLEND_CELLS = 10
@@ -54,11 +54,11 @@ export class Scenery {
     const { player, rimZ, waves, death } = world
     const { radius } = tuning.hole
     this.travel = world.travel
-    this.light(player.z)
+    this.light(world)
     this.glare.target.position.set(player.x, 0, player.z)
     this.glare.position.set(player.x + 2, 4, player.z + 9)
     this.gas.mesh.position.set(player.x, -11, player.z)
-    this.drift.update(player.x, player.z)
+    this.drift.update(world)
     this.grid.follow(player.x, player.z)
     this.grid.uniforms.hole.value.set(player.x, rimZ + radius, radius, 0)
     this.dent(world)
@@ -71,7 +71,9 @@ export class Scenery {
     // After a fall it stands behind the wreck, so the wreck's own halos are drawn over it.
     this.hole.mesh.renderOrder = death ? 1 : 5
     this.hole.uniforms.time.value = seconds % 1000
-    this.hole.uniforms.danger.value = death ? 0.6 : world.danger
+    // It burns hotter with what it pays.
+    const { heat } = this.hole.uniforms
+    heat.value += ((death ? 0.6 : Math.sqrt((world.multiplier - 1) / 4)) - heat.value) * 0.12
     this.stars.uniforms.centre.value.set(player.x, 0, player.z)
     this.stars.uniforms.hole.value.set(player.x, rimZ + radius, radius, 0)
     this.gate.position.set(player.x - (player.x % 0.9), 0.02, waves.lineZ)
@@ -94,12 +96,13 @@ export class Scenery {
     while (used < DENTS) dents[used++].set(0, 0, 0, 1)
   }
 
-  private light(z: number) {
-    const forward = Math.max(0, -z)
-    const door = Math.max(1, Math.round(forward / tuning.worldEvery))
-    const blend = MathUtils.smoothstep(forward - door * tuning.worldEvery, -BLEND_CELLS / 2, BLEND_CELLS / 2)
-    const before = worldKinds[(door - 1) % worldKinds.length]
-    const after = worldKinds[door % worldKinds.length]
+  private light({ borders, player }: World) {
+    // The nearest border is halfway through the change.
+    const away = borders.map((border) => border - player.z)
+    const nearest = away.reduce((best, distance, i) => (Math.abs(distance) < Math.abs(away[best]) ? i : best), 0)
+    const blend = MathUtils.smoothstep(away[nearest] ?? -BLEND_CELLS, -BLEND_CELLS / 2, BLEND_CELLS / 2)
+    const before = worldKinds[nearest]
+    const after = worldKinds[Math.min(nearest + 1, worldKinds.length - 1)]
     const [from, to] = [regions[before], regions[after]]
     const mix = (target: Color, a: number, b: number) => target.set(a).lerp(this.color.set(b), blend)
     mix(this.background, from.void, to.void)
@@ -145,13 +148,14 @@ class Drift {
     this.sorts = sorts.map((sort) => ({ ...sort, troop: new Troop(scene, sort.shape, 80) }))
   }
 
-  update(x: number, z: number) {
+  update(world: World) {
+    const { x, z } = world.player
     const { dummy } = this
     this.sorts.forEach(({ troop, region, cell, chance, depth, size, turn }, kind) => {
       troop.clear()
       for (let i = Math.floor((x - 7) / cell); i <= (x + 7) / cell; i++) {
         for (let j = Math.floor((z - 18) / cell); j <= (z + 13) / cell; j++) {
-          if (worldAt(j * cell) !== region || chanceAt(i, j, kind) > chance) continue
+          if (world.regionAt(j * cell) !== region || chanceAt(i, j, kind) > chance) continue
           const roll = (which: number) => chanceAt(i, j, kind + 7 * which)
           dummy.position.set((i + roll(1)) * cell, depth - roll(2) * 1.5, (j + roll(3)) * cell)
           dummy.rotation.set((roll(4) - 0.5) * Math.min(turn, 0.7), (roll(5) - 0.5) * 2 * turn, (roll(6) - 0.5) * Math.min(turn, 0.7))

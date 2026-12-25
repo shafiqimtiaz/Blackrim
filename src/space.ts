@@ -136,7 +136,7 @@ export function createHole() {
   const reach = radius + 2.2
   const uniforms = {
     time: { value: 0 },
-    danger: { value: 0 },
+    heat: { value: 0 },
     rim: { value: new Color(palette.rim) },
     flame: { value: new Color(palette.flame) },
   }
@@ -163,7 +163,7 @@ export function createHole() {
         }`,
       fragmentShader: /* glsl */ `
         uniform float time;
-        uniform float danger;
+        uniform float heat;
         uniform vec3 rim;
         uniform vec3 flame;
         varying vec2 spot;
@@ -191,22 +191,23 @@ export function createHole() {
           float turn = atan(spot.y, spot.x) / 6.2831853;
           float edge = fwidth(gap);
           float dark = smoothstep(edge, -edge, gap);
-          float hot = 1.0 + danger * 0.5;
+          float hot = 1.0 + heat * 0.8;
           float out_ = max(0.0, gap);
 
           float strands = threads(turn, out_);
           float bright = strands * strands * strands * strands;
-          float fall = exp(-out_ * (2.3 - danger * 0.6)) * smoothstep(1.9, 0.6, gap);
+          float fall = exp(-out_ * (2.3 - heat * 0.6)) * smoothstep(1.9, 0.6, gap);
           // Parted from the rim by a thin dark lane, so the rim stays crisp.
           float gas = fall * (0.1 + 1.9 * bright) * smoothstep(0.04, 0.26, out_) * hot;
-          float line = exp(-abs(gap - 0.04) / (0.022 + 0.014 * danger)) * 1.7;
+          float line = exp(-abs(gap - 0.04) / (0.022 + 0.014 * heat)) * 1.7;
           float halo = exp(-out_ * 6.0) * 0.34 * hot;
           // A second arc of light bent round the hole, brightest where it faces the ship.
           float lean = 0.5 - 0.5 * spot.y / max(away, 0.01);
           float arc = exp(-abs(gap - 0.36 - 0.07 * lean) / 0.017) * smoothstep(0.35, 1.0, lean) * 0.55 * hot;
 
           float light = gas + halo + line + arc;
-          vec3 color = mix(flame * 0.75, flame, smoothstep(0.05, 0.4, light));
+          vec3 lit = mix(flame, rim, heat * 0.55);
+          vec3 color = mix(lit * 0.75, lit, smoothstep(0.05, 0.4, light));
           color = mix(color, rim, smoothstep(0.35, 1.0, light));
           color = mix(color, vec3(1.0, 0.97, 0.9), smoothstep(1.2, 2.2, light));
           float cover = clamp(light, 0.0, 1.0) * (1.0 - dark);

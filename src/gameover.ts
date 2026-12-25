@@ -1,8 +1,16 @@
+import { isBoss } from './enemies.ts'
 import { detailsOf, OPEN } from './goals.ts'
 import { element, write, writeNumber } from './hud.ts'
 import { bestOf, rewindRefusal, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
+
+/** What ended it, or how near the end was. */
+function reasonOf({ boss, collapse, collapsing, death }: World) {
+  if (collapsing) return `You lasted ${Math.floor(collapse)} seconds in the collapse`
+  if (boss && isBoss(boss.kind)) return `${tuning.bosses[boss.kind].name} had ${Math.ceil(boss.hits)} hits left`
+  return death === 'hole' ? 'The hole has you' : 'You were hit'
+}
 
 /** The result at the top and the ways on at the bottom. The middle stays clear for the scene. */
 export class GameOver {
@@ -40,7 +48,7 @@ export class GameOver {
     this.again.disabled = waiting
     this.rewind.disabled = waiting || refusal !== ''
     write(element('rewindWhy'), refusal)
-    write(element('reason'), { enemy: 'You were hit', hole: 'The hole has you' }[death])
+    write(element('reason'), reasonOf(world))
     writeNumber(element('finalScore'), world.score)
     element('newBest').hidden = !newBest
     element('finalHard').hidden = !world.hard

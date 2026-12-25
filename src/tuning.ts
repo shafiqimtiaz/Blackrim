@@ -143,12 +143,15 @@ export const tuning = {
   helper: { width: 0.24, length: 0.3, beside: 0.5, respawnTravel: 5 }, // by feel
   mineSight: 2.5, // by feel
   hole: {
-    creepSpeed: 0.5, // cells/s, real time
-    chaseSpeed: 1, // cells/s, real time
+    // From the first region to the last.
+    creepSpeed: [0.5, 0.9], // cells/s, real time
+    chaseSpeed: [1, 1.5], // cells/s, real time
     chaseAtPlayerSpeed: 1.6,
     startBehind: 4.5, // by feel
     dangerBehind: 2.4, // closer than this it is on screen, and the warning fades in
-    maxBehind: 6, // by feel: a quick run can't shake it off for good
+    maxBehind: [6, 3.5], // by feel: a quick run can't shake it off for good, and less so further on
+    // How many times as much everything pays, by how near it is. By feel.
+    pays: [{ within: 1.2, times: 5 }, { within: 2.4, times: 3 }, { within: 3.5, times: 2 }],
     // It is shown where it is up to `trueUntil`, and beyond that nearer than it is, so it never leaves the screen.
     trueUntil: 1.8,
     beyondShare: 0.25,
@@ -185,10 +188,9 @@ export const tuning = {
     flankAside: 2.4,
     leaveSideways: 6,
     pairsFromWave: 8, // by feel: from here every spawn brings two packs
-    toughFromWave: 3, // by feel: from here everything gains hits, but not what brings you things
+    toughFromWave: 3, // by feel: from here all but bosses and what brings you things gain hits
     toughStep: 0.25, // by feel: share of its hits gained per wave
-    // And no more than this, since what a ship can carry has a limit too.
-    toughMost: { crowd: 4, boss: 1.6 }, // by feel
+    toughMost: 4, // by feel: and no more than this, since what a ship can carry has a limit too
     fasterStep: 0.025, // by feel: share of its speed every enemy gains per wave
   },
   // One of a pack leads it. While it lives the others take a share of the harm, and when it falls they all do.
@@ -225,23 +227,20 @@ export const tuning = {
   // Every boss hunts the player. Hits, sizes and turns are by feel.
   // Each world has one. What they do is in bosses.ts.
   bosses: {
-    maul: { name: 'The Maul', width: 1.3, length: 1.3, hits: 40, points: 60, speedX: 1.1, turn: 0.9, world: 'drift' },
+    maul: { name: 'The Maul', width: 1.3, length: 1.3, hits: 30, points: 60, speedX: 1.1, turn: 0.9, world: 'drift' },
     spear: { name: 'The Longspear', width: 1, length: 1.7, hits: 46, points: 70, speedX: 1.9, turn: 1.2, world: 'belt' },
-    eye: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 48, points: 80, speedX: 0.55, turn: 0.7, world: 'nebula' },
-    ringkeeper: { name: 'The Ringkeeper', width: 1.6, length: 1.6, hits: 64, points: 90, speedX: 0.45, turn: 0.5, world: 'graveyard' },
-    matriarch: { name: 'The Matriarch', width: 1.1, length: 1.2, hits: 48, points: 100, speedX: 1.3, turn: 0.75, world: 'hive' },
-    metronome: { name: 'The Metronome', width: 1.4, length: 1.3, hits: 52, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
+    eye: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 62, points: 80, speedX: 0.55, turn: 0.7, world: 'nebula' },
+    ringkeeper: { name: 'The Ringkeeper', width: 1.6, length: 1.6, hits: 84, points: 90, speedX: 0.45, turn: 0.5, world: 'graveyard' },
+    matriarch: { name: 'The Matriarch', width: 1.1, length: 1.2, hits: 96, points: 100, speedX: 1.3, turn: 0.75, world: 'hive' },
+    metronome: { name: 'The Metronome', width: 1.4, length: 1.3, hits: 115, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
   } satisfies Record<string, { name: string; width: number; length: number; hits: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
-    firstAtScore: 500,
-    everyScore: 500, // by feel: the next boss needs this much more than the last gap
     arrivesAfterTravel: 4, // about 4 s after its banner at normal pace
     returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
     coins: 10,
     attackWithin: 2.8, // by feel: no attack starts from off the screen
-    laterRest: 0.7, // by feel: from the second round of the regions they rest this much less
-    hurtRest: 0.6, // by feel: and below half their hits
+    hurtRest: 0.6, // by feel: below half their hits they rest this much less
   },
   // What each boss does, in cells of travel. Shot speeds are "x". All by feel.
   attacks: {
@@ -305,18 +304,20 @@ export const tuning = {
   weaponChance: 0.2, // a wave without a weapon is always followed by one with
   // Shield, bomb and hourglass, adrift ahead.
   crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
-  combo: { windowTravel: 1.2, killsPerTier: 10, maxMultiplier: 3 }, // by feel, one pitch per step in audio.ts
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
   hitTintTravel: 0.12,
   pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel, later for the heavy
   massGlide: 0.3,
   // Time powers, all by feel. The reasons are in docs/plan.md.
-  close: { gap: 0.2, charge: 0.125, points: 1 }, // a near miss, and how much of the clock it fills
+  close: { gap: 0.2, charge: 0.125, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long
   revive: { price: 10, safeSeconds: 3, clears: 2.4 },
   hard: { atBest: 10_000, speed: 1.2, hits: 1.5, startWave: 4, coins: 2 },
-  worldEvery: 55, // cells of forward progress, about four waves
+  // A region's boss comes after this many cells of forward progress, and the next region starts this far past where it fell.
+  region: { bossAfter: 40, nextAhead: 6 }, // by feel
+  // Past the last region the hole gains on everyone: this many cells/s more after so many seconds.
+  collapse: { speed: 8, after: 30 }, // by feel
   restartDelaySeconds: 0.5,
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length
   maxFrameSeconds: 0.05,

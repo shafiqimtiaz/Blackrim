@@ -2,7 +2,6 @@ import type { Enemy } from './enemies.ts'
 import { turnTowards } from './steer.ts'
 import { tuning } from './tuning.ts'
 import type { Point, World } from './world.ts'
-import { stretchAt, worldKinds } from './worlds.ts'
 
 export type BossKind = keyof typeof tuning.bosses
 export const bossKinds = Object.keys(tuning.bosses) as BossKind[]
@@ -58,7 +57,7 @@ function maul(world: World, boss: Enemy, travel: number) {
     // One way through opens a short step to one side of you, the other straight behind.
     const open = towards(boss, player) + (world.random() < 0.5 ? -gaps.aside : gaps.aside)
     ringOfShots(world, boss, ring, open, gaps.width, speed)
-    catchBreath(world, boss, rest)
+    catchBreath(boss, rest)
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
@@ -77,7 +76,7 @@ function spear(world: World, boss: Enemy, travel: number) {
     forward(boss, boss.speedX * Math.max(0.3, Math.min(1, boss.timer / brake)) * travel)
     if (boss.timer > 0) return
     // Ending up behind you, where your guns can't reach, it soon charges back.
-    catchBreath(world, boss, boss.z > player.z ? shortRest : rest)
+    catchBreath(boss, boss.z > player.z ? shortRest : rest)
     const back = heading(boss) + Math.PI
     for (let i = 0; i < embers; i++) volley(world, boss, back + (i - (embers - 1) / 2) * gap, emberSpeed)
   } else if (boss.timer <= 0) enter(boss, ROAMING, 0.3)
@@ -99,7 +98,7 @@ function eye(world: World, boss: Enemy, travel: number) {
       const turned = heading(boss) + (strike - boss.timer) * spin
       for (let arm = 0; arm < arms; arm++) volley(world, boss, turned + (arm * Math.PI * 2) / arms, speed)
     }
-    if (boss.timer <= 0) catchBreath(world, boss, rest)
+    if (boss.timer <= 0) catchBreath(boss, rest)
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
@@ -130,7 +129,7 @@ function ringkeeper(world: World, boss: Enemy, travel: number) {
       ringOfShots(world, boss, ring, boss.slot, gaps.width, speed)
       boss.slot += gaps.drift
     }
-    if (boss.timer <= 0) catchBreath(world, boss, rest)
+    if (boss.timer <= 0) catchBreath(boss, rest)
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
@@ -157,12 +156,12 @@ function matriarch(world: World, boss: Enemy, travel: number) {
       world.addEnemy('fang', boss.x + side * (0.8 + i * 0.1), boss.z - 0.3, tuning.enemies.fang.speed[0]).slot = i
     }
     boss.slot++
-    catchBreath(world, boss, rest)
+    catchBreath(boss, rest)
   } else if (boss.act === STRIKING) {
     forward(boss, boss.speedX * dash * travel)
     if (boss.timer > 0) return
     boss.slot++
-    catchBreath(world, boss, rest)
+    catchBreath(boss, rest)
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
@@ -188,7 +187,7 @@ function metronome(world: World, boss: Enemy, travel: number) {
       const aim = towards(boss, world.foresee(boss, speed))
       for (let i = 0; i < shots; i++) volley(world, boss, aim + (i - (shots - 1) / 2) * gap, speed)
     }
-    if (boss.timer <= 0) catchBreath(world, boss, rest)
+    if (boss.timer <= 0) catchBreath(boss, rest)
   } else if (boss.timer <= 0) enter(boss, ROAMING, interval)
 }
 
@@ -208,11 +207,10 @@ function wound(boss: Enemy, length: number) {
   return boss.timer <= 0
 }
 
-/** The opening to hit back. A boss that is badly hurt, or of a later round of the regions, takes a shorter one. */
-function catchBreath(world: World, boss: Enemy, travel: number) {
-  const later = stretchAt(world.player.z) >= worldKinds.length
+/** The opening to hit back. A boss that is badly hurt takes a shorter one. */
+function catchBreath(boss: Enemy, travel: number) {
   const hurt = boss.hits < boss.fullHits / 2
-  enter(boss, RESTING, travel * (later ? tuning.boss.laterRest : 1) * (hurt ? tuning.boss.hurtRest : 1))
+  enter(boss, RESTING, travel * (hurt ? tuning.boss.hurtRest : 1))
 }
 
 /** True once in every `every` cells of a stage's countdown. */

@@ -8,6 +8,7 @@ import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.t
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
 import { Waves } from './waves.ts'
+import { type WorldKind, worldKinds } from './worlds.ts'
 
 // Forward, up the screen, is -z.
 export type Point = { x: number; z: number }
@@ -44,7 +45,7 @@ export type GameEvent =
   | { type: 'bomb' }
   | { type: 'hourglass' }
   /** A near miss. */
-  | { type: 'close'; x: number; z: number }
+  | { type: 'close'; x: number; z: number; points: number }
   /** The clock is full, and a tap can stop time. */
   | { type: 'charged' }
   | { type: 'stop' }
@@ -99,6 +100,10 @@ export class World {
   /** Total distance the player moved, also while time stood still. */
   stride = 0
   waves = new Waves()
+  /** Where each region gave way to the next. The last one gives way to the collapse. */
+  borders: number[] = []
+  /** Seconds lasted in the collapse. */
+  collapse = 0
   /** What happened since the page last looked. The page empties it. */
   events: GameEvent[] = []
   score = 0
@@ -127,10 +132,8 @@ export class World {
   character: CharacterKind
   /** The start area, until the player crosses the first line. */
   lobby: Lobby | null
-  private combo = 0
   /** Packs that lost their captain in this step. */
   private broken: number[] = []
-  private comboTravel = 0
 
   private pending: Point = { x: 0, z: 0 }
   readonly random: () => number
@@ -145,9 +148,23 @@ export class World {
     return tuning.characters[this.character]
   }
 
+  /** The nearer the hole, the more everything pays. */
   get multiplier() {
-    const { killsPerTier, maxMultiplier } = tuning.combo
-    return Math.min(maxMultiplier, 1 + Math.floor(this.combo / killsPerTier))
+    const behind = this.horizonZ - this.player.z
+    return this.lobby ? 1 : tuning.hole.pays.find(({ within }) => behind < within)?.times ?? 1
+  }
+
+  /** How many regions lie behind a place. */
+  stretchAt(z: number) {
+    return this.borders.filter((border) => z <= border).length
+  }
+
+  regionAt(z: number): WorldKind {
+    return worldKinds[Math.min(this.stretchAt(z), worldKinds.length - 1)]
+  }
+
+  get collapsing() {
+    return this.stretchAt(this.player.z) === worldKinds.length
   }
 
   /** 0 while the black hole is off screen, 1 when it touches the player. */
@@ -207,8 +224,8 @@ export class World {
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
     const { toughFromWave, toughStep, toughMost } = tuning.waves
     const { hits } = enemyStats[kind]
-    const gift = kind === 'geode' || kind === 'courier'
-    const extra = gift ? 0 : Math.min(toughMost[isBoss(kind) ? 'boss' : 'crowd'], Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep)
+    const same = kind === 'geode' || kind === 'courier' || isBoss(kind)
+    const extra = same ? 0 : Math.min(toughMost, Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep)
     const { hard } = tuning
     const toughened = Math.round(hits * (1 + extra) * (this.hard ? hard.hits : 1))
     const enemy = this.enemies.spawn()
@@ -321,8 +338,6 @@ export class World {
     if (this.stopTravel > 0) return this.runStopped(travel)
     this.travel += travel
     this.safeTravel -= travel
-    this.comboTravel -= travel
-    if (this.comboTravel <= 0) this.combo = 0
     this.waves.update(this, travel)
     this.arsenal.update(this, travel)
     this.bullets.filter((bullet) => moveBullet(this, bullet, travel))
@@ -381,12 +396,20 @@ export class World {
   }
 
   private nearMiss({ x, z }: Point) {
-    const { charge, points } = tuning.close
-    this.score += points
-    this.events.push({ type: 'close', x, z })
+    const { charge } = tuning.close
+    const points = this.earn(tuning.close.points)
+    this.events.push({ type: 'close', x, z, points })
     if (this.charge >= 1) return
     this.charge = Math.min(1, this.charge + charge)
     if (this.charge === 1) this.events.push({ type: 'charged' })
+  }
+
+  /** Returns what it comes to with the hole as near as it is. */
+  private earn(points: number) {
+    const { multiplier } = this
+    this.bestMultiplier = Math.max(this.bestMultiplier, multiplier)
+    this.score += points * multiplier
+    return points * multiplier
   }
 
   private moveEcho(travel: number) {
@@ -398,9 +421,14 @@ export class World {
 
   private moveHole(seconds: number, playerSpeed: number) {
     const { creepSpeed, chaseSpeed, chaseAtPlayerSpeed, maxBehind } = tuning.hole
+    const along = Math.min(1, this.stretchAt(this.player.z) / (worldKinds.length - 1))
+    const now = ([first, last]: number[]) => first + (last - first) * along
+    if (this.collapsing) this.collapse += seconds
+    const { speed, after } = tuning.collapse
     const chase = Math.min(1, playerSpeed / chaseAtPlayerSpeed)
-    this.horizonZ -= (creepSpeed + (chaseSpeed - creepSpeed) * chase) * seconds
-    this.horizonZ = Math.min(this.horizonZ, this.player.z + maxBehind)
+    const gaining = speed * (this.collapse / after) ** 2
+    this.horizonZ -= (now(creepSpeed) + (now(chaseSpeed) - now(creepSpeed)) * chase + gaining) * seconds
+    this.horizonZ = Math.min(this.horizonZ, this.player.z + now(maxBehind))
     if (this.horizonZ < this.player.z + tuning.player.length / 2) this.die('hole')
   }
 
@@ -535,14 +563,11 @@ export class World {
     if (!('pushX' in target)) return this.shatter(target, push)
     const enemy = target
     this.enemies.remove(enemy)
-    this.combo++
-    this.comboTravel = tuning.combo.windowTravel
-    this.bestMultiplier = Math.max(this.bestMultiplier, this.multiplier)
-    const points = enemyStats[enemy.kind].points * this.multiplier
-    this.score += points
+    const points = this.earn(enemyStats[enemy.kind].points)
     this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points })
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
     if (enemy.captain) this.broken.push(enemy.pack)
+    if (isBoss(enemy.kind)) this.borders.push(this.player.z - tuning.region.nextAhead)
     if (enemy.kind === 'courier' || isBoss(enemy.kind)) this.offerArms(enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
     const { wreckMass, wreckShove } = tuning.collide

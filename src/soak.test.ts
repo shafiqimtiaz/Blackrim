@@ -6,7 +6,7 @@ import { crowdKinds } from './enemies.ts'
 import { characterKinds, type CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
 import { type Point, World } from './world.ts'
-import { worldAt, worldKinds } from './worlds.ts'
+import { worldKinds } from './worlds.ts'
 
 // A long run with no picture: a seeded random source, a bot that dodges and runs, and the death check stubbed out.
 const FRAMES_PER_SECOND = 30
@@ -18,8 +18,6 @@ const CRATE_REACH = 3 // cells: how far the bot will go for a crate
 const CRATES = ['shield', 'bomb', 'hourglass'] as const
 const SECONDS_FULL_LIMIT = 5
 const FRAME_LIMIT = 40_000 // about 1,500 cells: longer than any run needs, so a stuck run fails here
-// Far enough to be well into the last of the six worlds.
-const GOAL_Z = -tuning.worldEvery * (worldKinds.length - 1) - tuning.worldEvery / 2
 
 const coverage = {
   enemies: new Set<string>(),
@@ -125,13 +123,13 @@ function checkSecond(world: World, state: { score: number; fullFor: Record<strin
   state.score = score
   assert.ok(charge >= 0 && charge <= 1, `${label} charge is ${charge}`)
   // Full Stop freezes the black hole while the player runs on, so it may fall behind by the stop's travel.
-  const limit = tuning.hole.maxBehind + (world.stopTravel > 0 ? tuning.stop.travel : 0)
+  const limit = tuning.hole.maxBehind[0] + (world.stopTravel > 0 ? tuning.stop.travel : 0)
   const behind = horizonZ - player.z
   assert.ok(behind <= limit + 1e-9, `${label} darkness ${behind} cells behind`)
 }
 
-/** Plays one run to the last world. With `everyBoss`, keeps going until every boss has been met across the soak. */
-function play(kind: CharacterKind, seed: number, everyBoss = false) {
+/** Plays one run past every boss and into the collapse. */
+function play(kind: CharacterKind, seed: number) {
   const random = seededRandom(seed)
   const world = new World(random)
   world['die'] = () => {}
@@ -142,15 +140,14 @@ function play(kind: CharacterKind, seed: number, everyBoss = false) {
   const label = `${kind} seed ${seed}`
   const state = { score: 0, fullFor: {} as Record<string, number> }
   let frames = 0
-  const bossesMet = () => bossKinds.every((boss) => coverage.enemies.has(boss))
-  while (world.player.z > GOAL_Z || (everyBoss && !bossesMet())) {
+  while (!world.collapsing) {
     const move = steer(world, random)
     world.drag(move.x * FRAME, move.z * FRAME)
     if (world.charge >= 1) world.stopTime()
     world.update(FRAME)
     frames++
 
-    coverage.worlds.add(worldAt(world.player.z))
+    coverage.worlds.add(world.regionAt(world.player.z))
     for (let i = 0; i < world.enemies.count; i++) coverage.enemies.add(world.enemies.items[i].kind)
     for (let i = 0; i < world.bullets.count; i++) coverage.bullets.add(world.bullets.items[i].kind)
     for (const event of world.events) {
@@ -172,10 +169,6 @@ groups.forEach((group, index) => {
   test(`${group.join(', ')} run through every world`, () => {
     group.forEach((kind, i) => play(kind, 1000 + index * 100 + i))
   })
-})
-
-test('a long run meets every boss', () => {
-  play(characterKinds[0], 9000, true)
 })
 
 test('over the whole soak every enemy, boss, world, power and bullet was met', () => {
