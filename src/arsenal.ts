@@ -57,7 +57,7 @@ export function bulletSize({ kind, life }: Bullet) {
   return { width: stats.width + stats.widen * flown, length: stats.length + stats.swell * flown }
 }
 
-/** Sends a shell on to the nearest enemy it hasn't hit yet. False once it is spent. */
+/** Sends a disc on to the nearest enemy it hasn't hit yet. False once it is spent. */
 export function ricochet(world: World, bullet: Bullet, hit: unknown) {
   bullet.struck.push(hit)
   const { bounces, life } = tuning.bullets[bullet.kind]
@@ -88,33 +88,26 @@ function nearestEnemy(world: World, from: Point, within: number, except: unknown
 /** Launches from the nose of whoever is firing: `back` moves it towards the tail. */
 type Shoot = (kind: BulletKind, angle?: number, across?: number, back?: number) => Bullet
 
-const quills = 8
+const ring = 8
 /** Each character's volley. `turn` swaps between -1 and 1. It returns one of its main bullets. */
 const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number) => Bullet> = {
   // Twin barrels line up with the robot's own gun, the others get them beside their attack.
-  robot: (shoot, _, twins) => {
-    let shot = shoot('gun', 0, spread(0, twins + 1) * 0.14)
-    for (let i = 1; i <= twins; i++) shot = shoot('gun', 0, spread(i, twins + 1) * 0.14)
-    return shot
-  },
-  top: (shoot) => shoot('shell'),
+  robot: (shoot, _, twins) =>
+    Array.from({ length: twins + 1 }, (_, i) => shoot('gun', 0, spread(i, twins + 1) * 0.14))[0],
+  top: (shoot) => shoot('disc'),
   globe: (shoot) => {
     shoot('ice', -0.06, -0.1)
     return shoot('ice', 0.06, 0.1)
   },
-  alarm: (shoot) => {
-    let quill = shoot('quill', 0, 0, tuning.player.length / 2)
-    for (let i = 1; i < quills; i++) {
-      quill = shoot('quill', (i / quills) * Math.PI * 2, 0, tuning.player.length / 2)
-    }
-    return quill
-  },
+  alarm: (shoot) =>
+    Array.from({ length: ring }, (_, i) =>
+      shoot('chime', (i / ring) * Math.PI * 2, 0, tuning.player.length / 2))[0],
   dealer: (shoot) => {
-    for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('feather', angle)
-    return shoot('feather')
+    for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('card', angle)
+    return shoot('card')
   },
-  knight: (shoot) => shoot('claw'),
-  marbler: (shoot) => shoot('snowball'),
+  knight: (shoot) => shoot('slash'),
+  marbler: (shoot) => shoot('marble'),
   torch: (shoot) => shoot('beam'),
   magnet: (shoot, turn) => shoot('homing', turn * 0.9, turn * 0.22, 0.2),
   grabber: (shoot) => {
@@ -123,19 +116,19 @@ const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number)
     right.side = 1
     return right
   },
-  yoyo: (shoot) => shoot('tongue', 0, 0, -tuning.bullets.tongue.length / 2),
+  yoyo: (shoot) => shoot('string', 0, 0, -tuning.bullets.string.length / 2),
   galleon: (shoot, turn) => {
-    if (turn < 0) return shoot('plate')
-    shoot('plate', -Math.PI / 2, -0.2, 0.3)
-    return shoot('plate', Math.PI / 2, 0.2, 0.3)
+    if (turn < 0) return shoot('cannonball')
+    shoot('cannonball', -Math.PI / 2, -0.2, 0.3)
+    return shoot('cannonball', Math.PI / 2, 0.2, 0.3)
   },
   submarine: (shoot) => {
-    shoot('wave').side = -1
-    const other = shoot('wave')
+    shoot('torpedo').side = -1
+    const other = shoot('torpedo')
     other.side = 1
     return other
   },
-  drummer: (shoot) => shoot('roar'),
+  drummer: (shoot) => shoot('drumbeat'),
   biplane: (shoot) => {
     shoot('gun')
     shoot('bomb', -0.25, -0.2)

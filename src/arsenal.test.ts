@@ -81,24 +81,24 @@ test('the robot fires one plain shot', () => {
   assert.deepEqual(kinds(volley('robot')), ['gun'] satisfies BulletKind[])
 })
 
-test('a shell flies on to three more enemies, then is spent', () => {
+test('a disc flies on to three more enemies, then is spent', () => {
   const world = volley('top')
   const trucks = [[0, -1], [1.2, -1.4], [-1.2, -1.8], [1.2, -3], [-1.2, -3.6]].map(([x, z]) => truck(world, x, z))
   run(world, 4)
-  assert.equal(trucks.filter((enemy) => hurt(enemy) > 0).length, 1 + tuning.bullets.shell.bounces)
+  assert.equal(trucks.filter((enemy) => hurt(enemy) > 0).length, 1 + tuning.bullets.disc.bounces)
   assert.equal(world.bullets.count, 0)
 })
 
-test('a snowball grows, hits harder, and only goes through light enemies', () => {
+test('a marble grows, hits harder, and only goes through light enemies', () => {
   const world = volley('marbler')
   const light = world.addEnemy('marble', 0, -0.8, 0)
   const near = truck(world, 0, -2.5)
   const behind = truck(world, 0, -3.5)
   run(world, 0.4)
-  assert.ok(bulletSize(world.bullets.items[0]).width > tuning.bullets.snowball.width)
+  assert.ok(bulletSize(world.bullets.items[0]).width > tuning.bullets.marble.width)
   run(world, 2)
   assert.ok(!world.enemies.items.slice(0, world.enemies.count).includes(light))
-  assert.ok(hurt(near) > tuning.bullets.snowball.damage * 1.5)
+  assert.ok(hurt(near) > tuning.bullets.marble.damage * 1.5)
   assert.equal(hurt(behind), 0)
 })
 
@@ -117,7 +117,7 @@ test('pincers start wide and close ahead', () => {
   assert.ok(widest > start && narrowest < 0.1, `${start} ${widest} ${narrowest}`)
 })
 
-test('the tongue hits everything on its line at once, then is gone', () => {
+test('the string hits everything on its line at once, then is gone', () => {
   const world = volley('yoyo')
   const line = [-0.8, -1.5, -2.2].map((z) => world.addEnemy('popgun', 0, z, 0))
   const beside = truck(world, 1, -1)
@@ -141,7 +141,7 @@ test('a lobbed bomb passes over what is in the way and bursts where it lands', (
   assert.ok(hurt(under) > 0)
 })
 
-test('a roar widens, and hurts and shoves what is in its cone', () => {
+test('a drum wave widens, and hurts and shoves what is in its cone', () => {
   const world = volley('drummer')
   const inside = truck(world, 0.9, -2)
   const outside = truck(world, 2.5, -2)
