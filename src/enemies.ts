@@ -114,7 +114,7 @@ function gather(world: World, herds: Map<number, Herd>) {
     }
     herd.x /= herd.count
     herd.z /= herd.count
-    if (herd.count < (before.get(herd) ?? 0)) herd.scattered = world.travel + tuning.herds.piranha.scatterTravel
+    if (herd.count < (before.get(herd) ?? 0)) herd.scattered = world.travel + tuning.herds.marble.scatterTravel
   }
 }
 
@@ -199,42 +199,42 @@ type Mind = (world: World, enemy: Enemy, travel: number, herd: Herd) => void
 
 /** One way of moving for each kind. Its colour says which sort: see Behaviour in tuning.ts. */
 const minds: Record<CrowdKind, Mind> = {
-  warthog: straight,
-  elephant: straight,
-  ankylosaur: straight,
+  soldier: straight,
+  steamroller: straight,
+  bulldozer: straight,
   truck: straight,
 
   // The front goes ragged and closes up again.
-  zebra: (_, enemy, travel) => surge(enemy, travel, 0.35, 2.2, enemy.slot * 1.9),
+  racer: (_, enemy, travel) => surge(enemy, travel, 0.35, 2.2, enemy.slot * 1.9),
   // The whole diamond glides on the same beat.
-  ray: (_, enemy, travel) => surge(enemy, travel, 0.45, 3, 0),
+  paperplane: (_, enemy, travel) => surge(enemy, travel, 0.45, 3, 0),
 
-  frog: (_, enemy, travel) => {
-    const { rest, leap, wind } = tuning.herds.frog
+  hopper: (_, enemy, travel) => {
+    const { rest, leap, wind } = tuning.herds.hopper
     const phase = (enemy.age + enemy.slot * 0.53) % (rest + leap)
     if (phase >= rest) advance(enemy, (enemy.speedX * (rest + leap)) / leap, travel)
     else if (phase > rest - wind) enemy.windup = 1 - (rest - phase) / wind
   },
 
-  ram: (_, enemy, travel) => {
-    const { charge, scrape, speedX } = tuning.herds.ram
+  bumper: (_, enemy, travel) => {
+    const { charge, scrape, speedX } = tuning.herds.bumper
     const phase = enemy.age % (charge + scrape)
     if (phase < charge) advance(enemy, enemy.speedX * speedX, travel)
     else enemy.windup = (phase - charge) / scrape
   },
 
-  snake: (_, enemy, travel) => sway(enemy, enemy.age + enemy.slot, travel, enemy.speedX, 0.7, 1.5),
+  pulltrain: (_, enemy, travel) => sway(enemy, enemy.age + enemy.slot, travel, enemy.speedX, 0.7, 1.5),
 
-  piranha: (world, enemy, travel, herd) => {
+  marble: (world, enemy, travel, herd) => {
     sway(enemy, enemy.age, travel, enemy.speedX, 0.6, 2.2)
-    const place = ball(enemy.slot, tuning.enemies.piranha.spacing)
-    const open = world.travel < herd.scattered ? tuning.herds.piranha.scatter : 1
+    const place = ball(enemy.slot, tuning.enemies.marble.spacing)
+    const open = world.travel < herd.scattered ? tuning.herds.marble.scatter : 1
     const close = Math.min(1, travel * 4)
     enemy.x += (herd.x + place.x * open - enemy.x) * close
     enemy.z += (herd.z - place.back * open - enemy.z) * close
   },
 
-  dragonfly: (world, enemy, travel) => {
+  pinwheel: (world, enemy, travel) => {
     enemy.timer -= travel
     if (enemy.act === STRIKING) {
       advance(enemy, enemy.speedX * 2.2, travel)
@@ -254,17 +254,17 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.timer = 0.45
   },
 
-  goose: (_, enemy, travel, herd) => {
+  kite: (_, enemy, travel, herd) => {
     const { lead } = herd
     if (lead === enemy) return sway(enemy, enemy.age, travel, enemy.speedX, 0.6, 1.8)
-    const { spacing } = tuning.enemies.goose
+    const { spacing } = tuning.enemies.kite
     const place = vee(enemy.slot - lead.slot, spacing, spacing * 0.75)
     seek(enemy, lead.x + place.x, lead.z - place.back, enemy.speedX * 2.5 * travel)
     enemy.dx = lead.dx
     enemy.dz = lead.dz
   },
 
-  lion: (world, enemy, travel, herd) => {
+  puncher: (world, enemy, travel, herd) => {
     const { player } = world
     const ready = !herd.busy && distanceTo(world, enemy) < 1.9 && enemy.z < player.z + 0.5
     if (strike(world, enemy, travel, ready)) return void (herd.busy = true)
@@ -273,13 +273,13 @@ const minds: Record<CrowdKind, Mind> = {
     seek(enemy, player.x + side * 1.1, player.z - (side ? 0.7 : 1.5), enemy.speedX * travel)
   },
 
-  wolf: (world, enemy, travel, herd) => {
+  chatterer: (world, enemy, travel, herd) => {
     const ready = !herd.busy && enemy.age > 1.5 + enemy.slot * 0.2 && distanceTo(world, enemy) < 2.4
     if (strike(world, enemy, travel, ready)) return void (herd.busy = true)
     circle(enemy, world.player, 1.3, 1.9, sideOf(enemy) * 0.5, enemy.speedX * 1.6 * travel)
   },
 
-  shark: (world, enemy, travel, herd) => {
+  speedboat: (world, enemy, travel, herd) => {
     const ready = !herd.busy && enemy.age > 3 && distanceTo(world, enemy) < 2.6
     if (strike(world, enemy, travel, ready)) return void (herd.busy = true)
     const tight = Math.max(0, enemy.age - 1) * 0.2
@@ -288,7 +288,7 @@ const minds: Record<CrowdKind, Mind> = {
     circle(enemy, world.player, across, deep, sideOf(enemy) * 0.5, enemy.speedX * 1.7 * travel)
   },
 
-  raptor: (world, enemy, travel) => {
+  buggy: (world, enemy, travel) => {
     const { player } = world
     // The first lies in wait ahead, the rest run round to the flanks and close together.
     const side = enemy.slot ? sideOf(enemy) : 0
@@ -301,7 +301,7 @@ const minds: Record<CrowdKind, Mind> = {
     else advance(enemy, enemy.speedX * 0.3, travel)
   },
 
-  eagle: (world, enemy, travel, herd) => {
+  stuntplane: (world, enemy, travel, herd) => {
     const off = enemy.x - world.player.x
     const above = world.player.z - enemy.z
     const ready = !herd.busy && enemy.age > 1 && Math.abs(off) < 0.2 && above > 1.2 && above < 3.2
@@ -314,7 +314,7 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.z += enemy.speedX * 0.3 * travel
   },
 
-  bat: (world, enemy, travel) => {
+  whirligig: (world, enemy, travel) => {
     turnTowards(enemy, world.player.x - enemy.x, world.player.z - enemy.z, tuning.homingTurn * travel)
     advance(enemy, enemy.speedX, travel)
     const beat = enemy.age * 6 + enemy.slot * 2.1
@@ -322,14 +322,14 @@ const minds: Record<CrowdKind, Mind> = {
     enemy.z += Math.sin(beat * 0.7) * 0.8 * travel
   },
 
-  jellyfish: (world, enemy, travel) => {
+  musicbox: (world, enemy, travel) => {
     aim(world, enemy, travel)
-    const { period, surge: share, speedX } = tuning.herds.jellyfish
+    const { period, surge: share, speedX } = tuning.herds.musicbox
     const surging = (enemy.age + enemy.slot * 0.4) % period < share
     advance(enemy, enemy.speedX * (surging ? speedX : 0.3), travel)
   },
 
-  spitter: (world, enemy, travel) => {
+  popgun: (world, enemy, travel) => {
     if (!aim(world, enemy, travel)) advance(enemy, enemy.speedX, travel)
   },
 
@@ -344,12 +344,12 @@ const minds: Record<CrowdKind, Mind> = {
     streamSideways(world, enemy, travel)
   },
 
-  pig: (world, enemy, travel) => {
+  moneybox: (world, enemy, travel) => {
     sway(enemy, enemy.age, travel, enemy.speedX, 0.18, 6)
     const off = enemy.x - world.player.x
     if (Math.abs(off) < 1) enemy.x += (Math.sign(off) || 1) * 0.25 * travel
   },
-  llama: (_, enemy, travel) => sway(enemy, enemy.age, travel, enemy.speedX, 0.12, 4),
+  parcel: (_, enemy, travel) => sway(enemy, enemy.age, travel, enemy.speedX, 0.12, 4),
 }
 
 function streamSideways(world: World, enemy: Enemy, travel: number) {

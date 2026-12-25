@@ -18,12 +18,12 @@ export type Save = {
 }
 
 export const newSave = (): Save => ({
-  coins: 0, best: 0, muted: false, character: 'hare', runs: {}, giftAt: 0, hard: false, bestHard: 0,
+  coins: 0, best: 0, muted: false, character: 'robot', runs: {}, giftAt: 0, hard: false, bestHard: 0,
 })
 
 /** Characters from builds before the animals, and who took over their runs. */
 const heirs: Record<string, CharacterKind> = {
-  sprocket: 'hare', dart: 'octopus', kettle: 'pteranodon', globe: 'penguin', top: 'stegosaur', lantern: 'narwhal',
+  sprocket: 'robot', dart: 'magnet', kettle: 'biplane', globe: 'globe', top: 'galleon', lantern: 'torch',
 }
 
 export function read(stored: string | null): Save {
