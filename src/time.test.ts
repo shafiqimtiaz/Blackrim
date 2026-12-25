@@ -24,10 +24,10 @@ const count = (world: World, type: string) => world.events.filter((event) => eve
 
 test('a near miss fills the clock once per enemy, a hit or a wide miss does not', () => {
   const world = emptyWorld()
-  const beside = (tuning.characters.hare.width + tuning.enemies.warthog.width) / 2
+  const beside = (tuning.characters.robot.width + tuning.enemies.soldier.width) / 2
   world.arsenal.update = () => {}
-  world.addEnemy('warthog', beside + tuning.close.gap / 2, -1, 0)
-  world.addEnemy('warthog', -beside - tuning.close.gap * 2, -1, 0)
+  world.addEnemy('soldier', beside + tuning.close.gap / 2, -1, 0)
+  world.addEnemy('soldier', -beside - tuning.close.gap * 2, -1, 0)
   run(world, 2, 0, -1)
   assert.equal(world.death, null)
   assert.equal(count(world, 'close'), 1)
@@ -87,7 +87,7 @@ test('an hourglass brings back the past self, which fires along and then fades',
 test('a revive waits for the player, then gives 3 seconds of safety', () => {
   const world = emptyWorld()
   world.arsenal.update = () => {}
-  world.addEnemy('warthog', 0, -0.6, 1)
+  world.addEnemy('soldier', 0, -0.6, 1)
   run(world, 1, 0, -1)
   assert.equal(world.death, 'enemy')
   world.revive()
@@ -95,7 +95,7 @@ test('a revive waits for the player, then gives 3 seconds of safety', () => {
   assert.equal(world.enemies.count, 0)
   run(world, 5)
   assert.equal(world.darknessZ, darknessZ)
-  world.addEnemy('elephant', world.player.x, world.player.z, 0)
+  world.addEnemy('steamroller', world.player.x, world.player.z, 0)
   world.drag(0.0001, 0)
   run(world, tuning.revive.safeSeconds - 0.1, 0.01)
   assert.equal(world.death, null)
@@ -106,16 +106,16 @@ test('a revive waits for the player, then gives 3 seconds of safety', () => {
 test('hard mode brings faster, tougher enemies', () => {
   const world = emptyWorld()
   world.hard = true
-  const elephant = world.addEnemy('elephant', 0, -3, 1)
-  assert.equal(elephant.speedX, tuning.hard.speed)
-  assert.equal(elephant.hits, Math.round(tuning.enemies.elephant.hits * tuning.hard.hits))
+  const steamroller = world.addEnemy('steamroller', 0, -3, 1)
+  assert.equal(steamroller.speedX, tuning.hard.speed)
+  assert.equal(steamroller.hits, Math.round(tuning.enemies.steamroller.hits * tuning.hard.hits))
 })
 
 test('a shove moves a light enemy further than a heavy one, and fades', () => {
   const world = emptyWorld()
   world.arsenal.update = () => {}
-  const light = world.addEnemy('ram', -2, -2, 0)
-  const heavy = world.addEnemy('elephant', 2, -2, 0)
+  const light = world.addEnemy('bumper', -2, -2, 0)
+  const heavy = world.addEnemy('steamroller', 2, -2, 0)
   for (const enemy of [light, heavy]) world.damage(enemy, 1, { x: 0, z: -2 })
   run(world, 3, 1)
   assert.ok(light.z < heavy.z - 0.05 && heavy.z < -2)
@@ -128,11 +128,11 @@ test('a run goes through every world in turn', () => {
   assert.equal(worldAt(-(worldKinds.length + 0.5) * tuning.worldEvery), worldKinds[0])
 })
 
-test('a save from before the animals keeps its coins, and its runs pass to new characters', () => {
-  const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1 } }))
+test('a save from an older build keeps its coins, and its runs pass to new characters', () => {
+  const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1, globe: 3 } }))
   assert.equal(save.coins, 321)
   assert.equal(save.best, 900)
-  assert.equal(save.character, 'pteranodon')
-  assert.deepEqual(save.runs, { pteranodon: 2, octopus: 1 })
-  assert.equal(read(null).character, 'hare')
+  assert.equal(save.character, 'biplane')
+  assert.deepEqual(save.runs, { biplane: 2, magnet: 1, globe: 3 })
+  assert.equal(read(null).character, 'robot')
 })

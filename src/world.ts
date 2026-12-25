@@ -68,7 +68,7 @@ export class World {
   bullets = new Pool<Bullet>(600, () => ({ kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, struck: [] }))
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
-    kind: 'warthog', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
+    kind: 'soldier', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
     frozen: 0, coins: 0, pack: 0, slot: 0, pushX: 0, pushZ: 0, close: false,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
@@ -114,7 +114,7 @@ export class World {
   constructor(random: () => number = Math.random, lobby: Lobby | null = null) {
     this.random = random
     this.lobby = lobby
-    this.character = lobby?.save.character ?? 'hare'
+    this.character = lobby?.save.character ?? 'robot'
   }
 
   get size(): Size {
@@ -444,7 +444,7 @@ export class World {
     this.score += points
     this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points })
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
-    if (enemy.kind === 'llama' || isBoss(enemy.kind)) this.drop('weapon', enemy)
+    if (enemy.kind === 'parcel' || isBoss(enemy.kind)) this.drop('weapon', enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
   }
 
