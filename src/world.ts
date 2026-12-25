@@ -1,6 +1,6 @@
 import { Arsenal, type Bullet, type BulletKind, moveBullet, type WeaponKind, weaponKinds } from './arsenal.ts'
 import type { BossKind } from './bosses.ts'
-import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy } from './enemies.ts'
+import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
@@ -69,7 +69,7 @@ export class World {
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'soldier', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
-    frozen: 0, coins: 0, pack: 0, slot: 0, pushX: 0, pushZ: 0, close: false,
+    frozen: 0, coins: 0, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0, close: false,
   }))
   shots = new Pool<Shot>(256, () => ({ x: 0, z: 0, vx: 0, vz: 0, life: 0, close: false }))
   obstacles = new Pool<Obstacle>(24, () => ({ kind: 'rock', x: 0, z: 0, hits: 0, tint: 0 }))
@@ -178,7 +178,8 @@ export class World {
     const toughened = hits === 1 ? 1 : Math.round(hits * (1 + extra) * (this.hard ? hard.hits : 1))
     return Object.assign(this.enemies.spawn(), {
       kind, x, z, dx, dz, speedX: speedX * (this.hard ? hard.speed : 1), age: 0, untilShot: 0.5, tint: 0, frozen: 0,
-      coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, pushX: 0, pushZ: 0, close: false,
+      coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0,
+      close: false,
     })
   }
 
@@ -389,7 +390,7 @@ export class World {
       this.events.push({ type: 'spark', x: bullet.x, z: bullet.z, from: bullet.kind })
       if ('frozen' in target && stats.freeze) this.freeze(target, stats.freeze)
       if (stats.splash) this.explode(bullet, stats.splash, stats.damage, stats.push)
-      else this.damage(target, stats.damage, { x: bullet.dx * stats.push, z: bullet.dz * stats.push })
+      else this.damage(target, stats.damage * shotShare(target, bullet), { x: bullet.dx * stats.push, z: bullet.dz * stats.push })
       if (!stats.pierce || !('frozen' in target)) return false
       bullet.struck.push(target)
       return true
