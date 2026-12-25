@@ -3,7 +3,6 @@ import {
   ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three'
 import { Actors } from './actors.ts'
-import { bulletColor } from './models/items.ts'
 import { Effects } from './effects.ts'
 import { isBoss } from './enemies.ts'
 import { behaviourColor, palette } from './palette.ts'
@@ -21,7 +20,7 @@ const LOW_FOV = 64
 const SLOW_FRAME = 1 / 50
 
 const sparkColor = (from: SparkKind) =>
-  from === 'shot' ? behaviourColor.shoots : from === 'player' ? palette.player : bulletColor[from]
+  from === 'shot' ? behaviourColor.shoots : from === 'ice' ? palette.ice : palette.player
 
 /**
  * After a fall, toys fly on in real time, slow almost to a stop while still in the air, settle a few seconds

@@ -1,0 +1,557 @@
+@import '@fontsource/alfa-slab-one/latin-400.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+
+/* A tin-toy box from a clockmaker: enamel plates with cut corners, a brass rim and a rivet at each end. */
+:root {
+  --night: #0b1f27;
+  --teal: #0f545f;
+  --cream: #fff3da;
+  --brass: #d9a441;
+  --glint: #ffdb8c;
+  --mint: #b4e6df;
+  --red: #a62f1c;
+  --ink: #17232b;
+  --display: 'Alfa Slab One', serif;
+  --body: 'Barlow Semi Condensed', sans-serif;
+  --cut: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  --cog: polygon(85% 37%, 99% 41%, 99% 59%, 85% 63%, 84% 65%, 91% 79%, 79% 91%, 65% 84%, 63% 85%, 59% 99%, 41% 99%, 37% 85%, 35% 84%, 21% 91%, 9% 79%, 16% 65%, 15% 63%, 1% 59%, 1% 41%, 15% 37%, 16% 35%, 9% 21%, 21% 9%, 35% 16%, 37% 15%, 41% 1%, 59% 1%, 63% 15%, 65% 16%, 79% 9%, 91% 21%, 84% 35%);
+  --rivet: radial-gradient(circle, #fff0c4 0 1px, var(--brass) 1.6px 2.4px, rgba(0, 0, 0, 0.35) 3px, transparent 3.6px);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--cream);
+  font: 600 15px/1.2 var(--body);
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+h1,
+p,
+dl,
+dd {
+  margin: 0;
+}
+i {
+  font-style: normal;
+}
+/* One cell for each digit, see writeNumber. */
+.number i {
+  display: inline-block;
+  width: 0.72em;
+  text-align: center;
+}
+
+.tin {
+  --rim: var(--brass);
+  --enamel: linear-gradient(174deg, #1a6e79 0 30%, var(--teal) 30% 72%, #0b434d 72%);
+  position: relative;
+  isolation: isolate;
+  background: var(--rim);
+  clip-path: var(--cut);
+}
+.tin::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  clip-path: var(--cut);
+  background:
+    var(--rivet) left 4px center / 8px 8px no-repeat,
+    var(--rivet) right 4px center / 8px 8px no-repeat,
+    var(--enamel);
+}
+.card {
+  --enamel: linear-gradient(174deg, #fffaec 0 30%, var(--cream) 30% 72%, #f0dfba 72%);
+  color: var(--ink);
+}
+
+#game,
+#vignette,
+#labels,
+#popups,
+#stopped {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#game {
+  width: 100%;
+  height: 100%;
+}
+#vignette {
+  background: radial-gradient(ellipse 90% 72% at 50% 42%, transparent 56%, rgba(20, 17, 29, 0.6));
+  opacity: 0;
+}
+#labels,
+#popups {
+  overflow: hidden;
+}
+
+/* Shelf cards under whatever stands on each spot. */
+#labels div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.1;
+}
+#labels b,
+#labels span {
+  max-width: 100%;
+  padding: 1px 4px;
+  background: var(--cream);
+  color: var(--ink);
+}
+#labels b {
+  border-top: 2px solid var(--brass);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%, 0 4px);
+}
+#labels span {
+  color: var(--teal);
+}
+#labels .near {
+  z-index: 1;
+}
+#labels .near b,
+#labels .near span {
+  background: var(--teal);
+  color: var(--cream);
+}
+#labels .price span::before,
+.coin {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 4px;
+  vertical-align: -0.14em;
+  background: radial-gradient(circle, var(--ink) 0 14%, var(--brass) 17% 34%, var(--glint) 36% 46%, var(--brass) 48%);
+  clip-path: var(--cog);
+}
+#labels .locked b,
+#labels .locked span {
+  border-color: #8b959a;
+  background: #3c4a52;
+  color: #e2e8ea;
+}
+
+.popup {
+  position: fixed;
+  translate: -50% -50%;
+  padding: 0 8px 1px;
+  background: var(--ink);
+  border-bottom: 3px solid;
+  font: 13px/1.5 var(--display);
+  white-space: nowrap;
+  animation: rise 700ms cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+}
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-12px) scale(1.1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-44px) scale(0.9);
+  }
+}
+
+#hud {
+  position: fixed;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: calc(env(safe-area-inset-left) + 10px);
+  right: calc(env(safe-area-inset-right) + 10px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  pointer-events: none;
+}
+#coins {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font: 15px var(--display);
+}
+#coins .coin {
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+}
+#middle {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+#scoreRow {
+  position: relative;
+}
+#score {
+  min-width: 108px;
+  padding: 3px 16px 5px;
+  font: 26px/1.3 var(--display);
+}
+#combo {
+  position: absolute;
+  left: calc(100% - 3px);
+  top: 5px;
+  padding: 0 8px 2px;
+  background: var(--red);
+  clip-path: var(--cut);
+  font: 16px/1.6 var(--display);
+}
+#combo[data-tier='3'] {
+  background: var(--glint);
+  color: var(--ink);
+  font-size: 22px;
+}
+#best,
+#hardTag,
+#safe {
+  padding: 1px 10px 2px;
+  background: var(--ink);
+  clip-path: var(--cut);
+  font-size: 13px;
+}
+#best {
+  color: var(--mint);
+}
+#best.passed {
+  color: var(--glint);
+}
+#hardTag {
+  background: var(--red);
+  font-family: var(--display);
+}
+#safe {
+  background: var(--mint);
+  color: var(--ink);
+  font: 15px/1.6 var(--display);
+}
+#under {
+  display: flex;
+  gap: 4px;
+}
+#boss {
+  width: 204px;
+  padding: 3px 14px 8px;
+  font: 12px/1.6 var(--display);
+}
+#bossBar {
+  height: 8px;
+  background: var(--night);
+}
+#bossHits,
+#stopLeft {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+}
+/* Notches, like the teeth of a wheel. */
+#bossHits {
+  background: repeating-linear-gradient(105deg, #ff7a52 0 13px, var(--night) 13px 16px);
+}
+body[data-place='lobby'] #middle,
+body[data-place='dead'] #hud > :not(#mute) {
+  visibility: hidden;
+}
+#mute {
+  grid-column: 3;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  pointer-events: auto;
+}
+#mute::before {
+  background: var(--enamel);
+}
+#mute svg {
+  width: 20px;
+}
+#mute[aria-pressed='true'] .on,
+#mute[aria-pressed='false'] .off {
+  display: none;
+}
+button {
+  border: 0;
+  color: var(--cream);
+  font: 16px var(--display);
+  cursor: pointer;
+}
+button:active:enabled {
+  scale: 0.95;
+}
+button:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: -6px;
+}
+
+#banner,
+#worldBanner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+#worldBanner {
+  top: calc(env(safe-area-inset-top) + 19%);
+}
+#banner {
+  top: calc(env(safe-area-inset-top) + 27%);
+}
+#banner b,
+#worldBanner b {
+  max-width: 94%;
+  padding: 5px 24px 7px;
+  font: 400 20px/1.35 var(--display);
+}
+#worldBanner b {
+  color: var(--teal);
+  font-size: 19px;
+}
+#banner small {
+  padding: 1px 12px 2px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 7px 100%);
+  color: var(--mint);
+  font-size: 15px;
+}
+
+#start {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+body[data-place='run'] #start {
+  top: 24%;
+}
+/* Printed tin: the lettering sits a touch off its brass underprint. */
+#title {
+  padding: 5px 18px 8px;
+  color: var(--red);
+  font: 400 22px/1.12 var(--display);
+  text-transform: uppercase;
+  text-shadow: 1.5px 1.5px 0 var(--brass);
+}
+#title span {
+  display: block;
+  color: var(--teal);
+  font-size: 30px;
+}
+#prompt,
+#startBest {
+  max-width: 96%;
+  padding: 3px 12px 4px;
+  background: var(--ink);
+  clip-path: var(--cut);
+}
+#startBest {
+  color: var(--glint);
+  font-size: 13px;
+}
+
+#hint {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 13%);
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: 94%;
+  padding: 5px 18px 7px;
+  font: 14px/1.6 var(--display);
+  pointer-events: none;
+  animation: beckon 800ms ease-in-out infinite alternate;
+}
+@keyframes beckon {
+  to {
+    scale: 1.07;
+  }
+}
+/* The springs have stopped: the edges turn cold and a bar unwinds. */
+#stopped {
+  box-shadow: inset 0 0 70px 14px rgba(20, 128, 138, 0.5);
+  background: rgba(88, 183, 232, 0.08);
+}
+#stopped div {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 6%);
+  left: 50%;
+  translate: -50%;
+  width: 210px;
+  padding: 4px 16px 9px;
+  font: 13px/1.7 var(--display);
+}
+#stopLeft {
+  height: 4px;
+  background: var(--glint);
+  transform-origin: center;
+}
+
+#gameover {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#result,
+#ways {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+#result {
+  padding: calc(env(safe-area-inset-top) + 62px) 10px 40px;
+  background: linear-gradient(rgba(11, 31, 39, 0.92) 68%, transparent);
+}
+#reason {
+  color: var(--mint);
+  font: 17px var(--display);
+}
+#finalScore {
+  font: 50px/1.1 var(--display);
+  text-shadow: 3px 3px 0 var(--teal);
+}
+#newBest,
+#finalHard {
+  padding: 0 14px 2px;
+  background: var(--glint);
+  color: var(--ink);
+  clip-path: var(--cut);
+  font: 13px/1.8 var(--display);
+}
+#finalHard {
+  background: var(--red);
+  color: var(--cream);
+}
+#stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto) minmax(0, max-content);
+  gap: 3px;
+}
+#stats div {
+  min-width: 60px;
+  padding: 3px 9px 5px;
+}
+/* Too small for rivets. */
+#stats div::before {
+  background: var(--enamel);
+}
+#stats dt {
+  color: var(--mint);
+  font-size: 12px;
+}
+#stats dd {
+  font: 13px/1.5 var(--display);
+  white-space: nowrap;
+}
+#ways {
+  padding: 40px 18px calc(env(safe-area-inset-bottom) + 18px);
+  background: linear-gradient(transparent, rgba(11, 31, 39, 0.92) 38%);
+}
+#ways button {
+  width: min(100%, 290px);
+  min-height: 46px;
+  pointer-events: auto;
+}
+#ways #again {
+  --rim: #8a6220;
+  --enamel: linear-gradient(174deg, #ffe3a3 0 30%, #eeb94f 30% 72%, #d9a441 72%);
+  min-height: 60px;
+  color: var(--ink);
+  font-size: 23px;
+}
+#ways button:disabled {
+  --rim: #8b959a;
+  --enamel: #3c4a52;
+  color: #e2e8ea;
+  cursor: default;
+}
+#ways .coin {
+  margin: 0 5px 0 9px;
+}
+#ways p {
+  color: var(--glint);
+}
+#ways p:empty {
+  display: none;
+}
+.waiting #ways button {
+  opacity: 0.6;
+}
+
+/* Short screens: keep the middle clear. */
+@media (max-height: 760px) {
+  #result {
+    gap: 4px;
+    padding-bottom: 22px;
+  }
+  #finalScore {
+    font-size: 40px;
+  }
+  #ways {
+    gap: 5px;
+    padding-top: 26px;
+  }
+  #ways button {
+    min-height: 44px;
+  }
+  #ways #again {
+    min-height: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hint {
+    animation: none;
+  }
+  .popup {
+    animation-name: fade;
+  }
+}
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}

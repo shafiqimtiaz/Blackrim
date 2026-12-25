@@ -7,11 +7,12 @@ import { type BulletKind, bulletKinds } from './arsenal.ts'
 import { type BossKind, bossKinds, leapHeight } from './bosses.ts'
 import { crowdKinds, type Enemy, type EnemyKind, enemyStats, isBoss } from './enemies.ts'
 import { type CharacterKind, characterKinds } from './lobby.ts'
+import { hardOpen } from './save.ts'
 import { bossModels } from './models/bosses.ts'
 import { characterModels } from './models/characters.ts'
 import { crowdModels } from './models/crowd.ts'
 import {
-  bulletModel, guardModel, helperModel, padModels, pickupModels, shotModel, type StandingPad, stands,
+  bulletModel, guardModel, helperModel, padModels, pickupModels, poseBullet, shotModel, type StandingPad, stands,
 } from './models/items.ts'
 import type { Model } from './models/model.ts'
 import { obstacleModels } from './models/props.ts'
@@ -24,11 +25,11 @@ import type { BodyKind, Obstacle, Pickup, Point, World } from './world.ts'
 const plain = new Color(1, 1, 1)
 const struck = new Color(2.6, 2.6, 2.6)
 const iced = new Color(0.5, 1.2, 2)
+const dim = new Color(0.4, 0.4, 0.4)
 const COMPANIONS = 40
 const CRYSTALS = 64
 const MAX_PADS = 24
 const SHOT_HEIGHT = 0.24
-const TELEGRAPH_TRAVEL = 0.35
 /** The clock round the player. */
 const MARKS = 12
 const markEmpty = new Color(0x9fc9c6)
@@ -340,9 +341,7 @@ export class Actors {
   }
 
   private placeEnemy(enemy: Enemy) {
-    const { kind, untilShot, tint, frozen, age, speedX, pushX, pushZ } = enemy
-    const aims = kind in tuning.enemies && kind !== 'helicopter' && tuning.enemies[kind as keyof typeof tuning.enemies].behaviour === 'shoots'
-    const swell = aims && untilShot > 0 && untilShot < TELEGRAPH_TRAVEL ? 1.3 - (untilShot / TELEGRAPH_TRAVEL) * 0.3 : 1
+    const { kind, tint, frozen, age, speedX, pushX, pushZ } = enemy
     const shade = tint > 0 ? struck : frozen > 0 ? iced : plain
     const stride = age * Math.max(0.6, speedX)
     if (isBoss(kind)) {
@@ -351,7 +350,7 @@ export class Actors {
       return
     }
     const yaw = Math.atan2(enemy.dx, enemy.dz)
-    const dummy = this.carry(kind, enemy, yaw, stride, 1, swell)
+    const dummy = this.carry(kind, enemy, yaw, stride, 1)
 
     // Banking into turns.
     let posture = this.postures.get(enemy)
@@ -417,7 +416,7 @@ export class Actors {
       this.add(this.obstacles[obstacle.kind], obstacle.tint > 0 ? struck : plain)
     })
     each(world.bullets, (bullet) => {
-      this.stand(bullet, 0.22, bullet.dx, bullet.dz)
+      poseBullet(this.stand(bullet, 0.22, bullet.dx, bullet.dz), bullet)
       this.add(this.bullets[bullet.kind])
     })
     each(world.shots, (shot) => {
@@ -442,12 +441,12 @@ export class Actors {
     if (!lobby) return
     each(lobby.pads, (pad) => {
       if (!stands(pad.kind)) {
-        this.carry(pad.kind, pad, 0, 0, 0)
+        this.carry(pad.kind, pad, 0, 0, 0, tuning.lobby.shelfSize)
         return this.add(this.bodies[pad.kind], plain, 0, 0)
       }
       this.stand(pad, 0.02)
       if (pad.kind === 'weapon') this.dummy.rotation.y = travel * 2.5
-      this.add(this.pads[pad.kind], plain, travel)
+      this.add(this.pads[pad.kind], pad.kind === 'hard' && !hardOpen(lobby.save) ? dim : plain, travel)
     })
   }
 }
