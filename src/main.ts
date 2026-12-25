@@ -112,6 +112,12 @@ const gameOver = new GameOver({
 
 const orange = `#${palette.accent.toString(16)}`
 
+/** Where to say what the ship has become, clear of it and of the clock round it. */
+function overNose() {
+  const { player, size } = flight.world
+  return { x: player.x, z: player.z - size.length / 2 - 0.5 }
+}
+
 /** What a thing was worth, where it happened. */
 function popUp(event: GameEvent) {
   // The small fry only count up in the corner.
@@ -123,7 +129,7 @@ function popUp(event: GameEvent) {
     const at = { x: event.x, z: Math.min(event.z, flight.world.rimZ - 0.3) }
     hud.popUp(at, `+${event.points}`, orange)
   }
-  if (event.type === 'heat') hud.popUp(flight.world.player, tuning.heat.names[event.level - 1], orange)
+  if (event.type === 'heat') hud.popUp(overNose(), tuning.heat.names[event.level - 1], orange)
   if (event.type === 'close') hud.popUp(event, `+${event.points}`, orange)
   // Clear of what the kill was worth.
   if (event.type === 'revenge') hud.popUp({ x: event.x, z: event.z - 0.35 }, 'Revenge', orange)
@@ -145,6 +151,9 @@ function handle(event: GameEvent) {
       hud.popUp(event, tuning.weapons[event.weapon].name, orange)
       // The coins it may have cost.
       store(save)
+      break
+    case 'evolve':
+      hud.popUp(overNose(), tuning.evolve[event.part].names[event.level - 1], orange)
       break
     case 'twist':
       hud.popUp(event, tuning.twists[event.twist].name, orange)

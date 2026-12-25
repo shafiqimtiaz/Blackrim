@@ -41,6 +41,8 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
           world.damage(captain, Infinity)
         })
       }
+      // Near enough to the hole for the guns to grow.
+      if (frame % 600 > 540) flight.do((world) => (world.horizonZ = world.player.z + 1))
       // Something for the ram to fly into, and something on the ice.
       if (world.ramming && frame % 50 === 0) {
         flight.do((world) => world.addEnemy('shard', world.player.x, world.player.z - 0.3, 0))
@@ -93,6 +95,7 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
     }
     for (const kind of world.twists) if (worked[kind]) met.add(kind)
     for (const type of ['heat', 'gate', 'prize', 'burst', 'revenge']) if (saw(type)) met.add(type)
+    for (const event of world.events) if (event.type === 'evolve') met.add(`${event.part} ${event.level}`)
     world.events.length = 0
   }
 }
@@ -111,13 +114,16 @@ function fuse(flight: Flight, kinds: ComboKind[]) {
 const stateOf = (world: World) => {
   const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
   const { rival, gate, gateDue, rush, obstacles, arsenal, allies, pup, shave, twists, heat, bestHeat, rested, aim, trail, moon, combos, meals, eaten, sinceMutiny } = world
+  const { blades, guns, misses, boldCells } = world
   return structuredClone({
     route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, heat,
-    bestHeat, rested, aim, trail, moon, rival, gate, gateDue, rush, combos, meals, eaten, sinceMutiny,
+    bestHeat, rested, aim, trail, moon, rival, gate, gateDue, rush, combos, meals, eaten, sinceMutiny, blades, guns, misses, boldCells,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
 }
+
+const grown = ['blades 1', 'blades 2', 'guns 1', 'guns 2']
 
 test('the replay ends exactly as the run did, and starts no further back than it should', () => {
   let long = 0
@@ -141,7 +147,7 @@ test('the replay ends exactly as the run did, and starts no further back than it
   }
   assert.ok(long > 5, `only ${long} long runs`)
   assert.ok(forked > 5, `only ${forked} runs took every fork`)
-  assert.deepEqual([...met].sort(), [...twistKinds, 'heat', 'gate', 'prize', 'burst', 'revenge'].sort())
+  assert.deepEqual([...met].sort(), [...twistKinds, ...grown, 'heat', 'gate', 'prize', 'burst', 'revenge'].sort())
 })
 
 test('the replay of runs with combos ends exactly as the run did', () => {

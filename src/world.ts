@@ -93,6 +93,8 @@ export type GameEvent =
   | { type: 'twist'; twist: TwistKind; x: number; z: number }
   /** Two halves have fused. */
   | { type: 'combo'; combo: ComboKind }
+  /** The ship has grown, for this run. */
+  | { type: 'evolve'; part: 'blades' | 'guns'; level: number }
   /** The hole has had its fill, and throws up loot from here on its rim. */
   | { type: 'burst'; x: number; z: number }
   /** The path has closed on itself. */
@@ -123,6 +125,7 @@ export class World {
   arsenal = new Arsenal()
   bullets = new Pool<Bullet>(600, () => ({
     kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, side: 0, power: 1, back: false, struck: [], mate: false, again: 0, grown: 1,
+    bore: 1,
   }))
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0, weapon: null, vx: 0, vz: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
@@ -222,6 +225,13 @@ export class World {
   private lastWord = 0
   /** The share of its size a shaved ship is down to. */
   shave = 1
+  /** What the ship has grown in this run, 0 to 2 each, and the near misses and cells near the hole that grew it. */
+  blades = 0
+  guns = 0
+  misses = 0
+  boldCells = 0
+  /** Enemies missed in this step, for the blades to cut once nothing walks over them. */
+  private grazed: Enemy[] = []
 
   private pending: Point = { x: 0, z: 0 }
   readonly random: () => number
@@ -394,7 +404,10 @@ export class World {
     const bullet = this.bullets.spawn()
     const { life } = tuning.bullets[kind]
     const [dx, dz] = [Math.sin(angle), -Math.cos(angle)]
-    Object.assign(bullet, { kind, x, z, dx, dz, life, side: 0, power: this.power, back: false, mate: false, again: returns(kind) ? this.swings : 0, grown: 1 })
+    const again = returns(kind) ? this.swings : 0
+    Object.assign(bullet, {
+      kind, x, z, dx, dz, life, side: 0, power: this.power, back: false, mate: false, again, grown: 1, bore: 1,
+    })
     bullet.struck.length = 0
     return bullet
   }
@@ -457,6 +470,24 @@ export class World {
       this.player.z = from.z
       if (this.stopTravel <= 0) lean(ahead, 0, z)
     }
+    if (this.multiplier >= tuning.evolve.guns.near) {
+      this.boldCells += Math.max(0, from.z - this.player.z)
+      this.evolve('guns', this.boldCells)
+    }
+  }
+
+  private evolve(part: 'blades' | 'guns', done: number) {
+    const level = tuning.evolve[part].at.filter((at) => done >= at).length
+    if (level <= this[part]) return
+    this[part] = level
+    this.events.push({ type: 'evolve', part, level })
+  }
+
+  private cut() {
+    if (!this.grazed.length) return
+    for (const enemy of this.grazed) this.damage(enemy, tuning.evolve.blades.cut[this.blades - 1], undefined, true)
+    this.grazed.length = 0
+    this.breakPacks()
   }
 
   private obstacleAt(at: Point, size: Size): Obstacle | undefined {
@@ -523,6 +554,7 @@ export class World {
     if (this.ramming) this.ramThrough()
     if (this.safeTravel > 0 || this.safeSeconds > 0) return
     const hit = this.touched()
+    this.cut()
     if (!hit) return
     if (this.shield) this.breakShield()
     else this.die('enemy', 'by' in hit ? hit.by : hit.kind)
@@ -593,16 +625,17 @@ export class World {
 
   /** What touches the player, if anything does. Whatever only just misses fills the clock, once each. */
   private touched() {
-    const nears = (at: Point & { close: boolean }, size: Size) => {
+    const nears = (at: Point & { close: boolean }, size: Size, enemy?: Enemy) => {
       const gap = gapBetween(this.player, this.size, at, size)
       if (gap >= 0 && gap < tuning.close.gap && !at.close) {
         at.close = true
         this.nearMiss(at)
+        if (enemy && this.blades) this.grazed.push(enemy)
       }
       return gap < 0
     }
     return (
-      this.enemies.find((enemy) => !enemy.slide && leapHeight(enemy) < 0.3 && nears(enemy, enemyStats[enemy.kind])) ??
+      this.enemies.find((enemy) => !enemy.slide && leapHeight(enemy) < 0.3 && nears(enemy, enemyStats[enemy.kind], enemy)) ??
       this.shots.find((shot) => nears(shot, tuning.shot))
     )
   }
@@ -612,6 +645,7 @@ export class World {
     this.warm()
     const points = this.earn(tuning.close.points)
     this.events.push({ type: 'close', x, z, points })
+    this.evolve('blades', ++this.misses)
     const { step, least } = tuning.twists.closeShave
     if (this.twists.has('closeShave')) this.shave = Math.max(least, this.shave - step)
     if (this.twists.has('tailgater')) {
@@ -753,7 +787,7 @@ export class World {
       if (stats.lob || stats.pull) return true
       const size = bulletSize(bullet)
       // Not by its box, which may lie on its side.
-      const damage = stats.damage * (stats.swell ? size.length / stats.length : 1) * bullet.power
+      const damage = stats.damage * (stats.swell ? size.length / stats.length : 1) * bullet.power * bullet.bore
       // One that flies on may strike more than one body in the same step.
       for (;;) {
         const target =

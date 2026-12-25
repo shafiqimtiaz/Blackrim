@@ -246,7 +246,7 @@ The rules are in `combos.ts` and beside each half, the book and its marks in `bo
 ## Heat
 
 Kills and near misses in a row burn the ship hotter: warm at 5, red hot at 12, white hot at 24. Each level its engines burn
-longer and brighter, its own gun fires 12% faster and the music gains a layer: the beat, then the drums. After 3.5 cells
+longer and brighter, its own gun fires 8% faster and the music gains a layer: the beat, then the drums. After 3.5 cells
 flown without either it falls back a level, and a hit puts it out. Standing still or flying through a Full Stop never cools
 it, so stopping to think costs nothing. There is no counter to watch. The longest streak stands in the results.
 
@@ -266,6 +266,20 @@ A first gate is due 25 cells into a run, each next one 20 to 60 cells after the 
 no boss or fork about, a little past a border and short of the next boss line. With the waits that comes to about one
 in 50 cells. The rules are in `gates.ts`, the numbers in `tuning.ts`. The pace counts into `stride`, so the replay
 rides the rush too.
+
+## The ship evolves
+
+For the run only; nothing is kept or bought. Fly close to danger and it grows blades, let the hole near and it grows
+heavier guns. Each has two levels, and the numbers are `evolve` in `tuning.ts`.
+
+- **Blades** come with near misses, shots included. From then on a near miss cuts the enemy that was missed, a boss too.
+- **Heavy guns** come with cells flown forward while the multiplier is 2 or more. They harden the ship's own attack, not
+  the barrels and lines couriers bring. It is a factor of its own on each bullet (`bore`), so the shots look as before and
+  only a held breath draws them heavy.
+- Heat, stolen powers and these stack, so bosses got a third more hits with them and other enemies gain theirs a wave sooner.
+  Over 250 runs a bot lasts about as long as before: 57 s in the middle, and 52 s without any of it.
+- Both show on the hull: one set of parts (`models/evolution.ts`), scaled to each ship, growing out over a stretch of
+  travel. The hitbox stays.
 
 ## How it is built
 

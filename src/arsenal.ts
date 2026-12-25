@@ -25,6 +25,8 @@ export type Bullet = Point & {
   /** Times it has yet to come back, and how much larger it has grown doing so, see Windbag. */
   again: number
   grown: number
+  /** How much harder the ship's grown guns make it. Apart from `power`, which also draws a shot heavier. */
+  bore: number
   /** Enemies it has already hit and flown on from. */
   struck: unknown[]
 }
@@ -58,7 +60,9 @@ export function moveBullet(world: World, bullet: Bullet, travel: number) {
   bullet.z += bullet.dz * speed * travel
   bullet.life -= travel
   if (stats.pull) gather(world, bullet, stats.reach, stats.pull * travel)
-  if ((stats.lob || stats.pull) && bullet.life <= 0) world.explode(bullet, stats.splash, stats.damage * bullet.power, stats.push)
+  if ((stats.lob || stats.pull) && bullet.life <= 0) {
+    world.explode(bullet, stats.splash, stats.damage * bullet.power * bullet.bore, stats.push)
+  }
   return bullet.life > 0 && Math.abs(bullet.z - world.player.z) < tuning.bulletRange
 }
 
@@ -218,7 +222,9 @@ export class Arsenal {
     const shoot: Shoot = (kind, angle = 0, across = 0, back = 0) =>
       this.launch(world, kind, angle, across, back, from)
     const twins = this.levels.twin
-    const main = attacks[world.character](shoot, this.volleys % 2 ? -1 : 1, twins, world.size.length / 2)
+    const bore = 1 + world.guns * tuning.evolve.guns.harder
+    const own: Shoot = (...shot) => Object.assign(shoot(...shot), { bore })
+    const main = attacks[world.character](own, this.volleys % 2 ? -1 : 1, twins, world.size.length / 2)
     world.events.push({ type: 'shoot', bullet: main.kind })
     if (world.character !== 'needle') {
       for (let i = 0; i < twins; i++) shoot('gun', 0, (i % 2 ? -1 : 1) * (0.18 + Math.floor(i / 2) * 0.14))
