@@ -1,6 +1,6 @@
-import { SoundEngine } from './audio.ts'
+import { moodOf, SoundEngine } from './audio.ts'
 import { isBoss } from './enemies.ts'
-import { enemyColor, palette } from './models.ts'
+import { enemyColor } from './palette.ts'
 import { Lobby, type Pad } from './lobby.ts'
 import { load, store } from './save.ts'
 import { tuning } from './tuning.ts'
@@ -98,7 +98,6 @@ function showStatus() {
     bossHits.style.transform = `scaleX(${boss.hits / boss.fullHits})`
   }
   vignette.style.opacity = world.danger.toFixed(2)
-  sound.setDanger(world.danger)
 
   showLabels()
   message.hidden = world.started && !death
@@ -153,16 +152,11 @@ function popUp(at: Point, text: string, color: number) {
   popups.append(popup)
 }
 
+/** What the page itself says and saves. The view and the sound answer the same events on their own. */
 function handle(event: GameEvent) {
-  const { player } = world
   switch (event.type) {
-    case 'shoot':
-      if (event.bullet === 'gun') view.kick()
-      break
     case 'kill':
-      if (event.points > 1) popUp(event, `+${event.points}`, enemyColor[event.kind])
-      view.addShake(isBoss(event.kind) ? 0.9 : 0.12)
-      if (isBoss(event.kind)) view.ring(event, enemyColor[event.kind], 4)
+      if (event.points > 1) popUp(event, `+${event.points}`, enemyColor(event.kind))
       break
     case 'wave':
       announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
@@ -177,7 +171,6 @@ function handle(event: GameEvent) {
     case 'weapon':
       store(save)
       announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
-      view.ring(player, palette.weapon, 1.6)
       break
     case 'poor':
       announce(`${event.price} coins`, `You have ${save.coins}`)
@@ -187,9 +180,8 @@ function handle(event: GameEvent) {
       store(save)
       break
     case 'character': {
-      const { name, weapon } = tuning.characters[event.character]
-      announce(name, weapon ? tuning.weapons[weapon].name : '')
-      view.ring(player, palette.player, 1.6)
+      const { name, attack } = tuning.characters[event.character]
+      announce(name, attack)
       store(save)
       break
     }
@@ -198,20 +190,11 @@ function handle(event: GameEvent) {
       break
     case 'shield':
       announce('Shield', 'Takes one hit')
-      view.ring(player, palette.player, 1.6)
       break
     case 'shieldBreak':
       announce('Shield broken', '')
-      view.addShake(0.7)
-      view.ring(player, palette.player, tuning.crates.shieldBlast)
-      break
-    case 'bomb':
-      view.addShake(1)
-      view.ring(player, palette.ink, tuning.crates.bombBlast)
       break
     case 'death':
-      view.addShake(0.8)
-      view.ring(player, event.cause === 'darkness' ? palette.darkness : palette.player, 2.8)
       if (world.score > save.best) {
         save.best = world.score
         store(save)
@@ -228,7 +211,9 @@ function frame(now: number) {
     world.update(seconds)
     if (world.death) deadFor += seconds
     world.events.forEach(handle)
+    view.show(world.events, world)
     sound.play(world.events, world.multiplier)
+    sound.setMood(moodOf(world))
     world.events.length = 0
     view.render(world, now / 1000, seconds)
     showStatus()
@@ -237,4 +222,6 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame)
 
-if (import.meta.env.DEV) Object.defineProperty(window, 'world', { get: () => world })
+if (import.meta.env.DEV) {
+  Object.defineProperties(window, { world: { get: () => world }, view: { value: view }, save: { value: save } })
+}

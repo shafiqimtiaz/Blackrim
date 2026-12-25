@@ -6,7 +6,7 @@ import { overlaps, type Point, type World } from './world.ts'
 
 export type CharacterKind = keyof typeof tuning.characters
 export const characterKinds = Object.keys(tuning.characters) as CharacterKind[]
-export const starter: CharacterKind = 'sprocket'
+export const starter: CharacterKind = 'hare'
 const podKinds = characterKinds.filter((kind) => kind !== starter)
 
 export const padKinds = ['weapon', 'pod', 'gift', ...characterKinds] as const
@@ -42,6 +42,7 @@ export class Lobby {
     player.z = Math.min(reachBack, player.z)
     world.darknessZ = player.z + tuning.darkness.startBehind
     this.pads.filter((pad) => {
+      // One size for all, or a pod that changes the player's size would press itself again.
       const pressed = overlaps(player, tuning.player, pad, size)
       const entered = pressed && !pad.pressed
       pad.pressed = pressed
@@ -91,11 +92,11 @@ export class Lobby {
 
   private startRun(world: World) {
     const { save } = this
-    const { weapon } = tuning.characters[world.character]
-    if (weapon) world.arm(weapon)
     const runs = save.runs[world.character]
     if (runs) save.runs[world.character] = runs - 1
     if (runs === 1) save.character = starter
+    world.hard = save.hard
+    if (world.hard) world.waves.wave = tuning.hard.startWave
     world.lobby = null
     world.events.push({ type: 'start' })
   }

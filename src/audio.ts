@@ -1,6 +1,33 @@
 import { isBoss } from './enemies.ts'
 import type { Save } from './save.ts'
-import type { GameEvent } from './world.ts'
+import { tuning } from './tuning.ts'
+import type { GameEvent, World } from './world.ts'
+import { worldAt, type WorldKind } from './worlds.ts'
+
+/** What the music follows, sent every frame. */
+export type Mood = {
+  place: 'lobby' | 'run' | 'dead'
+  world: WorldKind
+  /** How fast time runs, from 0 when still to 1 at full speed. */
+  pace: number
+  /** 0 to 1 as the darkness closes in. */
+  danger: number
+  /** 1 to 3. */
+  multiplier: number
+  boss: boolean
+  /** The player spent a full clock, and moves through a world that stands still. */
+  stopped: boolean
+}
+
+export const moodOf = (world: World): Mood => ({
+  place: world.lobby ? 'lobby' : world.death ? 'dead' : 'run',
+  world: worldAt(world.player.z),
+  pace: Math.min(1, Math.hypot(world.velocity.x, world.velocity.z) / tuning.player.maxSpeed),
+  danger: world.danger,
+  multiplier: world.multiplier,
+  boss: world.boss !== undefined,
+  stopped: world.stopTravel > 0,
+})
 
 // Notes of one major chord, a step up for each combo multiplier.
 const COMBO_PITCH = [1, 1.26, 1.498]
@@ -32,7 +59,7 @@ export class SoundEngine {
   }
 
   /** The darkness hums louder and higher as it closes in. */
-  setDanger(danger: number) {
+  setMood({ danger }: Mood) {
     if (!this.context || !this.drone) return
     const now = this.context.currentTime
     const level = this.save.muted ? 0 : danger

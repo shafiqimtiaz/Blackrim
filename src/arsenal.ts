@@ -1,4 +1,5 @@
-import { type Enemy, enemyStats, turnTowards } from './enemies.ts'
+import { type Enemy, enemyStats } from './enemies.ts'
+import { turnTowards } from './steer.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
 
@@ -53,7 +54,7 @@ export class Arsenal {
   levels = Object.fromEntries(weaponKinds.map((kind) => [kind, 0])) as Record<WeaponKind, number>
   guards: Point[] = []
   helpers: Helper[] = []
-  private untilGun = 0
+  private untilVolley = 0
   private wait = Object.fromEntries(weaponKinds.map((kind) => [kind, 0])) as Record<WeaponKind, number>
   private spin = 0
 
@@ -71,10 +72,11 @@ export class Arsenal {
 
   update(world: World, travel: number) {
     this.follow(world, travel)
-    this.untilGun -= travel
-    if (this.untilGun <= 0) {
-      this.untilGun += tuning.gunEvery
-      this.fireGun(world)
+    this.untilVolley -= travel
+    if (this.untilVolley <= 0) {
+      this.untilVolley += tuning.characters[world.character].every
+      this.fireVolley(world, world.player)
+      if (world.echo) this.fireVolley(world, world.echo)
     }
     for (const kind of weaponKinds) {
       const { every } = tuning.weapons[kind]
@@ -86,12 +88,13 @@ export class Arsenal {
     }
   }
 
-  private fireGun(world: World) {
+  /** The character's own attack, from the player or from the echo. */
+  private fireVolley(world: World, from: Point) {
     world.events.push({ type: 'shoot', bullet: 'gun' })
     const barrels = 1 + this.levels.twin
-    for (let i = 0; i < barrels; i++) this.launch(world, 'gun', 0, spread(i, barrels) * 0.14)
+    for (let i = 0; i < barrels; i++) this.launch(world, 'gun', 0, spread(i, barrels) * 0.14, 0, from)
     for (let i = 1; i <= this.levels.extraLine; i++) {
-      for (const side of [-1, 1]) this.launch(world, 'gun', 0, side * i * 0.36)
+      for (const side of [-1, 1]) this.launch(world, 'gun', 0, side * i * 0.36, 0, from)
     }
   }
 
@@ -132,9 +135,8 @@ export class Arsenal {
     if (kind === 'guard') this.guardsStrike(world)
   }
 
-  private launch(world: World, kind: BulletKind, angle: number, across = 0, back = 0) {
-    const { x, z } = world.player
-    world.launch(kind, x + across, z - tuning.player.length / 2 + back, angle)
+  private launch(world: World, kind: BulletKind, angle: number, across = 0, back = 0, from: Point = world.player) {
+    world.launch(kind, from.x + across, from.z - tuning.player.length / 2 + back, angle)
   }
 
   private moveGuards({ player }: World, travel: number) {
@@ -168,7 +170,7 @@ export class Arsenal {
         world.shots.some((shot) => overlaps(helper, size, shot, tuning.shot))
       if (!hit) return
       helper.respawnIn = size.respawnTravel
-      world.burst(helper, 'player', tuning.debris.enemyMinPieces)
+      world.events.push({ type: 'spark', x: helper.x, z: helper.z, from: 'player' })
     })
   }
 }

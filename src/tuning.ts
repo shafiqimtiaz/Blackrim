@@ -1,3 +1,23 @@
+import type { WorldKind } from './worlds.ts'
+
+/** What an enemy does. Its colour in palette.ts says the same thing. */
+export type Behaviour = 'straight' | 'hunts' | 'shoots' | 'weaves' | 'coins' | 'weapon'
+type Bullet = {
+  width: number; length: number; speedX: number; damage: number; turn: number; splash: number; freeze: number
+  pierce: boolean; life: number
+  /** How hard it shoves what it hits, before that enemy's mass. */
+  push: number
+}
+type Crowd = {
+  behaviour: Behaviour; width: number; length: number; hits: number; points: number; speed: [number, number]
+  pack: [number, number]; spacing: number; mass: number; fromWave: number; weight: number; worlds: WorldKind[]
+}
+type Character = {
+  name: string; attack: string; width: number; length: number
+  /** Cells travelled between volleys. */
+  every: number
+}
+
 // Lengths are in cells: one cell is 0.36 of the screen width at the player.
 // "x" speeds are multiples of player travel, because the world only runs while the player moves.
 // "by feel" marks a guess to be tuned on a phone; the rest was measured from footage.
@@ -19,14 +39,14 @@ export const tuning = {
   },
   // Speeds are "x", "every" is cells travelled between shots. The gun was measured, the rest is by feel.
   bullets: {
-    gun: { width: 0.09, length: 0.24, speedX: 3.9, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2 },
-    homing: { width: 0.11, length: 0.18, speedX: 3, damage: 1, turn: 3.2, splash: 0, freeze: 0, pierce: false, life: 2 },
-    rocket: { width: 0.2, length: 0.42, speedX: 2, damage: 4, turn: 0, splash: 0.6, freeze: 0, pierce: false, life: 3 },
-    ice: { width: 0.13, length: 0.2, speedX: 3.4, damage: 1, turn: 0, splash: 0, freeze: 2, pierce: false, life: 2 },
-    beam: { width: 0.07, length: 0.9, speedX: 7, damage: 2, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1 },
-    missile: { width: 0.12, length: 0.3, speedX: 2.4, damage: 2, turn: 2.4, splash: 0.5, freeze: 0, pierce: false, life: 3 },
-    mine: { width: 0.24, length: 0.24, speedX: 1.1, damage: 4, turn: 8, splash: 0.7, freeze: 0, pierce: false, life: 7 },
-  },
+    gun: { width: 0.09, length: 0.24, speedX: 3.9, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.35 },
+    homing: { width: 0.11, length: 0.18, speedX: 3, damage: 1, turn: 3.2, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.3 },
+    rocket: { width: 0.2, length: 0.42, speedX: 2, damage: 4, turn: 0, splash: 0.6, freeze: 0, pierce: false, life: 3, push: 1.6 },
+    ice: { width: 0.13, length: 0.2, speedX: 3.4, damage: 1, turn: 0, splash: 0, freeze: 2, pierce: false, life: 2, push: 0.2 },
+    beam: { width: 0.07, length: 0.9, speedX: 7, damage: 2, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1, push: 0 },
+    missile: { width: 0.12, length: 0.3, speedX: 2.4, damage: 2, turn: 2.4, splash: 0.5, freeze: 0, pierce: false, life: 3, push: 1 },
+    mine: { width: 0.24, length: 0.24, speedX: 1.1, damage: 4, turn: 8, splash: 0.7, freeze: 0, pierce: false, life: 7, push: 1.6 },
+  } satisfies Record<string, Bullet>,
   bulletRange: 4.5,
   // Prices from the start area, 20 to 50 by strength.
   weapons: {
@@ -43,16 +63,26 @@ export const tuning = {
     guard: { name: 'Orbiting guard', price: 35, every: 0.12 },
     helper: { name: 'Helper', price: 40, every: 0.4 },
   },
-  gunEvery: 0.3,
-  // Everyone but the starter comes from a pod and brings a weapon to each run.
+  // Everyone but the starter comes from a pod. Each has its own attack in arsenal.ts, and its own hitbox.
+  // The hare keeps the size and gun the game was tuned with.
   characters: {
-    sprocket: { name: 'Sprocket', weapon: null },
-    dart: { name: 'Paper Dart', weapon: 'homing' },
-    kettle: { name: 'Kettle', weapon: 'rocket' },
-    globe: { name: 'Snow Globe', weapon: 'ice' },
-    top: { name: 'Spinning Top', weapon: 'side' },
-    lantern: { name: 'Lantern', weapon: 'beam' },
-  } as const,
+    hare: { name: 'Hare', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
+    tortoise: { name: 'Tortoise', attack: 'Ricochet shells', width: 0.5, length: 0.52, every: 0.45 },
+    penguin: { name: 'Penguin', attack: 'Ice shards', width: 0.3, length: 0.42, every: 0.4 },
+    hedgehog: { name: 'Hedgehog', attack: 'Quills all round', width: 0.34, length: 0.4, every: 0.7 },
+    peacock: { name: 'Peacock', attack: 'Feather fan', width: 0.4, length: 0.5, every: 0.5 },
+    bear: { name: 'Bear', attack: 'Claw sweep', width: 0.5, length: 0.66, every: 0.5 },
+    mammoth: { name: 'Mammoth', attack: 'Growing snowball', width: 0.62, length: 0.78, every: 1 },
+    narwhal: { name: 'Narwhal', attack: 'Piercing lance', width: 0.34, length: 0.74, every: 0.8 },
+    octopus: { name: 'Octopus', attack: 'Seeking ink', width: 0.48, length: 0.48, every: 0.35 },
+    crab: { name: 'Crab', attack: 'Closing pincers', width: 0.62, length: 0.36, every: 0.4 },
+    anteater: { name: 'Anteater', attack: 'Tongue lash', width: 0.3, length: 0.72, every: 0.35 },
+    stegosaur: { name: 'Stegosaur', attack: 'Plates to both sides', width: 0.42, length: 0.76, every: 0.35 },
+    plesiosaur: { name: 'Plesiosaur', attack: 'Twin waves', width: 0.44, length: 0.8, every: 0.35 },
+    tyrannosaur: { name: 'Tyrannosaur', attack: 'Roar', width: 0.44, length: 0.74, every: 1.2 },
+    pteranodon: { name: 'Pteranodon', attack: 'Lobbed bombs', width: 0.8, length: 0.4, every: 0.6 },
+    triceratops: { name: 'Triceratops', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.4 },
+  } satisfies Record<string, Character>,
   pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel
   // The start area, by feel. The first line ahead is where a run begins.
@@ -98,39 +128,55 @@ export const tuning = {
     toughStep: 0.25, // by feel: share of its hits gained per wave
     fasterStep: 0.015, // by feel: share of its speed every enemy gains per wave
   },
-  // Colour tells behaviour, see palette in models.ts. Speeds are "x". Weights are by feel.
+  // Colour tells behaviour, see palette.ts. Speeds are "x". Mass resists being shoved. Weights are by feel.
   enemies: {
-    basic: { width: 0.4, length: 0.4, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 6], spacing: 0.55, fromWave: 1, weight: 10 },
-    homing: { width: 0.42, length: 0.42, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 2], spacing: 1.1, fromWave: 2, weight: 4 },
-    vehicle: { width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 1], spacing: 0, fromWave: 3, weight: 4 },
-    soldier: { width: 0.36, length: 0.36, hits: 2, points: 4, speed: [0.25, 0.35], pack: [1, 3], spacing: 0.8, fromWave: 3, weight: 4 },
-    turret: { width: 0.55, length: 0.55, hits: 8, points: 10, speed: [0, 0], pack: [1, 1], spacing: 0, fromWave: 5, weight: 3 },
-    coinCarrier: { width: 0.42, length: 0.42, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, fromWave: 1, weight: 0 },
-    weaponCarrier: { width: 0.5, length: 0.5, hits: 3, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, fromWave: 1, weight: 0 },
-    zigzag: { width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.8, 1], pack: [6, 10], spacing: 0.42, fromWave: 7, weight: 5 },
-  },
+    warthog: { behaviour: 'straight', width: 0.38, length: 0.44, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 6], spacing: 0.55, mass: 1, fromWave: 1, weight: 10, worlds: ['savanna', 'jungle'] },
+    zebra: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1.1, 1.4], pack: [5, 8], spacing: 0.6, mass: 1.5, fromWave: 2, weight: 5, worlds: ['savanna', 'city'] },
+    lion: { behaviour: 'hunts', width: 0.42, length: 0.62, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 3], spacing: 1.1, mass: 2, fromWave: 2, weight: 4, worlds: ['savanna'] },
+    snake: { behaviour: 'weaves', width: 0.3, length: 0.8, hits: 2, points: 2, speed: [0.7, 0.9], pack: [1, 3], spacing: 0.9, mass: 1, fromWave: 3, weight: 4, worlds: ['savanna', 'jungle'] },
+    elephant: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [1, 3], spacing: 1.2, mass: 8, fromWave: 3, weight: 3, worlds: ['savanna'] },
+    truck: { behaviour: 'straight', width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 1], spacing: 0, mass: 6, fromWave: 3, weight: 4, worlds: ['savanna', 'tundra', 'city'] },
+    ray: { behaviour: 'straight', width: 0.6, length: 0.42, hits: 1, points: 1, speed: [0.7, 1], pack: [3, 5], spacing: 0.75, mass: 1, fromWave: 1, weight: 9, worlds: ['reef'] },
+    piranha: { behaviour: 'weaves', width: 0.26, length: 0.36, hits: 1, points: 1, speed: [0.8, 1], pack: [7, 11], spacing: 0.4, mass: 0.6, fromWave: 1, weight: 6, worlds: ['reef'] },
+    shark: { behaviour: 'hunts', width: 0.42, length: 0.85, hits: 4, points: 4, speed: [0.7, 0.9], pack: [1, 2], spacing: 1.4, mass: 3, fromWave: 2, weight: 4, worlds: ['reef'] },
+    jellyfish: { behaviour: 'shoots', width: 0.42, length: 0.42, hits: 3, points: 5, speed: [0.2, 0.3], pack: [1, 3], spacing: 1, mass: 1, fromWave: 3, weight: 4, worlds: ['reef'] },
+    raptor: { behaviour: 'hunts', width: 0.34, length: 0.6, hits: 2, points: 3, speed: [0.8, 1], pack: [2, 4], spacing: 0.7, mass: 1.5, fromWave: 2, weight: 5, worlds: ['jungle'] },
+    ankylosaur: { behaviour: 'straight', width: 0.62, length: 0.85, hits: 8, points: 7, speed: [0.45, 0.6], pack: [1, 2], spacing: 1.2, mass: 7, fromWave: 3, weight: 3, worlds: ['jungle'] },
+    spitter: { behaviour: 'shoots', width: 0.38, length: 0.55, hits: 2, points: 4, speed: [0.25, 0.35], pack: [1, 3], spacing: 0.8, mass: 1.5, fromWave: 3, weight: 4, worlds: ['jungle', 'savanna'] },
+    frog: { behaviour: 'straight', width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.7, 0.9], pack: [4, 7], spacing: 0.55, mass: 0.8, fromWave: 1, weight: 7, worlds: ['jungle', 'reef'] },
+    dragonfly: { behaviour: 'weaves', width: 0.44, length: 0.44, hits: 1, points: 2, speed: [0.9, 1.1], pack: [3, 6], spacing: 0.6, mass: 0.5, fromWave: 3, weight: 4, worlds: ['jungle', 'sky'] },
+    goose: { behaviour: 'weaves', width: 0.46, length: 0.4, hits: 1, points: 1, speed: [0.8, 1], pack: [5, 9], spacing: 0.5, mass: 0.8, fromWave: 1, weight: 8, worlds: ['sky', 'tundra'] },
+    eagle: { behaviour: 'hunts', width: 0.6, length: 0.42, hits: 3, points: 4, speed: [0.8, 1], pack: [1, 2], spacing: 1.2, mass: 1.5, fromWave: 2, weight: 4, worlds: ['sky'] },
+    bat: { behaviour: 'hunts', width: 0.36, length: 0.28, hits: 1, points: 2, speed: [0.5, 0.7], pack: [4, 7], spacing: 0.45, mass: 0.5, fromWave: 3, weight: 5, worlds: ['sky', 'city'] },
+    helicopter: { behaviour: 'shoots', width: 0.55, length: 0.8, hits: 8, points: 10, speed: [0, 0], pack: [1, 1], spacing: 0, mass: 6, fromWave: 5, weight: 3, worlds: ['sky', 'city'] },
+    wolf: { behaviour: 'hunts', width: 0.32, length: 0.56, hits: 2, points: 3, speed: [0.7, 0.9], pack: [3, 5], spacing: 0.7, mass: 1.2, fromWave: 2, weight: 5, worlds: ['tundra', 'city'] },
+    ram: { behaviour: 'straight', width: 0.42, length: 0.55, hits: 2, points: 2, speed: [0.6, 0.9], pack: [3, 6], spacing: 0.6, mass: 2.5, fromWave: 1, weight: 8, worlds: ['tundra'] },
+    tank: { behaviour: 'shoots', width: 0.6, length: 0.8, hits: 7, points: 8, speed: [0.25, 0.35], pack: [1, 2], spacing: 1.3, mass: 9, fromWave: 4, weight: 3, worlds: ['tundra', 'city'] },
+    pig: { behaviour: 'coins', width: 0.42, length: 0.46, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, mass: 1.5, fromWave: 1, weight: 0, worlds: [] },
+    llama: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 3, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
+  } satisfies Record<string, Crowd>,
   // Every boss hunts the player. Hits, sizes and turns are by feel.
+  // Each world has one. What they do is in bosses.ts.
   bosses: {
-    hauler: { name: 'The Hauler', width: 1.1, length: 1.5, hits: 32, points: 50, speedX: 0.55, turn: 0.7, rearGunEvery: 0.8, lurch: false },
-    lurcher: { name: 'The Lurcher', width: 1, length: 1.1, hits: 32, points: 70, speedX: 1.9, turn: 1.2, rearGunEvery: 0, lurch: true },
-    colossus: { name: 'The Colossus', width: 1.6, length: 1.6, hits: 55, points: 70, speedX: 0.45, turn: 0.5, rearGunEvery: 0, lurch: false },
-    pacer: { name: 'The Pacer', width: 0.9, length: 1.1, hits: 30, points: 80, speedX: 1, turn: 0.9, rearGunEvery: 0, lurch: false },
-    sprinter: { name: 'The Sprinter', width: 0.8, length: 1.1, hits: 26, points: 100, speedX: 1.3, turn: 0.75, rearGunEvery: 0, lurch: false },
-  },
+    rhino: { name: 'Old Thunder', width: 1.1, length: 1.5, hits: 32, points: 70, speedX: 1.9, turn: 1.2, world: 'savanna' },
+    angler: { name: 'The Undertow', width: 1.2, length: 1.4, hits: 34, points: 60, speedX: 0.55, turn: 0.7, world: 'reef' },
+    longneck: { name: 'The Long Shadow', width: 1.5, length: 1.7, hits: 55, points: 80, speedX: 0.45, turn: 0.5, world: 'jungle' },
+    dragon: { name: 'Skybreaker', width: 1.5, length: 1.2, hits: 36, points: 90, speedX: 1.1, turn: 0.9, world: 'sky' },
+    elk: { name: 'Whiteout', width: 1, length: 1.4, hits: 30, points: 100, speedX: 1.3, turn: 0.75, world: 'tundra' },
+    scorpion: { name: 'The Second Hand', width: 1.3, length: 1.4, hits: 40, points: 100, speedX: 0.8, turn: 0.9, world: 'city' },
+  } satisfies Record<string, { name: string; width: number; length: number; hits: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
     firstAtScore: 500,
     everyScore: 500, // by feel: the next boss needs this much more than the last gap
     arrivesAfterTravel: 4, // about 4 s after its banner at normal pace
     returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
-    lurchTravel: 1.1, // by feel: how long each dash and each stop lasts
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
-    rearShotSpeedX: 1.4, // by feel
     coins: 10,
   },
   homingTurn: 0.9, // by feel: radians per cell travelled
   zigzag: { across: 0.55, perCell: 2.6 }, // by feel
-  soldierShot: { every: 1.7, speedX: 1.5 }, // by feel
-  turretShot: { every: 0.24, speedX: 1.7, burst: 1.6, rest: 1.5, sideOffset: 1.5 }, // by feel
+  aimedShot: { every: 1.7, speedX: 1.5 }, // by feel
+  sideStream: { every: 0.24, speedX: 1.7, burst: 1.6, rest: 1.5, sideOffset: 1.5 }, // by feel
   shot: { width: 0.13, length: 0.13, lifeTravel: 5 },
   obstacles: {
     fromWave: 4,
@@ -142,22 +188,18 @@ export const tuning = {
   coins: { minPerWave: 2, maxPerWave: 14, perCarrier: 5 },
   weaponChance: 0.5, // a wave without a weapon is always followed by one with
   // Shield and bomb crates lie on the floor.
-  crates: { chance: 0.5, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
+  crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
   combo: { windowTravel: 1.2, killsPerTier: 10, maxMultiplier: 3 }, // by feel, one pitch per step in audio.ts
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
   hitTintTravel: 0.12,
-  debris: {
-    enemyMinPieces: 20,
-    enemyMaxPieces: 40,
-    bossPieces: 120,
-    bulletPieces: 4,
-    speedX: 1.25, // by feel
-    bounce: 0.42, // by feel
-    floorFriction: 0.78, // by feel
-    lifeTravel: 2.2, // by feel: cells travelled before a piece has shrunk away
-    deathPlaybackX: 1.5, // by feel: cells/s of debris time once the run is over
-  },
-  sceneryEvery: 34, // cells of forward progress
+  pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel
+  // Time powers, all by feel. The reasons are in docs/plan.md.
+  close: { gap: 0.2, charge: 0.125, points: 1 }, // a near miss, and how much of the clock it fills
+  stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
+  echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long
+  revive: { price: 10, safeSeconds: 3, clears: 2.4 },
+  hard: { atBest: 10_000, speed: 1.2, hits: 1.5, startWave: 4 },
+  worldEvery: 55, // cells of forward progress, about four waves
   restartDelaySeconds: 0.5,
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length
   maxFrameSeconds: 0.05,

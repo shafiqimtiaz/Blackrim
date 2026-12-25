@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { read } from './save.ts'
+import { tuning } from './tuning.ts'
+import { World } from './world.ts'
+import { worldAt, worldKinds } from './worlds.ts'
+
+const FRAME = 1 / 60
+
+function run(world: World, seconds: number, x = 0, z = 0) {
+  for (let i = 0; i < Math.round(seconds / FRAME); i++) {
+    if (x || z) world.drag(x * FRAME, z * FRAME)
+    world.update(FRAME)
+  }
+}
+
+function emptyWorld() {
+  const world = new World(() => 0.5)
+  world.waves.update = () => {}
+  return world
+}
+
+const count = (world: World, type: string) => world.events.filter((event) => event.type === type).length
+
+test('a near miss fills the clock once per enemy, a hit or a wide miss does not', () => {
+  const world = emptyWorld()
+  const beside = (tuning.characters.hare.width + tuning.enemies.warthog.width) / 2
+  world.arsenal.update = () => {}
+  world.addEnemy('warthog', beside + tuning.close.gap / 2, -1, 0)
+  world.addEnemy('warthog', -beside - tuning.close.gap * 2, -1, 0)
+  run(world, 2, 0, -1)
+  assert.equal(world.death, null)
+  assert.equal(count(world, 'close'), 1)
+  assert.equal(world.charge, tuning.close.charge)
+  assert.equal(world.score, tuning.close.points)
+})
+
+test('time only stops with a full clock, and only once per fill', () => {
+  const world = emptyWorld()
+  world.charge = 0.9
+  world.stopTime()
+  assert.equal(world.stopTravel, 0)
+  world.charge = 1
+  world.stopTime()
+  assert.equal(world.stopTravel, tuning.stop.travel)
+  assert.equal(world.charge, 0)
+})
+
+test('while time is stopped the player moves and fires, and nothing else moves, not even the darkness', () => {
+  const world = emptyWorld()
+  run(world, 0.2, 0, -1)
+  world.addEnemy('truck', 0, -2, 1)
+  world.shoot({ x: 1, z: -1 }, 0, 1)
+  world.charge = 1
+  world.stopTime()
+  const { travel, darknessZ } = world
+  const bullets = world.bullets.count
+  const first = { ...world.bullets.items[0] }
+  run(world, 2, 0, -1.5)
+  assert.ok(world.player.z < -2.5)
+  assert.equal(world.death, null)
+  assert.equal(world.travel, travel)
+  assert.equal(world.darknessZ, darknessZ)
+  assert.equal(world.enemies.items[0].z, -2)
+  assert.equal(world.shots.items[0].z, -1)
+  assert.equal(world.bullets.items[0].z, first.z)
+  assert.ok(world.bullets.count > bullets + 5)
+  world['die'] = () => {}
+  run(world, 1.5, 0, -1.5)
+  assert.equal(count(world, 'resume'), 1)
+  assert.ok(world.travel > travel)
+})
+
+test('an hourglass brings back the past self, which fires along and then fades', () => {
+  const world = emptyWorld()
+  run(world, 2, 0, -1)
+  const alone = count(world, 'shoot')
+  world.drop('hourglass', world.player)
+  run(world, 2, 0, -1)
+  assert.ok(world.echo)
+  assert.ok(Math.abs(world.echo.z - world.player.z - tuning.echo.behind) < 0.1)
+  assert.ok(count(world, 'shoot') - alone > alone * 1.5)
+  run(world, tuning.echo.travel, 0, -1)
+  assert.equal(world.echo, null)
+})
+
+test('a revive waits for the player, then gives 3 seconds of safety', () => {
+  const world = emptyWorld()
+  world.arsenal.update = () => {}
+  world.addEnemy('warthog', 0, -0.6, 1)
+  run(world, 1, 0, -1)
+  assert.equal(world.death, 'enemy')
+  world.revive()
+  const { darknessZ } = world
+  assert.equal(world.enemies.count, 0)
+  run(world, 5)
+  assert.equal(world.darknessZ, darknessZ)
+  world.addEnemy('elephant', world.player.x, world.player.z, 0)
+  world.drag(0.0001, 0)
+  run(world, tuning.revive.safeSeconds - 0.1, 0.01)
+  assert.equal(world.death, null)
+  run(world, 0.3, 0.01)
+  assert.equal(world.death, 'enemy')
+})
+
+test('hard mode brings faster, tougher enemies', () => {
+  const world = emptyWorld()
+  world.hard = true
+  const elephant = world.addEnemy('elephant', 0, -3, 1)
+  assert.equal(elephant.speedX, tuning.hard.speed)
+  assert.equal(elephant.hits, Math.round(tuning.enemies.elephant.hits * tuning.hard.hits))
+})
+
+test('a shove moves a light enemy further than a heavy one, and fades', () => {
+  const world = emptyWorld()
+  world.arsenal.update = () => {}
+  const light = world.addEnemy('ram', -2, -2, 0)
+  const heavy = world.addEnemy('elephant', 2, -2, 0)
+  for (const enemy of [light, heavy]) world.damage(enemy, 1, { x: 0, z: -2 })
+  run(world, 3, 1)
+  assert.ok(light.z < heavy.z - 0.05 && heavy.z < -2)
+  assert.ok(Math.abs(light.pushZ) < 1e-3)
+})
+
+test('a run goes through every world in turn', () => {
+  const seen = worldKinds.map((_, i) => worldAt(-(i + 0.5) * tuning.worldEvery))
+  assert.deepEqual(seen, [...worldKinds])
+  assert.equal(worldAt(-(worldKinds.length + 0.5) * tuning.worldEvery), worldKinds[0])
+})
+
+test('a save from before the animals keeps its coins, and its runs pass to new characters', () => {
+  const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1 } }))
+  assert.equal(save.coins, 321)
+  assert.equal(save.best, 900)
+  assert.equal(save.character, 'pteranodon')
+  assert.deepEqual(save.runs, { pteranodon: 2, octopus: 1 })
+  assert.equal(read(null).character, 'hare')
+})

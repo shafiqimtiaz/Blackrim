@@ -1,9 +1,9 @@
 import {
-  CanvasTexture, Color, ConeGeometry, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  BoxGeometry, CanvasTexture, Color, ConeGeometry, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, RepeatWrapping, type Scene,
   type DirectionalLight,
 } from 'three'
-import { box, palette } from './models.ts'
+import { palette } from './palette.ts'
 import { tuning } from './tuning.ts'
 import type { Point } from './world.ts'
 
@@ -62,12 +62,12 @@ export class Scenery {
 
     const front = new MeshBasicMaterial({ color: palette.darkness, fog: false })
     const back = new MeshBasicMaterial({ color: palette.darknessBack, fog: false })
-    const mass = new Mesh(box(36, 0.7, 16), front)
+    const mass = new Mesh(new BoxGeometry(36, 0.7, 16), front)
     mass.position.set(0, 0.35, 8.55)
     this.frontSpikes = new InstancedMesh(new ConeGeometry(0.38, 1, 4).rotateX(-Math.PI / 2), front, 30)
     this.backSpikes = new InstancedMesh(new ConeGeometry(0.55, 1.3, 4).rotateX(-Math.PI / 2), back, 22)
     const ember = new MeshBasicMaterial({ color: palette.ember, fog: false, transparent: true, opacity: 0.75 })
-    this.embers = new InstancedMesh(box(0.09, 0.09, 0.09), ember, EMBERS)
+    this.embers = new InstancedMesh(new BoxGeometry(0.09, 0.09, 0.09), ember, EMBERS)
     this.darkness.add(mass, this.backSpikes, this.frontSpikes, this.embers)
 
     for (const mesh of [this.marks, this.tufts, this.frontSpikes, this.backSpikes, this.embers]) {
@@ -89,10 +89,10 @@ export class Scenery {
   }
 
   private tint(progress: number) {
-    const from = places[Math.floor(progress / tuning.sceneryEvery) % places.length]
-    const to = places[(Math.floor(progress / tuning.sceneryEvery) + 1) % places.length]
+    const from = places[Math.floor(progress / tuning.worldEvery) % places.length]
+    const to = places[(Math.floor(progress / tuning.worldEvery) + 1) % places.length]
     const floor = this.floor.material.color
-    const blend = Math.max(0, (progress % tuning.sceneryEvery) - (tuning.sceneryEvery - BLEND_CELLS)) / BLEND_CELLS
+    const blend = Math.max(0, (progress % tuning.worldEvery) - (tuning.worldEvery - BLEND_CELLS)) / BLEND_CELLS
     floor.lerpColors(from.floor, to.floor, blend)
     this.background.copy(floor)
     this.fog.color.copy(floor)
