@@ -52,12 +52,12 @@ type Region = {
 
 /** Regions differ in their dark, their gas and what drifts far below. All stay near black, so every threat shows. */
 export const regions: Record<WorldKind, Region> = {
-  drift: { name: 'The Drift', void: 0x07070c, grid: 0x5c6b9e, gas: [0x141a38, 0x0c1024], sky: 0xcfd8ff, under: 0x3a1408 },
-  belt: { name: 'Shatter Belt', void: 0x0a0807, grid: 0x8a6f52, gas: [0x2a1a10, 0x140e0c], sky: 0xffe6cc, under: 0x3a1408 },
-  nebula: { name: 'Veil Nebula', void: 0x0a0612, grid: 0x7a5cae, gas: [0x3a1a56, 0x0e2a3c], sky: 0xe2d2ff, under: 0x3a1430 },
-  graveyard: { name: 'Ship Graveyard', void: 0x060b0c, grid: 0x4f8286, gas: [0x0e2a2c, 0x0a1618], sky: 0xccf0ee, under: 0x2e1a0c },
-  hive: { name: 'The Hive', void: 0x0c060a, grid: 0x9a4a72, gas: [0x3a1028, 0x1a0a1e], sky: 0xffd6e6, under: 0x3a0c1c },
-  rim: { name: 'Last Light', void: 0x0c0704, grid: 0xb06a38, gas: [0x4a2008, 0x241006], sky: 0xffe2c4, under: 0x5a2008 },
+  drift: { name: 'The Drift', void: 0x05060c, grid: 0x5868a4, gas: [0x101836, 0x0a0e22], sky: 0xcfd8ff, under: 0x3a1408 },
+  belt: { name: 'Shatter Belt', void: 0x0a0806, grid: 0x8c6c48, gas: [0x2c1c0e, 0x1a1410], sky: 0xffe6cc, under: 0x3a1408 },
+  nebula: { name: 'Veil Nebula', void: 0x090512, grid: 0x7c58b8, gas: [0x2e1250, 0x072a38], sky: 0xe2d2ff, under: 0x3a1430 },
+  graveyard: { name: 'Ship Graveyard', void: 0x040a0a, grid: 0x447c78, gas: [0x0a2a28, 0x081a20], sky: 0xccf0ee, under: 0x2e1a0c },
+  hive: { name: 'The Hive', void: 0x0c0409, grid: 0x9c3e6c, gas: [0x380a26, 0x20061a], sky: 0xffd6e6, under: 0x3a0c1c },
+  rim: { name: 'Last Light', void: 0x0d0603, grid: 0xb45e28, gas: [0x3e1804, 0x280a02], sky: 0xffe2c4, under: 0x5a2008 },
 }
 
 export const enemyColor = (kind: EnemyKind) =>

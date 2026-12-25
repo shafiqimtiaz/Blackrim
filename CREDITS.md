@@ -4,11 +4,11 @@ Every asset in the game, where it came from and its licence. Anything not listed
 
 | Asset | Used for | Source | Licence |
 | --- | --- | --- | --- |
-| Alfa Slab One (latin, 400) | Titles, numbers, buttons | [@fontsource/alfa-slab-one](https://www.npmjs.com/package/@fontsource/alfa-slab-one), by JM Solé | SIL Open Font License 1.1 |
-| Barlow Semi Condensed (latin, 600) | Labels and hints | [@fontsource/barlow-semi-condensed](https://www.npmjs.com/package/@fontsource/barlow-semi-condensed), by Jeremy Tribby | SIL Open Font License 1.1 |
+| Saira Extra Condensed (latin, 300 and 600) | Title, numbers, banners | [@fontsource/saira-extra-condensed](https://www.npmjs.com/package/@fontsource/saira-extra-condensed), by Omnibus-Type | SIL Open Font License 1.1 |
+| Barlow Condensed (latin, 500 and 600) | Text, labels, buttons | [@fontsource/barlow-condensed](https://www.npmjs.com/package/@fontsource/barlow-condensed), by Jeremy Tribby | SIL Open Font License 1.1 |
 
-Alfa Slab One was chosen for its heavy printed-tin slabs, which stay readable on a phone; Barlow Semi Condensed fits
-long names into narrow shelf labels.
+Both are bundled with the game and never fetched. Saira Extra Condensed is slim and sharp at large sizes; Barlow
+Condensed fits long names into the narrow labels under the ships. The logo and app icon were made for this game.
 
 ## Sound
 

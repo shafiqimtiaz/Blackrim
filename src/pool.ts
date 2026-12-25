@@ -17,6 +17,10 @@ export class Pool<T> {
     for (let i = this.count - 1; i >= 0; i--) if (!keep(this.items[i])) this.free(i)
   }
 
+  each(visit: (item: T) => void) {
+    for (let i = 0; i < this.count; i++) visit(this.items[i])
+  }
+
   remove(item: T) {
     const i = this.items.indexOf(item)
     if (i >= 0 && i < this.count) this.free(i)
