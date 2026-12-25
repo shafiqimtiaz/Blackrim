@@ -451,6 +451,7 @@ export class SoundEngine {
         return this.sound('swallow', 0.3)
       case 'bait':
         // The swallow is already heard.
+        return
       case 'gate':
         return this.sound('horn', 0.4)
       case 'prize':

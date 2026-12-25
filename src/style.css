@@ -498,7 +498,7 @@ body[data-place='run'] #prompt {
    edges, clear of the middle where the shots are. */
 #rush p {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 6% + 10px);
+  top: calc(env(safe-area-inset-top) + 92px);
   left: 0;
   right: 0;
   color: var(--accent);
@@ -509,7 +509,7 @@ body[data-place='run'] #prompt {
 }
 #rushLeft {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 6%);
+  top: calc(env(safe-area-inset-top) + 124px);
   left: calc(50% - 100px);
   width: 200px;
   height: 4px;
