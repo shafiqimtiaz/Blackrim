@@ -7,7 +7,21 @@ type Bullet = {
   pierce: boolean; life: number
   /** How hard it shoves what it hits, before that enemy's mass. */
   push: number
+  /** How many more enemies it flies on to after the first. */
+  bounces: number
+  /** Cells of width and of length gained per cell of travel. A longer one also hits harder, in proportion. */
+  widen: number; swell: number
+  /** It goes on through enemies lighter than this. */
+  through: number
+  /** Radians per cell of travel it turns back across the side it was thrown to. */
+  bend: number
+  /** Cells it swings to each side of its line, and the radians of that swing per cell of travel. */
+  weave: number; weaveRate: number
+  /** Height of its arc in cells. A lobbed one hits nothing until it lands. */
+  lob: number
 }
+// What an ordinary straight shot does none of.
+const flat = { bounces: 0, widen: 0, swell: 0, through: 0, bend: 0, weave: 0, weaveRate: 0, lob: 0 }
 type Crowd = {
   behaviour: Behaviour; width: number; length: number; hits: number; points: number; speed: [number, number]
   pack: [number, number]; spacing: number; mass: number; fromWave: number; weight: number; worlds: WorldKind[]
@@ -39,13 +53,25 @@ export const tuning = {
   },
   // Speeds are "x", "every" is cells travelled between shots. The gun was measured, the rest is by feel.
   bullets: {
-    gun: { width: 0.09, length: 0.24, speedX: 3.9, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.35 },
-    homing: { width: 0.11, length: 0.18, speedX: 3, damage: 1, turn: 3.2, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.3 },
-    rocket: { width: 0.2, length: 0.42, speedX: 2, damage: 4, turn: 0, splash: 0.6, freeze: 0, pierce: false, life: 3, push: 1.6 },
-    ice: { width: 0.13, length: 0.2, speedX: 3.4, damage: 1, turn: 0, splash: 0, freeze: 2, pierce: false, life: 2, push: 0.2 },
-    beam: { width: 0.07, length: 0.9, speedX: 7, damage: 2, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1, push: 0 },
-    missile: { width: 0.12, length: 0.3, speedX: 2.4, damage: 2, turn: 2.4, splash: 0.5, freeze: 0, pierce: false, life: 3, push: 1 },
-    mine: { width: 0.24, length: 0.24, speedX: 1.1, damage: 4, turn: 8, splash: 0.7, freeze: 0, pierce: false, life: 7, push: 1.6 },
+    gun: { ...flat, width: 0.09, length: 0.24, speedX: 3.9, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.35 },
+    homing: { ...flat, width: 0.11, length: 0.18, speedX: 3, damage: 1, turn: 3.2, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.3 },
+    rocket: { ...flat, width: 0.2, length: 0.42, speedX: 2, damage: 4, turn: 0, splash: 0.6, freeze: 0, pierce: false, life: 3, push: 1.6 },
+    ice: { ...flat, width: 0.13, length: 0.2, speedX: 3.4, damage: 1, turn: 0, splash: 0, freeze: 2, pierce: false, life: 2, push: 0.2 },
+    beam: { ...flat, width: 0.07, length: 0.9, speedX: 7, damage: 2, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1, push: 0 },
+    missile: { ...flat, width: 0.12, length: 0.3, speedX: 2.4, damage: 2, turn: 2.4, splash: 0.5, freeze: 0, pierce: false, life: 3, push: 1 },
+    mine: { ...flat, width: 0.24, length: 0.24, speedX: 1.1, damage: 4, turn: 8, splash: 0.7, freeze: 0, pierce: false, life: 7, push: 1.6 },
+    // The characters' own, see arsenal.ts.
+    disc: { ...flat, width: 0.2, length: 0.2, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2, push: 0.5, bounces: 3 },
+    chime: { ...flat, width: 0.08, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 0.5, push: 0.3 },
+    card: { ...flat, width: 0.14, length: 0.3, speedX: 3.2, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.3, push: 0.3 },
+    slash: { ...flat, width: 0.8, length: 0.3, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.45, push: 2.4, widen: 1.2 },
+    marble: { ...flat, width: 0.22, length: 0.22, speedX: 1.7, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2.4, push: 1.8, widen: 0.2, swell: 0.2, through: 2.5 },
+    string: { ...flat, width: 0.2, length: 2.2, speedX: 0, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.22, push: 0.3 },
+    cannonball: { ...flat, width: 0.24, length: 0.22, speedX: 3, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.2, push: 0.6 },
+    pincer: { ...flat, width: 0.13, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1, push: 0.4, bend: 1.6 },
+    torpedo: { ...flat, width: 0.14, length: 0.18, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.5, push: 0.3, weave: 0.3, weaveRate: 7 },
+    drumbeat: { ...flat, width: 0.5, length: 0.24, speedX: 2.4, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1.1, push: 2.2, widen: 1.6 },
+    bomb: { ...flat, width: 0.22, length: 0.22, speedX: 2.2, damage: 1, turn: 0, splash: 0.55, freeze: 0, pierce: false, life: 1, push: 1.2, lob: 0.7 },
   } satisfies Record<string, Bullet>,
   bulletRange: 4.5,
   // Prices from the start area, 20 to 50 by strength.
@@ -67,21 +93,21 @@ export const tuning = {
   // The robot keeps the size and gun the game was tuned with.
   characters: {
     robot: { name: 'Tin Robot', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
-    top: { name: 'Spinning Top', attack: 'Ricochet discs', width: 0.5, length: 0.52, every: 0.45 },
+    top: { name: 'Spinning Top', attack: 'Ricochet discs', width: 0.5, length: 0.52, every: 0.75 },
     globe: { name: 'Snow Globe', attack: 'Ice shards', width: 0.3, length: 0.42, every: 0.4 },
-    alarm: { name: 'Alarm Clock', attack: 'Rings all round', width: 0.34, length: 0.4, every: 0.7 },
-    dealer: { name: 'Card Dealer', attack: 'Fan of cards', width: 0.4, length: 0.5, every: 0.5 },
-    knight: { name: 'Tin Knight', attack: 'Sword sweep', width: 0.5, length: 0.66, every: 0.5 },
-    marbler: { name: 'Marble Cart', attack: 'Growing marble', width: 0.62, length: 0.78, every: 1 },
+    alarm: { name: 'Alarm Clock', attack: 'Rings all round', width: 0.34, length: 0.4, every: 0.8 },
+    dealer: { name: 'Card Dealer', attack: 'Fan of cards', width: 0.4, length: 0.5, every: 0.95 },
+    knight: { name: 'Tin Knight', attack: 'Sword sweep', width: 0.5, length: 0.66, every: 0.7 },
+    marbler: { name: 'Marble Cart', attack: 'Growing marble', width: 0.62, length: 0.78, every: 0.85 },
     torch: { name: 'Torch', attack: 'Piercing beam', width: 0.34, length: 0.74, every: 0.8 },
-    magnet: { name: 'Magnet', attack: 'Seeking bolts', width: 0.48, length: 0.48, every: 0.35 },
+    magnet: { name: 'Magnet', attack: 'Seeking bolts', width: 0.48, length: 0.48, every: 0.32 },
     grabber: { name: 'Grabber', attack: 'Closing pincers', width: 0.62, length: 0.36, every: 0.4 },
-    yoyo: { name: 'Yo-yo', attack: 'String strike', width: 0.3, length: 0.72, every: 0.35 },
-    galleon: { name: 'Tin Galleon', attack: 'Broadsides', width: 0.42, length: 0.76, every: 0.35 },
-    submarine: { name: 'Submarine', attack: 'Twin torpedoes', width: 0.44, length: 0.8, every: 0.35 },
-    drummer: { name: 'Drummer', attack: 'Drum wave', width: 0.44, length: 0.74, every: 1.2 },
-    biplane: { name: 'Biplane', attack: 'Lobbed bombs', width: 0.8, length: 0.4, every: 0.6 },
-    starship: { name: 'Starship', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.4 },
+    yoyo: { name: 'Yo-yo', attack: 'String strike', width: 0.3, length: 0.72, every: 0.45 },
+    galleon: { name: 'Tin Galleon', attack: 'Broadsides', width: 0.42, length: 0.76, every: 0.45 },
+    submarine: { name: 'Submarine', attack: 'Twin torpedoes', width: 0.44, length: 0.8, every: 0.4 },
+    drummer: { name: 'Drummer', attack: 'Drum wave', width: 0.44, length: 0.74, every: 1.5 },
+    biplane: { name: 'Biplane', attack: 'Lobbed bombs', width: 0.8, length: 0.4, every: 1.2 },
+    starship: { name: 'Starship', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.6 },
   } satisfies Record<string, Character>,
   pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel

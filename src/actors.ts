@@ -9,7 +9,7 @@ import { bossModels } from './models/bosses.ts'
 import { characterModels } from './models/characters.ts'
 import { crowdModels } from './models/crowd.ts'
 import {
-  bulletModel, guardModel, helperModel, padModels, pickupModels, shotModel, type StandingPad, stands,
+  bulletModel, guardModel, helperModel, padModels, pickupModels, poseBullet, shotModel, type StandingPad, stands,
 } from './models/items.ts'
 import type { Model } from './models/model.ts'
 import { obstacleModels } from './models/props.ts'
@@ -188,7 +188,7 @@ export class Actors {
       put(this.obstacles[obstacle.kind], obstacle.tint > 0 ? struck : plain)
     })
     each(world.bullets, (bullet) => {
-      this.stand(bullet, 0.22, bullet.dx, bullet.dz)
+      poseBullet(this.stand(bullet, 0.22, bullet.dx, bullet.dz), bullet)
       put(this.bullets[bullet.kind])
     })
     each(world.shots, (shot) => {
