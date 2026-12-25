@@ -186,12 +186,12 @@ export const tuning = {
   // Every boss hunts the player. Hits, sizes and turns are by feel.
   // Each world has one. What they do is in bosses.ts.
   bosses: {
-    jackbox: { name: 'Old Jack', width: 1.3, length: 1.3, hits: 32, points: 60, speedX: 1.1, turn: 0.9, world: 'bedroom' },
-    express: { name: 'The Runaway', width: 1, length: 1.7, hits: 34, points: 70, speedX: 1.9, turn: 1.2, world: 'kitchen' },
-    steamboat: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 36, points: 80, speedX: 0.55, turn: 0.7, world: 'bathroom' },
-    carousel: { name: 'The Carousel', width: 1.6, length: 1.6, hits: 55, points: 90, speedX: 0.45, turn: 0.5, world: 'garden' },
-    nutcracker: { name: 'The Old General', width: 1.1, length: 1.2, hits: 34, points: 100, speedX: 1.3, turn: 0.75, world: 'attic' },
-    clock: { name: 'The Second Hand', width: 1.4, length: 1.3, hits: 42, points: 100, speedX: 0.8, turn: 0.9, world: 'workshop' },
+    jackbox: { name: 'Old Jack', width: 1.3, length: 1.3, hits: 40, points: 60, speedX: 1.1, turn: 0.9, world: 'bedroom' },
+    express: { name: 'The Runaway', width: 1, length: 1.7, hits: 46, points: 70, speedX: 1.9, turn: 1.2, world: 'kitchen' },
+    steamboat: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 48, points: 80, speedX: 0.55, turn: 0.7, world: 'bathroom' },
+    carousel: { name: 'The Carousel', width: 1.6, length: 1.6, hits: 64, points: 90, speedX: 0.45, turn: 0.5, world: 'garden' },
+    nutcracker: { name: 'The Old General', width: 1.1, length: 1.2, hits: 48, points: 100, speedX: 1.3, turn: 0.75, world: 'attic' },
+    clock: { name: 'The Second Hand', width: 1.4, length: 1.3, hits: 52, points: 100, speedX: 0.8, turn: 0.9, world: 'workshop' },
   } satisfies Record<string, { name: string; width: number; length: number; hits: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
     firstAtScore: 500,
@@ -200,6 +200,30 @@ export const tuning = {
     returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
     coins: 10,
+    attackWithin: 2.8, // by feel: no attack starts from off the screen
+    laterRest: 0.7, // by feel: from the second round of the rooms they rest this much less
+  },
+  // What each boss does, in cells of travel. Shot speeds are "x". All by feel.
+  attacks: {
+    jackbox: {
+      interval: 0.8, windup: 1.6, shuffle: 0.5, leap: 1.3, height: 1, ring: 22, gaps: { aside: 0.6, width: 1 },
+      speed: 1, rest: 2.8,
+    },
+    express: {
+      trot: 0.3, windup: 1, lock: 0.6, past: 1.6, brake: 0.4, rest: 2.6, shortRest: 0.5, coals: 4, coalSpeed: 1, gap: 0.8,
+    },
+    steamboat: { interval: 1.2, windup: 0.8, strike: 2.4, every: 0.2, spin: 1.5, arms: 2, speed: 1, rest: 2 },
+    carousel: {
+      interval: 1.5, near: 1.9, spinUp: 1.3, rings: 3, apart: 0.8, ring: 24, gaps: { aside: 0.6, width: 1, drift: 0.2 },
+      speed: 1.1, reach: 0.9, arc: 2.2, sweep: 0.9, every: 0.12, rest: 2.2,
+    },
+    nutcracker: {
+      interval: 2.2, radius: 2, across: 1.1, circling: 0.9, swing: 1.7, windup: 0.8, lock: 0.6, dash: 1.4, past: 1.2,
+      rest: 1.8, call: 1, teeth: 3,
+    },
+    clock: {
+      tick: 0.5, step: 0.16, near: 1.8, interval: 1.5, windup: 1, strikes: 3, shots: 3, gap: 0.3, speed: 1.6, rest: 2,
+    },
   },
   // What each kind does, by feel. Travel is the world's clock in cells, "x" a multiple of its own speed.
   moves: {

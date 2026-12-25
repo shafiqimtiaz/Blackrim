@@ -1,7 +1,7 @@
 import {
   Arsenal, type Bullet, type BulletKind, bulletSize, moveBullet, ricochet, type WeaponKind, weaponKinds,
 } from './arsenal.ts'
-import type { BossKind } from './bosses.ts'
+import { type BossKind, leapHeight } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { Pool } from './pool.ts'
@@ -297,7 +297,7 @@ export class World {
       return gap < 0
     }
     return (
-      this.enemies.some((enemy) => nears(enemy, enemyStats[enemy.kind])) ||
+      this.enemies.some((enemy) => leapHeight(enemy) < 0.3 && nears(enemy, enemyStats[enemy.kind])) ||
       this.shots.some((shot) => nears(shot, tuning.shot))
     )
   }
