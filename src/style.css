@@ -514,6 +514,25 @@ body[data-place='run'] #prompt {
   border: 1.5px solid var(--accent);
   border-radius: 50%;
 }
+/* While the end plays again, only the score and the ways on. */
+#replay,
+.replaying :is(#newBest, #finalHard, #stats, #goals, #share, #rewindWhy) {
+  display: none;
+}
+.replaying #replay {
+  display: block;
+  color: var(--accent);
+  font: 600 22px/1.2 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.replaying #result {
+  padding-top: calc(var(--top) + 8px);
+  background: linear-gradient(rgba(7, 7, 12, 0.7), transparent);
+}
+.replaying #finalScore {
+  font-size: 56px;
+}
 #ways {
   gap: 8px;
   padding: 56px 24px calc(env(safe-area-inset-bottom) + 20px);

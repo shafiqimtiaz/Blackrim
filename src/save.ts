@@ -71,10 +71,11 @@ export function rewindRefusal(save: Save, world: World): string {
   return save.coins < price ? `Needs ${price} coins, you have ${save.coins}` : ''
 }
 
-export function rewind(save: Save, world: World) {
-  if (!world.death || rewindRefusal(save, world)) return
+/** Pays for a rewind. False if there can't be one. */
+export function payRewind(save: Save, world: World) {
+  if (!world.death || rewindRefusal(save, world)) return false
   save.coins -= tuning.revive.price
-  world.revive()
+  return true
 }
 
 export const load = () => read(localStorage.getItem(KEY))

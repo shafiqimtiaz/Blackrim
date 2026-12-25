@@ -2,17 +2,17 @@ import { appName } from '../capacitor.config.json'
 import { moodOf, SoundEngine } from './audio.ts'
 import { enemyStats } from './enemies.ts'
 import { Fingers } from './fingers.ts'
+import { Flight } from './flight.ts'
 import { GameOver } from './gameover.ts'
 import { countTowards } from './goals.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
-import { Lobby } from './lobby.ts'
 import { enemyColor, palette } from './palette.ts'
-import { collectCoin, load, record, rewind, store } from './save.ts'
+import { collectCoin, load, payRewind, record, store } from './save.ts'
 import { share } from './share.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
-import { type GameEvent, World } from './world.ts'
+import type { GameEvent } from './world.ts'
 
 document.title = appName
 const save = load()
@@ -26,9 +26,8 @@ mute.addEventListener('click', () => {
   showMute()
 })
 
-const newWorld = () => new World(Math.random, new Lobby(save))
-let world = newWorld()
-const view = new View(element('game') as HTMLCanvasElement, world)
+let flight = new Flight(save)
+const view = new View(element('game') as HTMLCanvasElement, flight.world)
 const hud = new Hud(save, view)
 
 const resize = () => view.resize(innerWidth, innerHeight)
@@ -41,19 +40,21 @@ let newBest = false
 
 const steer = () => {
   const { x, y } = fingers.slide()
-  if (x || y) world.drag(x / view.cellPixels, y / view.cellPixels)
+  const { cellPixels } = view
+  if (x || y) flight.do((world) => world.drag(x / cellPixels, y / cellPixels))
 }
 addEventListener('pointerdown', (event) => {
   sound.unlock()
   // A press on a button is neither a drag nor a tap.
   if ((event.target as Element).closest('button')) return
+  if (flight.replaying && deadFor > tuning.restartDelaySeconds) flight.skip()
   fingers.press(event.pointerId, event.clientX, event.clientY, event.timeStamp)
 })
 addEventListener('pointermove', (event) => fingers.move(event.pointerId, event.clientX, event.clientY))
 const lift = (event: PointerEvent) => {
   // What it slid since the last frame still counts.
   steer()
-  if (fingers.lift(event.pointerId, event.timeStamp) && event.type === 'pointerup') world.stopTime()
+  if (fingers.lift(event.pointerId, event.timeStamp) && event.type === 'pointerup') flight.do((world) => world.stopTime())
 }
 addEventListener('pointerup', lift)
 addEventListener('pointercancel', lift)
@@ -65,35 +66,38 @@ document.addEventListener('visibilitychange', () => {
 
 const gameOver = new GameOver({
   rewind() {
-    rewind(save, world)
+    if (!payRewind(save, flight.world)) return
+    flight.revive()
     store(save)
     deadFor = 0
   },
-  share: async () => share(await view.snapshot(), world.score, tuning.characters[world.character].name),
+  share: async () => share(await view.snapshot(), flight.world.score, tuning.characters[flight.world.character].name),
   again() {
-    world = newWorld()
+    flight = new Flight(save)
     deadFor = 0
     newBest = false
     hud.reset()
   },
 })
 
+/** What a thing was worth, where it happened. */
+function popUp(event: GameEvent) {
+  // The small fry only count up in the corner.
+  if (event.type === 'kill' && enemyStats[event.kind].points >= 4) {
+    hud.popUp(event, `+${event.points}`, `#${enemyColor(event.kind).toString(16).padStart(6, '0')}`)
+  }
+  if (event.type === 'close') hud.popUp(event, `+${event.points}`, `#${palette.accent.toString(16)}`)
+}
+
 /** What the page itself says and saves. The view and the sound answer the same events on their own. */
 function handle(event: GameEvent) {
+  const { world } = flight
+  popUp(event)
   for (const { text, reward } of countTowards(save, event)) {
     hud.announce(text, `Goal reached, +${reward} coins`)
     store(save)
   }
   switch (event.type) {
-    case 'kill':
-      // The small fry only count up in the corner.
-      if (enemyStats[event.kind].points >= 4) {
-        hud.popUp(event, `+${event.points}`, `#${enemyColor(event.kind).toString(16).padStart(6, '0')}`)
-      }
-      break
-    case 'close':
-      hud.popUp(event, `+${event.points}`, `#${palette.accent.toString(16)}`)
-      break
     case 'boss':
       hud.announce(tuning.bosses[event.boss].name, 'is coming for you')
       break
@@ -159,22 +163,30 @@ function frame(now: number) {
   previous = now
   if (seconds > 0) {
     steer()
-    world.update(seconds)
+    const { world } = flight
     if (world.death) deadFor += seconds
+    flight.do((world) => world.update(seconds))
     world.events.forEach(handle)
-    view.show(world.events, world)
-    sound.play(world.events)
     buzz(world.events)
-    sound.setMood(moodOf(world))
-    world.events.length = 0
-    view.render(world, now / 1000, seconds)
+    // The crash as it happened, then the end of the run once more. That is where the picture stays.
+    const again = deadFor > tuning.restartDelaySeconds
+    if (again && flight.replaying) {
+      flight.play(seconds)
+      flight.past.events.forEach(popUp)
+    }
+    const shown = again ? flight.past : world
+    view.show(shown.events, shown)
+    sound.play(shown.events)
+    sound.setMood(moodOf(shown))
+    shown.events = []
+    view.render(shown, now / 1000, seconds)
     hud.update(world)
-    gameOver.update(world, save, deadFor, newBest)
+    gameOver.update(world, save, deadFor, newBest, flight.replaying)
   }
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
 
 if (import.meta.env.DEV) {
-  Object.defineProperties(window, { world: { get: () => world }, view: { value: view }, save: { value: save } })
+  Object.defineProperties(window, { flight: { get: () => flight }, world: { get: () => flight.world }, view: { value: view }, save: { value: save } })
 }

@@ -58,6 +58,9 @@ The hole used to be a wall you left behind. Now it is the dare.
 - **Each region ends with its boss**, 40 cells in. The next one begins where the boss falls, so no boss is ever skipped.
   A boss has the hits of its region, whatever the wave.
 - **The collapse.** After the last boss the hole speeds up until it has you, whoever you are: about 30 s at most. No rewind there.
+- **The replay.** A lost run ends by showing its last 10 seconds again with every pause cut out, so what took a minute of
+  thought looks like one move. Nothing is filmed: a second world on the same seed follows some cells behind the first and
+  goes through the same acts (`flight.ts`). Every change to a world goes through `flight.do`. A tap skips it.
 - **The end tells the truth**: how many hits the boss had left, or how long you lasted.
 
 ## Fewer, but harder
@@ -154,7 +157,7 @@ dim and slow, so nothing down there is taken for a threat.
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `lobby.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
@@ -175,4 +178,5 @@ Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glow
 - The world pushes a `GameEvent` for anything worth showing or hearing. `view.show`, `sound.play`, `buzz` and `main.ts`
   each answer the same list. `break` carries the body kind, its heading and the push, for the pieces.
 - `sound.setMood` gets a `Mood` every frame.
+- Rules take chance only from `world.random`, never from `Math.random` or the time of day, or the replay goes astray.
 - Clocks: `world.travel` is the world's time. `world.stride` is the player's own, and also runs during a Full Stop.
