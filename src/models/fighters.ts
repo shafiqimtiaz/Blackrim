@@ -1,6 +1,6 @@
 import { palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, ball, band, hull, pair, part, plate, triangles } from '../shape.ts'
+import { assemble, ball, band, hull, pair, part, plate, splinter, triangles } from '../shape.ts'
 import type { Light, Model } from './model.ts'
 
 const { white, silver, glass, accent, ice } = palette
@@ -33,11 +33,6 @@ function blade(path: Knot[], thickness: number) {
 
 const sided = (side: number, path: Knot[]): Knot[] => path.map(([x, z, width, y]) => [side * x, z, width, y])
 
-/** A long four-sided splinter from tail to nose: canopies, muzzles, seams. */
-const sliver = (tail: number, middle: number, nose: number, width: number, up: number, x = 0, y = 0) => hull([
-  { z: tail, width: 0, up: 0, x, y }, { z: middle, width, up, x, y }, { z: nose, width: 0, up: 0, x, y },
-])
-
 const engine = (z: number, size = 0.55, x = 0): Light => ({ at: [x, 0, z], size, color: accent })
 
 const needle = (): Model => ({
@@ -51,8 +46,8 @@ const needle = (): Model => ({
     ...pair((s) => part(blade(sided(s, [[0.045, 0.13, 0, 0.012], [0.2, -0.05, 0.022, 0.012], [0.42, -0.31, 0]]), 0.01), white, {}, 0.45)),
     ...pair((s) => part(plate([[s * 0.04, -0.04], [s * 0.13, -0.37], [s * 0.04, -0.2]], 0.03).translate(0, 0.04, 0), accent,
       { joint: [s * 0.04, 0.04, -0.04], turn: [0, s * 0.1, 0] }, 0.5)),
-    part(sliver(-0.12, 0.02, 0.15, 0.06, 0.035, 0, 0.07), glass),
-    part(sliver(0.3, 0.42, 0.56, 0.022, 0.014), shot, {}, 1.2),
+    part(splinter(-0.12, 0.02, 0.15, 0.06, 0.035, 0, 0.07), glass),
+    part(splinter(0.3, 0.42, 0.56, 0.022, 0.014), shot, {}, 1.2),
   ]),
   gait: 'glide',
   lights: [engine(-0.3, 0.6)],
@@ -69,9 +64,9 @@ const frost = (): Model => ({
       { joint: [s * 0.04, 0, 0.08], turn: [0, s * 0.09, 0] }, 0.12)),
     ...pair((s) => part(blade(sided(s, [[0.02, -0.03, 0], [0.09, -0.16, 0.08], [0.2, -0.5, 0]]), 0.045), ice,
       { joint: [s * 0.03, 0, -0.03], turn: [0, s * 0.12, 0], phase: 0.25 }, 0.22)),
-    ...pair((s) => part(sliver(0.08, 0.17, 0.4, 0.05, 0.03, s * 0.11), ice, {}, 0.45)),
+    ...pair((s) => part(splinter(0.08, 0.17, 0.4, 0.05, 0.03, s * 0.11), ice, {}, 0.45)),
     ...pair((s) => part(plate([[s * 0.02, -0.1], [s * 0.07, -0.28], [s * 0.02, -0.22]], 0.02).translate(0, 0.04, 0), accent, {}, 0.6)),
-    part(sliver(-0.08, 0.04, 0.2, 0.055, 0.03, 0, 0.075), glass),
+    part(splinter(-0.08, 0.04, 0.2, 0.055, 0.03, 0, 0.075), glass),
   ]),
   gait: 'glide',
   lights: [engine(-0.3, 0.45), { at: [0, 0.02, 0], size: 0.7, color: 0x3f7f9f }],
@@ -98,7 +93,7 @@ const fantail = (): Model => ({
       { z: -0.22, width: 0, up: 0 },
     ]), white, {}, 0.12),
     ...pair((s) => part(plate([[s * 0.04, 0.2], [s * 0.2, 0.03], [s * 0.05, 0.05]], 0.025), silver, {}, 0.08)),
-    part(sliver(-0.06, 0.08, 0.26, 0.075, 0.04, 0, 0.075), glass),
+    part(splinter(-0.06, 0.08, 0.26, 0.075, 0.04, 0, 0.075), glass),
   ]),
   gait: 'glide',
   lights: [engine(-0.27, 0.32)],
@@ -125,7 +120,7 @@ const scythe = (): Model => ({
     ]), silver, {}, 0.1),
     ...pair((s) => part(plate([[s * 0.05, -0.22], [s * 0.16, -0.49], [s * 0.04, -0.35]], 0.025), accent,
       { joint: [s * 0.05, 0, -0.22], turn: [0, s * 0.14, 0] }, 0.55)),
-    part(sliver(-0.12, 0.04, 0.22, 0.065, 0.04, 0, 0.095), glass),
+    part(splinter(-0.12, 0.04, 0.22, 0.065, 0.04, 0, 0.095), glass),
   ]),
   gait: 'glide',
   lights: [engine(-0.4, 0.5)],
@@ -137,11 +132,11 @@ const lance = (): Model => ({
     ...pair((s) => part(blade(sided(s, [[0.05, -0.34, 0.07], [0.085, -0.08, 0.13], [0.06, 0.34, 0.07], [0.022, 0.74, 0]]), 0.09), white, {}, 0.12)),
     part(blade([[0, -0.2, 0, 0.012], [0, 0, 0.045, 0.012], [0, 0.44, 0.03, 0.012], [0, 0.64, 0, 0.012]], 0.03), accent, {}, 1.5),
     // The charge runs up and down the slot.
-    part(sliver(0.04, 0.12, 0.24, 0.05, 0.035, 0, 0.025), shot, { slide: [0, 0, 0.2], rate: 0.8 }, 1.4),
+    part(splinter(0.04, 0.12, 0.24, 0.05, 0.035, 0, 0.025), shot, { slide: [0, 0, 0.2], rate: 0.8 }, 1.4),
     part(hull([
       { z: -0.02, width: 0, up: 0 }, { z: -0.24, width: 0.17, up: 0.08 }, { z: -0.46, width: 0.08, up: 0.045 },
     ]), silver, {}, 0.08),
-    part(sliver(-0.34, -0.22, -0.07, 0.065, 0.035, 0, 0.075), glass),
+    part(splinter(-0.34, -0.22, -0.07, 0.065, 0.035, 0, 0.075), glass),
     ...pair((s) => part(plate([[s * 0.11, 0.06], [s * 0.22, -0.13], [s * 0.11, -0.07]], 0.02), silver, {}, 0.1)),
     ...pair((s) => part(plate([[s * 0.04, -0.32], [s * 0.14, -0.55], [s * 0.04, -0.46]], 0.025), accent, {}, 0.55)),
   ]),
@@ -154,12 +149,12 @@ const seeker = (): Model => ({
   geometry: assemble([
     part(hull([{ z: 0.66, width: 0, up: 0 }, { z: 0.14, width: 0.13, up: 0.065 }, { z: -0.02, width: 0.1, up: 0.05 }]), white, {}, 0.13),
     ...pair((s) => part(blade(sided(s, [[0.05, 0.03, 0.15], [0.22, -0.12, 0.1], [0.42, -0.26, 0.055], [0.58, -0.38, 0]]), 0.07), white, {}, 0.1)),
-    ...pair((s) => part(sliver(-0.3, -0.2, 0.06, 0.06, 0.035, s * 0.38, 0.03), accent,
+    ...pair((s) => part(splinter(-0.3, -0.2, 0.06, 0.06, 0.035, s * 0.38, 0.03), accent,
       { joint: [s * 0.38, 0, -0.2], turn: [0, s * 0.16, 0] }, 0.8)),
     part(hull([{ z: 0.2, width: 0, up: 0 }, { z: -0.03, width: 0.26, up: 0.05 }, { z: -0.28, width: 0, up: 0 }]), silver, {}, 0.08),
     part(band(0.128, 0.018, 24).translate(0, 0.055, -0.02), silver, {}, 0.3),
     part(ball(0.11, 5).scale(1, 0.7, 1).translate(0, 0.05, -0.02), glass),
-    part(sliver(-0.095, -0.015, 0.08, 0.05, 0.03, 0, 0.125), accent, {}, 1.6),
+    part(splinter(-0.095, -0.015, 0.08, 0.05, 0.03, 0, 0.125), accent, {}, 1.6),
   ]),
   gait: 'glide',
   lights: [engine(-0.3, 0.5), { at: [0, 0.14, -0.015], size: 0.36, color: accent }],
@@ -174,13 +169,13 @@ const helix = (): Model => ({
       { z: -0.44, width: 0.05, up: 0.03, x: s * 0.18 },
     ]), white, {}, 0.12)),
     ...pair((s) => part(plate([[s * 0.22, -0.12], [s * 0.36, -0.48], [s * 0.21, -0.34]], 0.025), accent, {}, 0.55)),
-    ...pair((s) => part(sliver(-0.02, 0.14, 0.34, 0.055, 0.03, s * 0.185, 0.065), glass)),
+    ...pair((s) => part(splinter(-0.02, 0.14, 0.34, 0.055, 0.03, s * 0.185, 0.065), glass)),
     // The torpedoes' mouths.
-    ...pair((s) => part(sliver(0.44, 0.53, 0.66, 0.035, 0.022, s * 0.17), accent, {}, 1.4)),
+    ...pair((s) => part(splinter(0.44, 0.53, 0.66, 0.035, 0.022, s * 0.17), accent, {}, 1.4)),
     ...[0.12, -0.2].flatMap((z) => pair((s) => part(
       blade([[-0.22, z - s * 0.07, 0.02, 0.085], [0, z, 0.036, 0.085], [0.22, z + s * 0.07, 0.02, 0.085]], 0.02), silver,
       { joint: [0, 0, z], turn: [0, s * 0.28, 0], phase: z > 0 ? 0 : 0.5 }, 0.35))),
-    ...[0.12, -0.2].map((z) => part(sliver(z - 0.05, z, z + 0.05, 0.07, 0.04, 0, 0.09), accent, {}, 0.9)),
+    ...[0.12, -0.2].map((z) => part(splinter(z - 0.05, z, z + 0.05, 0.07, 0.04, 0, 0.09), accent, {}, 0.9)),
   ]),
   gait: 'glide',
   lights: [engine(-0.47, 0.38, -0.18), engine(-0.47, 0.38, 0.18)],
@@ -200,12 +195,12 @@ const trident = (): Model => ({
           0.065), silver, flex, 0.1),
         // The barbs turn each prong into a spear head.
         part(plate([[s * 0.33, 0.33], [s * 0.45, 0.12], [s * 0.34, 0.22]], 0.02), white, flex, 0.2),
-        part(sliver(0.36, 0.45, 0.6, 0.032, 0.025, s * 0.315, 0.015), accent, flex, 1.4),
+        part(splinter(0.36, 0.45, 0.6, 0.032, 0.025, s * 0.315, 0.015), accent, flex, 1.4),
       ]
     }).flat(),
-    part(sliver(0.46, 0.57, 0.71, 0.03, 0.022, 0, 0.012), accent, {}, 1.4),
+    part(splinter(0.46, 0.57, 0.71, 0.03, 0.022, 0, 0.012), accent, {}, 1.4),
     ...pair((s) => part(plate([[s * 0.03, -0.3], [s * 0.2, -0.6], [s * 0.03, -0.48]], 0.025), accent, {}, 0.55)),
-    part(sliver(-0.24, -0.08, 0.14, 0.07, 0.04, 0, 0.08), glass),
+    part(splinter(-0.24, -0.08, 0.14, 0.07, 0.04, 0, 0.08), glass),
   ]),
   gait: 'glide',
   lights: [engine(-0.58, 0.5)],
@@ -224,13 +219,13 @@ const mortar = (): Model => ({
       part(ball(0.12, 5).translate(s * 0.25, 0.04, 0.08), accent, {}, 0.45),
       part(blade([-1.4, -0.7, 0, 0.7, 1.4].map((a): Knot =>
         [s * 0.25, 0.08 + Math.sin(a) * 0.125, 0.035, 0.04 + Math.cos(a) * 0.125]), 0.02), white, {}, 0.3),
-      part(sliver(0.16, 0.22, 0.32, 0.045, 0.028, s * 0.25, 0.05), white, {}, 0.5),
+      part(splinter(0.16, 0.22, 0.32, 0.045, 0.028, s * 0.25, 0.05), white, {}, 0.5),
     ]).flat(),
     part(hull([
       { z: 0.38, width: 0, up: 0 }, { z: 0.02, width: 0.14, up: 0.095, down: 0.04 }, { z: -0.18, width: 0.12, up: 0.07 },
       { z: -0.3, width: 0.07, up: 0.035 },
     ]), white, {}, 0.12),
-    part(sliver(-0.1, 0.04, 0.2, 0.07, 0.04, 0, 0.085), glass),
+    part(splinter(-0.1, 0.04, 0.2, 0.07, 0.04, 0, 0.085), glass),
     ...pair((s) => part(plate([[s * 0.04, -0.14], [s * 0.15, -0.38], [s * 0.04, -0.27]], 0.025).translate(0, 0.035, 0), accent, {}, 0.55)),
   ]),
   gait: 'glide',

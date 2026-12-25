@@ -1,14 +1,14 @@
 import type { BufferGeometry } from 'three'
 import { palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, ball, band, hull, pair, part, plate, type Spot } from '../shape.ts'
+import { assemble, ball, band, hull, pair, part, plate, splinter, type Spot } from '../shape.ts'
 import type { Model } from './model.ts'
 
 // The strange, powerful ships, each built round a machine. Same fleet as the Needle.
 const { white, silver, glass, accent, needle: spark, rim, flame } = palette
 
 const canopy = (z: number, y: number, long = 0.14, width = 0.06) =>
-  part(hull([{ z: z + long, width: 0, up: 0, y }, { z, width, up: 0.035, y }, { z: z - long, width: 0, up: 0, y }]), glass)
+  part(splinter(z - long, z, z + long, width, 0.035, 0, y), glass)
 
 /** A sharp spar from one spot to another: rays, struts, barrels. `waist` is how far along it is widest. */
 function spar([x, z]: Spot, [toX, toZ]: Spot, width: number, waist = 0.3, y = 0): BufferGeometry {

@@ -2,15 +2,11 @@ import type { BufferGeometry, Object3D } from 'three'
 import { type Bullet, type BulletKind, bulletSize } from '../arsenal.ts'
 import { behaviourColor, palette } from '../palette.ts'
 import type { Motion } from '../rig.ts'
-import { assemble, ball, gem, hull, part, plate, round, triangles } from '../shape.ts'
+import { assemble, ball, gem, hull, part, plate, round, splinter, triangles } from '../shape.ts'
 import { tuning } from '../tuning.ts'
 import type { Light, Model } from './model.ts'
 
 const { needle: cream, white, accent, ice, rim, iron } = palette
-
-/** A splinter from tail to nose, widest at `mid`. */
-export const splinter = (tail: number, mid: number, nose: number, width: number, x = 0, up = width / 2) =>
-  hull([{ z: tail, width: 0, up: 0, x }, { z: mid, width, up, x }, { z: nose, width: 0, up: 0, x }])
 
 /** A curved blade that runs through these points: across, along and how wide it is there. */
 const curve = (...points: [x: number, z: number, width: number][]) =>
@@ -71,7 +67,7 @@ const shapes: Record<BulletKind, Shapes> = {
         { z: l * 0.2, width: w * 0.6, up: w * 0.32 }, { z: l * 0.6, width: 0, up: 0 },
       ]), white, {}, 0.25),
       ...fins([[w * 0.2, 0], [w * 0.8, -l * 0.42], [w * 0.75, -l * 0.56], [w * 0.15, -l * 0.35]], accent, 0.5),
-      part(splinter(-l * 0.02, l * 0.07, l * 0.16, w * 0.62, 0, w * 0.36), accent, {}, 0.8),
+      part(splinter(-l * 0.02, l * 0.07, l * 0.16, w * 0.62, w * 0.36), accent, {}, 0.8),
       flame(-l * 0.38, w * 0.4, l * 0.55),
     ],
     lights: [halo(w * 2.2, accent, -l * 0.6)],
@@ -81,7 +77,7 @@ const shapes: Record<BulletKind, Shapes> = {
       part(splinter(-l * 0.6, -l * 0.05, l * 0.8, w * 0.6), ice, {}, 0.55),
       ...[1, -1].map((s) => part(curve([s * w * 0.15, -l * 0.1, 0], [s * w * 0.4, -l * 0.15, w * 0.25],
         [s * w * 0.75, -l * 0.65, 0]), ice, {}, 0.8)),
-      part(splinter(-l * 0.3, 0, l * 0.4, w * 0.2, 0, w * 0.45), white, {}, 1),
+      part(splinter(-l * 0.3, 0, l * 0.4, w * 0.2, w * 0.45), white, {}, 1),
     ],
     lights: [halo(w * 2.6, ice)],
   }),
@@ -89,7 +85,7 @@ const shapes: Record<BulletKind, Shapes> = {
   beam: (w, l) => ({
     parts: [
       part(splinter(-l * 0.65, l * 0.2, l * 0.6, w * 0.75), white, {}, 1.2),
-      part(splinter(-l * 0.7, -l * 0.05, l * 0.3, w * 1.4, 0, 0.004), accent, {}, 0.5),
+      part(splinter(-l * 0.7, -l * 0.05, l * 0.3, w * 1.4, 0.004), accent, {}, 0.5),
     ],
     lights: [halo(w * 4, accent, l * 0.2)],
   }),
@@ -227,7 +223,7 @@ const shapes: Record<BulletKind, Shapes> = {
         { z: -l * 0.45, width: w * 0.4, up: w * 0.2 }, { z: l * 0.05, width: w * 0.75, up: w * 0.38 },
         { z: l * 0.6, width: 0, up: 0 },
       ]), cream, {}, 0.45),
-      part(splinter(-l * 0.35, -l * 0.08, l * 0.2, w * 0.82, 0, w * 0.4), accent, {}, 0.6),
+      part(splinter(-l * 0.35, -l * 0.08, l * 0.2, w * 0.82, w * 0.4), accent, {}, 0.6),
       ...fins([[0.02, -l * 0.3], [w * 0.5, -l * 0.65], [w * 0.1, -l * 0.55]], accent, 0.8),
     ],
   }),

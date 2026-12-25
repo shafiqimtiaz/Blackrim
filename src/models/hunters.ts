@@ -1,6 +1,6 @@
 import { behaviourColor, palette } from '../palette.ts'
 import type { Motion } from '../rig.ts'
-import { assemble, hull, pair, part, plate, type Spot } from '../shape.ts'
+import { assemble, hull, pair, part, plate, splinter, type Spot } from '../shape.ts'
 import type { Model } from './model.ts'
 
 const { bone, iron, slate, night } = palette
@@ -22,10 +22,7 @@ const seam = (spots: Spot[], width: number, color: number, motion: Motion = {}, 
 
 /** A slit of an eye or a core: a small burning diamond. */
 const slit = (x: number, y: number, z: number, width: number, length: number, color: number, motion: Motion = {}) =>
-  part(hull([
-    { z: z - length / 2, width: 0, up: 0, x, y }, { z, width, up: width * 0.6, x, y },
-    { z: z + length / 2, width: 0, up: 0, x, y },
-  ]), color, motion, 0.7)
+  part(splinter(z - length / 2, z, z + length / 2, width, width * 0.6, x, y), color, motion, 0.7)
 
 /** An outline drawn for one side, put on side `s`. */
 const sided = (s: number, spots: Spot[]): Spot[] => spots.map(([x, z]) => [s * x, z])
