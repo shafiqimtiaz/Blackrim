@@ -45,6 +45,11 @@ vec3 rigged(vec3 at) {
 `
 function addRig(shader: WebGLProgramParametersWithUniforms) {
   shader.vertexShader = declare + shader.vertexShader
+    .replace('#include <color_vertex>', `#include <color_vertex>
+  #ifdef USE_INSTANCING_COLOR
+    // A tint below zero paints over the model's own colours and keeps only how bright they are.
+    if (instanceColor.r < 0.0) vColor.rgb = -instanceColor.rgb * max(max(color.r, color.g), color.b);
+  #endif`)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned(normal);')
     .replace('#include <begin_vertex>', 'vec3 transformed = rigged(position);\n  burns = glow;')
   shader.fragmentShader = 'varying float burns;\n' + shader.fragmentShader.replace(

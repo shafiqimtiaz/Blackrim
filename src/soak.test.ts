@@ -4,6 +4,7 @@ import { bulletKinds, weaponKinds } from './arsenal.ts'
 import { bossKinds } from './bosses.ts'
 import { crowdKinds } from './enemies.ts'
 import { characterKinds, type CharacterKind } from './lobby.ts'
+import { seeded } from './random.ts'
 import { tuning } from './tuning.ts'
 import { type Point, World } from './world.ts'
 import { worldKinds } from './worlds.ts'
@@ -24,17 +25,6 @@ const coverage = {
   worlds: new Set<string>(),
   events: new Set<string>(),
   bullets: new Set<string>(),
-}
-
-function seededRandom(seed: number) {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 function nearestThreat(world: World): Point | undefined {
@@ -131,7 +121,7 @@ function checkSecond(world: World, state: { score: number; fullFor: Record<strin
 
 /** Plays one run past every boss and into the collapse. */
 function play(kind: CharacterKind, seed: number) {
-  const random = seededRandom(seed)
+  const random = seeded(seed)
   const world = new World(random)
   world['die'] = () => {}
   world.character = kind

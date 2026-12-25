@@ -14,7 +14,8 @@ if (mode === 'gallery') {
 } else {
   await page.goto(stage.address)
   await page.waitForFunction(() => 'world' in window)
-  await page.evaluate(`(() => { ${script.includes('lobby') ? '' : 'world.lobby = null;'} ${script} })()`)
+  // The replay flies in a world of its own, which has to be set up the same.
+  await page.evaluate(`for (const world of [flight.world, flight.past]) { ${script.includes('lobby') ? '' : 'world.lobby = null;'} ${script} }`)
   // The finger is dragged inside the page in step with frames, so a slow machine still covers the distance.
   await page.evaluate(
     ([time, x, z]: number[]) =>

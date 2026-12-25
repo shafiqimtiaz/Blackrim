@@ -38,13 +38,15 @@ export class GameOver {
   }
 
   /** Called every frame. Buttons stay dead for a moment, so a finger still dragging can't press one. */
-  update(world: World, save: Save, deadFor: number, newBest: boolean) {
+  update(world: World, save: Save, deadFor: number, newBest: boolean, replaying: boolean) {
     const { death } = world
     this.panel.hidden = death === null
     if (!death) return
     const waiting = deadFor <= tuning.restartDelaySeconds
     const refusal = rewindRefusal(save, world)
     this.panel.classList.toggle('waiting', waiting)
+    // The replay has the screen to itself but for the score and the ways on.
+    this.panel.classList.toggle('replaying', replaying)
     this.again.disabled = waiting
     this.rewind.disabled = waiting || refusal !== ''
     write(element('rewindWhy'), refusal)

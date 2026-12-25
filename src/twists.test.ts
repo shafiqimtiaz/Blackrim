@@ -184,3 +184,14 @@ test('close shave: near misses shrink the ship, down to a floor, until a shield 
   run(world, 0.05, 0, -0.05)
   assert.equal(world.size.width, width)
 })
+
+test('neither the little one nor an ally touches the wreck', () => {
+  const world = emptyWorld('pup', 'mutiny')
+  world.drop('wreck', { x: 2, z: world.player.z - 2 }, 0, 'ice')
+  const [wreck] = world.pickups.items
+  const at = { x: wreck.x, z: wreck.z }
+  world.pup = { ...at, rest: 0 }
+  Object.assign(world.allies.spawn(), { kind: 'shard', ...at, dx: 0, dz: -1, life: 5, untilHit: 0 })
+  run(world, 0.2, 0, -1)
+  assert.deepEqual([world.pickups.count, wreck.x, wreck.z], [1, at.x, at.z])
+})

@@ -228,8 +228,8 @@ export class View {
   private follow(world: World) {
     if (world === this.world) return
     this.world = world
-    this.seenTravel = 0
-    this.seenStride = 0
+    this.seenTravel = world.travel
+    this.seenStride = world.stride
     this.rewound = null
     this.breaking = false
     this.low = 0
@@ -243,7 +243,9 @@ export class View {
 
   /** From above while running. After a fall it swoops down beside the pieces and drifts slowly round them. */
   private aim({ player, death }: World, now: number, seconds: number) {
-    this.low = MathUtils.clamp(this.low + seconds / (death ? SWOOP_SECONDS : -RISE_SECONDS), 0, 1)
+    // The crash itself is seen from above.
+    const crashing = death && this.deadSeconds < tuning.restartDelaySeconds
+    this.low = MathUtils.clamp(this.low + (crashing ? 0 : seconds / (death ? SWOOP_SECONDS : -RISE_SECONDS)), 0, 1)
     // It looks back past the wreck into the hole, which stands up to face it.
     if (death) this.yaw = Math.PI + 0.18 * Math.sin(Math.max(0, this.deadSeconds - 0.6) * 0.16)
     const down = MathUtils.smoothstep(this.low, 0, 1)

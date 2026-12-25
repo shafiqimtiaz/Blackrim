@@ -117,6 +117,8 @@ export const tuning = {
     trident: { name: 'Trident', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.6 },
     graviton: { name: 'Graviton', attack: 'Gravity wells', width: 0.46, length: 0.6, every: 0.55 },
   } satisfies Record<string, Character>,
+  // The last ship adrift: what passing it pays, how far off the player's line it lies, and the least way ahead it shows.
+  wreck: { coins: 10, aside: 0.7, nearest: 2 }, // by feel
   pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel
   // The start area, by feel. The first line ahead is where a run begins.
@@ -310,8 +312,8 @@ export const tuning = {
   // The pick opens this many cells after the boss falls, so that it is seen to go up. Its cards are dead at first.
   twist: { after: 1, offered: 3, safeTravel: 0.5, deadSeconds: 0.4 },
   twists: {
-    // The rim throws rocks up and out, no nearer the player's line than `aside` radians round the hole.
-    overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [3, 4], aside: 0.25, apart: 0.12 },
+    // The rim throws rocks up, no nearer the player's line than `aside` radians round the hole.
+    overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [5, 7], aside: 0.3, apart: 0.075 },
     mutiny: { name: 'Mutiny', text: 'Break a captain and its pack fights for you', travel: 10, speedX: 2.2, turn: 8, sight: 3, damage: 2, rest: 0.4 },
     // `mass` is the heaviest it can eat, `every` the cells from one meal to the next.
     pup: { name: 'Little one', text: 'A small black hole flies beside you and eats', width: 0.34, length: 0.34, beside: 0.75, every: 1, mass: 2, reach: 0.9, pull: 0.5 },
@@ -333,7 +335,8 @@ export const tuning = {
   region: { bossAfter: 40, nextAhead: 6 }, // by feel
   // Past the last region the hole gains on everyone: this many cells/s more after so many seconds.
   collapse: { speed: 8, after: 30 }, // by feel
-  restartDelaySeconds: 0.5,
+  restartDelaySeconds: 0.8, // the crash itself, before the replay
+  replay: { seconds: 10, pace: 3 }, // by feel, pace in cells/s
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length
   maxFrameSeconds: 0.05,
 }

@@ -6,6 +6,7 @@ import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } 
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
+import type { Wreck } from './save.ts'
 import { tuning } from './tuning.ts'
 import { type Ally, defect, moveAlly, movePup, offerTwists, throwUp, turnCoats, type TwistKind } from './twists.ts'
 import { Waves } from './waves.ts'
@@ -20,7 +21,7 @@ export type ObstacleKind = 'asteroid' | 'fragment' | 'hulk'
 export type Obstacle = Point & {
   kind: ObstacleKind; hits: number; tint: number; vx: number; vz: number; mass: number; angle: number; spin: number
 }
-export type Pickup = Point & { kind: 'coin' | 'weapon' | 'shield' | 'bomb' | 'hourglass'; weapon: WeaponKind | null }
+export type Pickup = Point & { kind: 'coin' | 'weapon' | 'shield' | 'bomb' | 'hourglass' | 'wreck'; weapon: WeaponKind | null }
 export type Death = 'enemy' | 'hole'
 /** Everything with a body that breaks into shards. */
 export type BodyKind = CharacterKind | EnemyKind | Obstacle['kind']
@@ -55,6 +56,8 @@ export type GameEvent =
   | { type: 'weapon'; weapon: WeaponKind }
   /** A pack comes in behind a captain. */
   | { type: 'captain' }
+  /** The last ship has been reached or left behind. */
+  | { type: 'passed' }
   /** The captain fell, and its pack with it. */
   | { type: 'rout' }
   | { type: 'death'; cause: Death }
@@ -138,6 +141,10 @@ export class World {
   character: CharacterKind
   /** The start area, until the player crosses the first line. */
   lobby: Lobby | null
+  /** The last ship, taken over from the save as the run starts. */
+  wreck: Wreck | null = null
+  private wreckOut = false
+  private wreckPassed = false
   /** Packs that lost their captain in this step. */
   private broken: number[] = []
   twists = new Set<TwistKind>()
@@ -377,6 +384,7 @@ export class World {
       this.arsenal.follow(this, travel)
       return this.lobby.update(this)
     }
+    this.meetWreck()
     if (this.stopTravel > 0) return this.runStopped(travel)
     this.travel += travel
     this.safeTravel -= travel
@@ -422,6 +430,36 @@ export class World {
     if (!this.touched()) return
     if (this.shield) this.breakShield()
     else this.die('enemy')
+  }
+
+  /** It comes up ahead like any spawn, and going past it counts once. */
+  private meetWreck() {
+    const { wreck, player } = this
+    if (!wreck) return
+    if (this.wreckOut) {
+      if (player.z < wreck.z) this.passWreck()
+      return
+    }
+    if (wreck.z < player.z - tuning.waves.spawnAhead) return
+    this.wreckOut = true
+    const { aside, nearest } = tuning.wreck
+    // One left by the start still comes in ahead.
+    wreck.z = Math.min(wreck.z, player.z - nearest)
+    const x = player.x + (this.random() * 2 - 1) * aside
+    this.drop('wreck', { x, z: wreck.z }, 0, wreck.weapon)
+  }
+
+  private passWreck() {
+    if (this.wreckPassed) return
+    this.wreckPassed = true
+    this.events.push({ type: 'passed' })
+  }
+
+  /** The old weapon, or coins if there is no room for it. */
+  private salvage(wreck: Pickup) {
+    this.passWreck()
+    if (this.arsenal.offers().includes(wreck.weapon!)) this.arm(wreck.weapon!)
+    else for (let i = 0; i < tuning.arms.coins; i++) this.drop('coin', wreck, 0.45)
   }
 
   /** Time stands still, but the player's own weapons still fire. Their bullets hang where they left the barrel. */
@@ -505,7 +543,7 @@ export class World {
       }
       if (!overlaps(this.player, this.size, pickup, tuning.pickup)) return !swallowed(this, pickup)
       this.take(pickup)
-      if (pickup.weapon) chosen = { x: pickup.x, z: pickup.z }
+      if (pickup.kind === 'weapon') chosen = { x: pickup.x, z: pickup.z }
       return false
     })
     if (chosen) this.dismiss(chosen)
@@ -513,10 +551,12 @@ export class World {
 
   /** One of two is all you get: the other goes. */
   private dismiss({ x, z }: Point) {
-    this.pickups.filter((other) => !other.weapon || Math.hypot(other.x - x, other.z - z) > tuning.arms.apart * 3)
+    this.pickups.filter((other) => other.kind !== 'weapon' || Math.hypot(other.x - x, other.z - z) > tuning.arms.apart * 3)
   }
 
-  private take({ kind, weapon }: Pickup) {
+  private take(pickup: Pickup) {
+    const { kind, weapon } = pickup
+    if (kind === 'wreck') return this.salvage(pickup)
     if (kind === 'weapon') return this.arm(weapon!)
     if (kind === 'shield') this.shield = true
     if (kind === 'bomb') this.blast(tuning.crates.bombBlast)

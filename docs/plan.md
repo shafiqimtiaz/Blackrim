@@ -58,7 +58,12 @@ The hole used to be a wall you left behind. Now it is the dare.
 - **Each region ends with its boss**, 40 cells in. The next one begins where the boss falls, so no boss is ever skipped.
   A boss has the hits of its region, whatever the wave.
 - **The collapse.** After the last boss the hole speeds up until it has you, whoever you are: about 30 s at most. No rewind there.
+- **The replay.** A lost run ends by showing its last 10 seconds again with every pause cut out, so what took a minute of
+  thought looks like one move. Nothing is filmed: a second world on the same seed follows some cells behind the first and
+  goes through the same acts (`flight.ts`). Every change to a world goes through `flight.do`. A tap skips it.
 - **The end tells the truth**: how many hits the boss had left, or how long you lasted.
+- **Your wreck.** Your last ship drifts where it died, dim, holding one of its weapons. Reach it and the weapon is yours,
+  get past it and it pays 10 coins. Only one lies out there.
 
 ## Fewer, but harder
 
@@ -151,10 +156,28 @@ The Drift, Shatter Belt, Veil Nebula, Ship Graveyard, The Hive, Last Light. They
 dark, the gas far below, what drifts under the grid, the enemies, the boss and the music. What lies below stays
 dim and slow, so nothing down there is taken for a threat.
 
+## Twists
+
+Beat a region's boss and time stands still: pick one of three rule-benders, five at most a run. The cards are dead for
+a moment, so a dragging finger can't press one. A twist changes what is already on screen and never adds another steady
+stream of shots, and enemy shots stay the brightest thing.
+
+| Twist | What it bends |
+| --- | --- |
+| Overfed | Every tenth thing the hole swallows, its rim throws rocks back up, clear of you on both sides |
+| Mutiny | A broken captain's pack fights for you for 10 cells instead of dying |
+| Little one | A small black hole beside you draws things in and eats a shot or a light enemy a cell |
+| Turncoats | A Full Stop turns the enemy shots on screen into yours |
+| Last word | Your shots fly on for a second after you stop |
+| Close shave | Each near miss shrinks your ship, down to 60%, until a shield breaks |
+
+A pick is an input like a drag, so it goes through the flight and the replay takes the same one. The numbers are in
+`tuning.ts`, the rules in `twists.ts`.
+
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `lobby.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
@@ -175,4 +198,5 @@ Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glow
 - The world pushes a `GameEvent` for anything worth showing or hearing. `view.show`, `sound.play`, `buzz` and `main.ts`
   each answer the same list. `break` carries the body kind, its heading and the push, for the pieces.
 - `sound.setMood` gets a `Mood` every frame.
+- Rules take chance only from `world.random`, never from `Math.random` or the time of day, or the replay goes astray.
 - Clocks: `world.travel` is the world's time. `world.stride` is the player's own, and also runs during a Full Stop.

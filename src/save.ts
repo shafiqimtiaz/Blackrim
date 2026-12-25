@@ -1,9 +1,13 @@
+import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import { type Goal, newGoals } from './goals.ts'
 import type { CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
 
 const KEY = 'time-sprint'
+
+/** Where the last ship died, what it flew and one weapon it still holds. */
+export type Wreck = { z: number; character: CharacterKind; weapon: WeaponKind }
 
 /** What outlives a run. */
 export type Save = {
@@ -23,11 +27,12 @@ export type Save = {
   /** And the one on what a captain is. */
   captainHints: number
   goals: Goal[]
+  wreck: Wreck | null
 }
 
 export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'needle', runs: {}, giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
-  goals: newGoals(),
+  goals: newGoals(), wreck: null,
 })
 
 /** Characters from older builds, and who took over their runs. */
@@ -42,8 +47,15 @@ export function read(stored: string | null): Save {
   const save: Save = { ...newSave(), ...JSON.parse(stored ?? '{}') }
   // A ship that no build knows any more would break the start area, so it gives way to the starter.
   const known = (kind: string): kind is CharacterKind => Object.hasOwn(tuning.characters, kind)
-  const character = heirs[save.character] ?? save.character
-  save.character = known(character) ? character : 'needle'
+  const current = (kind: string) => {
+    const heir = heirs[kind] ?? kind
+    return known(heir) ? heir : 'needle'
+  }
+  save.character = current(save.character)
+  const { wreck } = save
+  if (wreck) {
+    save.wreck = Object.hasOwn(tuning.weapons, wreck.weapon) ? { ...wreck, character: current(wreck.character) } : null
+  }
   save.runs = Object.fromEntries(
     Object.entries(save.runs).map(([kind, runs]) => [heirs[kind] ?? kind, runs]).filter(([kind]) => known(kind as string)),
   )
@@ -61,6 +73,13 @@ export function record(save: Save, score: number, hard: boolean): boolean {
   return true
 }
 
+/** A new one takes the old one's place. It holds a weapon the ship carried, or any if it had none. */
+export function leaveWreck(save: Save, { player, character, arsenal }: World, random: () => number) {
+  const carried = weaponKinds.filter((kind) => arsenal.levels[kind])
+  const from = carried.length ? carried : weaponKinds
+  save.wreck = { z: player.z, character, weapon: from[Math.floor(random() * from.length)] }
+}
+
 export const collectCoin = (save: Save, hard: boolean) => (save.coins += hard ? tuning.hard.coins : 1)
 
 /** Why the lost run can't be rewound, or nothing if it can. */
@@ -71,10 +90,11 @@ export function rewindRefusal(save: Save, world: World): string {
   return save.coins < price ? `Needs ${price} coins, you have ${save.coins}` : ''
 }
 
-export function rewind(save: Save, world: World) {
-  if (!world.death || rewindRefusal(save, world)) return
+/** Pays for a rewind. False if there can't be one. */
+export function payRewind(save: Save, world: World) {
+  if (!world.death || rewindRefusal(save, world)) return false
   save.coins -= tuning.revive.price
-  world.revive()
+  return true
 }
 
 export const load = () => read(localStorage.getItem(KEY))

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { characterKinds, Lobby } from './lobby.ts'
-import { collectCoin, newSave, read, record, rewind, rewindRefusal, type Save } from './save.ts'
+import { collectCoin, newSave, payRewind, read, record, rewindRefusal, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import { World } from './world.ts'
 
@@ -90,16 +90,15 @@ test('a lost run can be rewound once, for those who can pay', () => {
   const world = new World()
   world.death = 'enemy'
   assert.ok(rewindRefusal(save, world))
-  rewind(save, world)
-  assert.equal(world.death, 'enemy')
+  assert.equal(payRewind(save, world), false)
 
   save.coins = price * 3
-  rewind(save, world)
+  assert.ok(payRewind(save, world))
+  world.revive()
   assert.equal(world.death, null)
   assert.equal(save.coins, price * 2)
   world.death = 'hole'
-  rewind(save, world)
-  assert.equal(world.death, 'hole')
+  assert.equal(payRewind(save, world), false)
   assert.equal(save.coins, price * 2)
 })
 

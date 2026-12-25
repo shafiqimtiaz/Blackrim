@@ -19,7 +19,7 @@ export function offerTwists(world: World) {
   world.events.push({ type: 'choice' })
 }
 
-/** The hole gives rocks back: from its rim, fanned up the screen and clear of the player on both sides. */
+/** The hole gives rocks back: from its rim, up the screen on both sides of the player. */
 export function throwUp(world: World) {
   const { count, speedX: [slow, fast], aside, apart } = tuning.twists.overfed
   const { radius } = tuning.hole
@@ -30,7 +30,7 @@ export function throwUp(world: World) {
     const [dx, dz] = [Math.sin(angle), -Math.cos(angle)]
     const speed = slow + world.random() * (fast - slow)
     // Just off the rim, or it would be swallowed again at once.
-    world.addObstacle('fragment', x + dx * (radius + 0.1), centre + dz * (radius + 0.1), dx * speed, dz * speed)
+    world.addObstacle('fragment', x + dx * (radius + 0.1), centre + dz * (radius + 0.1), dx * speed * 0.3, dz * speed)
   }
   world.events.push({ type: 'throwUp', x, z: world.rimZ })
 }

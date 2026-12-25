@@ -205,13 +205,16 @@ export class Hud {
   private showOffers({ pickups, arsenal }: World) {
     const { offers, view } = this
     let count = 0
-    pickups.each(({ weapon, x, z }) => {
+    pickups.each(({ kind, weapon, x, z }) => {
       if (!weapon) return
       const label = (offers.children[count] ?? offers.appendChild(document.createElement('div'))) as HTMLElement
       count++
       const level = arsenal.levels[weapon]
-      write(label, `${tuning.weapons[weapon].name}\n${level ? `Level ${level + 1}` : 'New'}`)
-      const at = view.project({ x, z: z + 0.26 }, 0)
+      const wrecked = kind === 'wreck'
+      const detail = wrecked ? 'Your last ship' : level ? `Level ${level + 1}` : 'New'
+      write(label, `${tuning.weapons[weapon].name}\n${detail}`)
+      // A whole ship is longer than a weapon.
+      const at = view.project({ x, z: z + (wrecked ? 0.45 : 0.26) }, 0)
       label.style.translate = `calc(${at.x * innerWidth}px - 50%) ${at.y * innerHeight}px`
     })
     while (offers.childElementCount > count) offers.lastElementChild!.remove()

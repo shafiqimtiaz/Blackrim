@@ -30,8 +30,10 @@ const quiet = new Color(0.35, 0.35, 0.38)
 const bossStruck = new Color(1.25, 1.2, 1.15)
 const iced = new Color(0.5, 1.2, 2)
 const dim = new Color(0.4, 0.4, 0.4)
-/** An ally, pale and warm, so that it reads as the player's. */
-const turned = new Color(1.9, 1.3, 0.8)
+/** An ally is painted over, pale like the player. */
+const turned = new Color(-0.95, -0.95, -1)
+/** Cold dark grey, so a dead hull is not taken for a live one. */
+const dead = new Color(0.12, 0.14, 0.18)
 const COMPANIONS = 40
 const CRYSTALS = 64
 const MAX_PADS = 24
@@ -379,7 +381,13 @@ export class Actors {
     })
     world.shots.each((shot) => this.rest.shot.add(this.stand(shot), plain, travel))
     world.pickups.each((pickup) => {
-      this.stand(pickup, Math.sin(travel * 4 + pickup.x * 9) * 0.04)
+      const wrecked = pickup.kind === 'wreck'
+      if (wrecked) {
+        // The dead ship, dark and rolling over.
+        this.stand(pickup).rotation.set(Math.sin(travel * 0.8) * 0.4, travel * 0.5, travel * 0.9)
+        this.bodies[world.wreck!.character].add(this.dummy, dead, 0, 0, 0)
+      }
+      this.stand(pickup, (wrecked ? 0.2 : 0) + Math.sin(travel * 4 + pickup.x * 9) * 0.04)
       this.dummy.rotation.y = travel * 2.5 + pickup.x * 9
       this.pickups[pickup.kind].add(this.dummy, plain, travel)
     })
