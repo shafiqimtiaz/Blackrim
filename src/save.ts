@@ -12,12 +12,27 @@ export type Save = {
   runs: Partial<Record<CharacterKind, number>>
   /** When the next free coins are ready. */
   giftAt: number
+  /** Hard mode opens once the best score is high enough, and keeps its own best. */
+  hard: boolean
+  bestHard: number
 }
 
 export const newSave = (): Save => ({
-  coins: 0, best: 0, muted: false, character: 'sprocket', runs: {}, giftAt: 0,
+  coins: 0, best: 0, muted: false, character: 'hare', runs: {}, giftAt: 0, hard: false, bestHard: 0,
 })
 
-export const load = (): Save => ({ ...newSave(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') })
+/** Characters from builds before the animals, and who took over their runs. */
+const heirs: Record<string, CharacterKind> = {
+  sprocket: 'hare', dart: 'octopus', kettle: 'pteranodon', globe: 'penguin', top: 'stegosaur', lantern: 'narwhal',
+}
+
+export function read(stored: string | null): Save {
+  const save: Save = { ...newSave(), ...JSON.parse(stored ?? '{}') }
+  save.character = heirs[save.character] ?? save.character
+  save.runs = Object.fromEntries(Object.entries(save.runs).map(([kind, runs]) => [heirs[kind] ?? kind, runs]))
+  return save
+}
+
+export const load = () => read(localStorage.getItem(KEY))
 
 export const store = (save: Save) => localStorage.setItem(KEY, JSON.stringify(save))
