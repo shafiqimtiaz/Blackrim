@@ -77,8 +77,8 @@ const bombParts = (r: number) => [
 const shapes: Record<BulletKind, (w: number, l: number) => BufferGeometry[]> = {
   // A tin cork-gun dart.
   gun: (w, l) => [
-    part(rod(6, [[-l / 2, 0], [l * 0.1, w * 0.7], [l * 0.26, w]]), ink),
-    part(rod(6, [[l * 0.26, w * 1.15], [l * 0.4, w], [l / 2, 0]]), player),
+    part(rod(4, [[-l / 2, 0], [l * 0.1, w * 0.7], [l * 0.26, w]]), ink),
+    part(rod(4, [[l * 0.26, w * 1.15], [l * 0.4, w], [l / 2, 0]]), player),
   ],
   // A bolt: hex head in front, threaded shank behind.
   homing: (w, l) => [
@@ -120,8 +120,8 @@ const shapes: Record<BulletKind, (w: number, l: number) => BufferGeometry[]> = {
   ],
   // A spinning disc with a peg, seen as rings.
   disc: (w) => [
-    part(turned(8, [[-w * 0.2, 0], [0, w * 1.15], [w * 0.16, w * 0.9]]), player),
-    part(turned(8, [[w * 0.16, w * 0.62], [w * 0.28, w * 0.45]]), cream),
+    part(turned(6, [[-w * 0.2, 0], [0, w * 1.15], [w * 0.16, w * 0.9]]), player),
+    part(turned(6, [[w * 0.16, w * 0.62], [w * 0.28, w * 0.45]]), cream),
     part(gem(w * 0.2).translate(0, w * 0.34, 0), ink),
   ],
   // The ring of a bell: two even ripples, one inside the other.
