@@ -131,6 +131,11 @@ function handle(event: GameEvent) {
     case 'start':
       store(save)
       break
+    case 'region':
+      if (save.regions.includes(event.kind)) break
+      save.regions.push(event.kind)
+      store(save)
+      break
     case 'shield':
       hud.announce('Shield', 'Takes one hit')
       break

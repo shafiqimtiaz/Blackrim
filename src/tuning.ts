@@ -227,17 +227,18 @@ export const tuning = {
     geode: { behaviour: 'coins', width: 0.42, length: 0.46, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, mass: 1.5, fromWave: 1, weight: 0, worlds: [] },
     courier: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 2, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
   } satisfies Record<string, Crowd>,
-  // Every boss hunts the player. Hits, sizes and turns are by feel.
-  // Each world has one. What they do is in bosses.ts.
+  // Every boss hunts the player. Sizes and turns are by feel.
+  // Each world has one. What they do is in bosses.ts. Their hits go by place in the run, see `boss`.
   bosses: {
-    maul: { name: 'The Maul', width: 1.3, length: 1.3, hits: 30, points: 60, speedX: 1.1, turn: 0.9, world: 'drift' },
-    spear: { name: 'The Longspear', width: 1, length: 1.7, hits: 46, points: 70, speedX: 1.9, turn: 1.2, world: 'belt' },
-    eye: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 62, points: 80, speedX: 0.55, turn: 0.7, world: 'nebula' },
-    ringkeeper: { name: 'The Ringkeeper', width: 1.6, length: 1.6, hits: 84, points: 90, speedX: 0.45, turn: 0.5, world: 'graveyard' },
-    matriarch: { name: 'The Matriarch', width: 1.1, length: 1.2, hits: 96, points: 100, speedX: 1.3, turn: 0.75, world: 'hive' },
-    metronome: { name: 'The Metronome', width: 1.4, length: 1.3, hits: 115, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
-  } satisfies Record<string, { name: string; width: number; length: number; hits: number; points: number; speedX: number; turn: number; world: WorldKind }>,
+    maul: { name: 'The Maul', width: 1.3, length: 1.3, points: 60, speedX: 1.1, turn: 0.9, world: 'drift' },
+    spear: { name: 'The Longspear', width: 1, length: 1.7, points: 70, speedX: 1.9, turn: 1.2, world: 'belt' },
+    eye: { name: 'The Undertow', width: 1.2, length: 1.5, points: 80, speedX: 0.55, turn: 0.7, world: 'nebula' },
+    ringkeeper: { name: 'The Ringkeeper', width: 1.6, length: 1.6, points: 90, speedX: 0.45, turn: 0.5, world: 'graveyard' },
+    matriarch: { name: 'The Matriarch', width: 1.1, length: 1.2, points: 100, speedX: 1.3, turn: 0.75, world: 'hive' },
+    metronome: { name: 'The Metronome', width: 1.4, length: 1.3, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
+  } satisfies Record<string, { name: string; width: number; length: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
+    hits: [30, 46, 62, 84, 96, 115], // by feel: of the first to the sixth a run meets
     arrivesAfterTravel: 4, // about 4 s after its banner at normal pace
     returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
@@ -333,6 +334,9 @@ export const tuning = {
   hard: { atBest: 10_000, speed: 1.2, hits: 1.5, startWave: 4, coins: 2 },
   // A region's boss comes after this many cells of forward progress, and the next region starts this far past where it fell.
   region: { bossAfter: 40, nextAhead: 6 }, // by feel
+  // When a boss falls two ways open at the border, this far each side of the player, see journey.ts. All by feel.
+  // `open` are the regions a run can start in from the beginning, and each other one once it has been flown into.
+  fork: { aside: 0.85, prizeAhead: 1.2, coins: 15, open: ['drift', 'belt', 'nebula'] as WorldKind[] },
   // Past the last region the hole gains on everyone: this many cells/s more after so many seconds.
   collapse: { speed: 8, after: 30 }, // by feel
   restartDelaySeconds: 0.8, // the crash itself, before the replay

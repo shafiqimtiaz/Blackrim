@@ -7,7 +7,7 @@ import type { Point, World } from './world.ts'
 export type CrowdKind = keyof typeof tuning.enemies
 export type EnemyKind = CrowdKind | BossKind
 export const crowdKinds = Object.keys(tuning.enemies) as CrowdKind[]
-export const enemyStats: Record<EnemyKind, { width: number; length: number; hits: number; points: number }> = {
+export const enemyStats: Record<EnemyKind, { width: number; length: number; points: number }> = {
   ...tuning.enemies,
   ...tuning.bosses,
 }
