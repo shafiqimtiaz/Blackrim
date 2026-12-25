@@ -77,7 +77,7 @@ export class GameOver {
     element('finalHard').hidden = !world.hard
     write(element('statBest'), String(bestOf(save, world.hard)))
     write(element('statWave'), String(world.waves.wave))
-    write(element('statBreath'), String(world.bestBreath))
+    write(element('statStreak'), String(world.bestHeat))
     write(element('statCharacter'), tuning.characters[world.character].name)
     this.showQuarry(save, tally)
   }

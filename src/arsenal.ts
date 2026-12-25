@@ -192,7 +192,7 @@ export class Arsenal {
     this.follow(world, travel)
     this.untilVolley -= travel
     if (this.untilVolley <= 0) {
-      this.untilVolley += tuning.characters[world.character].every
+      this.untilVolley += tuning.characters[world.character].every / (1 + world.heatLevel * tuning.heat.faster)
       const { seconds, times } = tuning.twists.heldBreath
       world.power = 1 + (world.rested / seconds) * (times - 1)
       world.swings = world.combos.has('bigBreath') && world.power === times ? tuning.combos.bigBreath.times : 0

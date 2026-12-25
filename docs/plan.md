@@ -243,12 +243,14 @@ It is checked after any power or weapon is gained. Three of the eight need a shi
 
 The rules are in `combos.ts` and beside each half, the book and its marks in `book.ts`.
 
-## One breath
+## Heat
 
-What is done in one stroke counts up: every kill and near miss. The breath is let out once no drag has come for 0.4 s,
-so a finger can be put back down, and at death. A Full Stop holds it. From 5 it rings out over the ship, pays through
-the multiplier (count squared, up to a cap, times a half) and its count climbs in notes and buzzes. Kill notes and
-buzz chains start over with each breath. While the ship moves nothing extra shows. The longest one stands in the results.
+Kills and near misses in a row burn the ship hotter: warm at 5, red hot at 12, white hot at 24. Each level its engines burn
+longer and brighter, its own gun fires 12% faster and the music gains a layer: the beat, then the drums. After 3.5 cells
+flown without either it falls back a level, and a hit puts it out. Standing still or flying through a Full Stop never cools
+it, so stopping to think costs nothing. There is no counter to watch. The longest streak stands in the results.
+
+It took the place of the breath, which paid for a long stroke and rang out a tally over the ship.
 
 The last 200 runs are logged on the phone (`save.log`) and go nowhere by themselves. From the third on, "Copy run log" at
 the foot of the start screen copies them as lines of text.
@@ -258,7 +260,7 @@ the foot of the start screen copies them as lines of text.
 Now and then a tall ring drifts in well to one side of the player's line, pale and orange with coins turning
 in it. Flying past costs nothing. Fly through and for 8 s the world runs on at 1.3 cells a second whether
 the finger moves or not, faster drags still faster. Come out alive and the hole bursts at once. Inside, a Full Stop still
-works and holds the rush's clock, the breath is not let out and no boss is called.
+works and holds the rush's clock, and no boss is called.
 
 A first gate is due 25 cells into a run, each next one 20 to 60 cells after the last. A due one waits for a fair place:
 no boss or fork about, a little past a border and short of the next boss line. With the waits that comes to about one

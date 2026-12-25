@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { characterKinds, Lobby } from './lobby.ts'
-import { collectCoin, newSave, payRewind, read, record, rewindRefusal, type Save } from './save.ts'
+import { collectCoin, logRun, newSave, payRewind, read, record, rewindRefusal, type Run, runLines, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import { World } from './world.ts'
 
@@ -127,4 +127,15 @@ test('ships won stand in front, and flying onto one not yet won changes nothing'
   drive(world, 0, 0.7)
   assert.equal(world.character, 'graviton')
   assert.ok(!world.events.some((event) => event.type === 'character' && event.character === locked.kind))
+})
+
+test('the run log keeps the last runs only, reads as plain lines, and old saves start an empty one', () => {
+  const save = read('{"coins":5,"best":90}')
+  assert.deepEqual([save.coins, save.best, save.log], [5, 90, []])
+  const run: Run = { at: 74.4, region: 'drift', cause: 'enemy', score: 1234, again: null }
+  for (let score = 0; score <= tuning.runLog.kept; score++) logRun(save, { ...run, score })
+  assert.deepEqual([save.log.length, save.log[0].score], [tuning.runLog.kept, 1])
+  assert.deepEqual(read(JSON.stringify(save)).log, save.log)
+  assert.equal(runLines([run, { ...run, cause: 'hole', again: 2.26 }]),
+    '74 s, drift, enemy, score 1234, again -\n74 s, drift, hole, score 1234, again 2.3 s')
 })

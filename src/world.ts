@@ -52,10 +52,10 @@ export type GameEvent =
   /** The hole has it. */
   | { type: 'swallow'; x: number; z: number; kind: BodyKind }
   | { type: 'blast'; x: number; z: number; radius: number }
-  /** `chain` counts the kills of this breath before it, for the climbing note and buzz. */
+  /** `chain` is the heat before it, for the climbing note and buzz. */
   | { type: 'kill'; x: number; z: number; kind: EnemyKind; points: number; chain: number }
-  /** A breath is let out: what was done in it, and what that paid. The ship was at x, z. */
-  | { type: 'breath'; x: number; z: number; count: number; points: number }
+  /** The ship burns a level hotter, from 1. */
+  | { type: 'heat'; level: number }
   | { type: 'coin' }
   | { type: 'shield' }
   | { type: 'shieldBreak' }
@@ -174,12 +174,11 @@ export class World {
   private path: (Point & { stride: number })[] = []
   revived = false
   hard = false
-  /** Kills and near misses of the breath under way, and the most that one has held. */
-  breath = 0
-  bestBreath = 0
-  private breathKills = 0
-  /** Seconds since the finger last moved the ship. */
-  private still = 0
+  /** Kills and near misses in a row, and the most there have been. */
+  heat = 0
+  bestHeat = 0
+  /** Cells flown since the last. */
+  private cooling = 0
   character: CharacterKind
   /** The start area, until the player crosses the first line. */
   lobby: Lobby | null
@@ -281,7 +280,6 @@ export class World {
   drag(x: number, z: number) {
     if (this.death) return
     this.started = true
-    this.still = 0
     this.pending.x += x * tuning.player.dragGain
     this.pending.z += z * tuning.player.dragGain
   }
@@ -291,9 +289,6 @@ export class World {
       this.velocity = { x: 0, z: 0 }
       return
     }
-    // Time stopped or a rush is breath held: only a world that could stand counts the standing still.
-    if (this.stopTravel <= 0 && this.rush <= 0 && (this.still += seconds) >= tuning.breath.still) this.endBreath()
-
     const { settleSeconds, maxSpeed } = tuning.player
     const reach = maxSpeed * settleSeconds
     const wanted = Math.hypot(this.pending.x, this.pending.z)
@@ -476,6 +471,7 @@ export class World {
     if (this.stopTravel > 0) return this.runStopped(travel)
     this.travel += travel
     this.safeTravel -= travel
+    this.cool(travel)
     this.waves.update(this, travel)
     if (this.twists.has('lasso') || this.twists.has('coldTrail')) layTrail(this)
     this.arsenal.update(this, travel)
@@ -606,7 +602,7 @@ export class World {
 
   private nearMiss({ x, z }: Point) {
     const { charge } = tuning.close
-    this.breathe()
+    this.warm()
     const points = this.earn(tuning.close.points)
     this.events.push({ type: 'close', x, z, points })
     const { step, least } = tuning.twists.closeShave
@@ -627,19 +623,24 @@ export class World {
     return points * multiplier
   }
 
-  /** One more for the breath, unless it has been let out: a shot that flies on alone is not the player's stroke. */
-  private breathe() {
-    if (this.still < tuning.breath.still) this.breath++
+  /** 0 to 3. */
+  get heatLevel() {
+    return tuning.heat.at.filter((from) => this.heat >= from).length
   }
 
-  private endBreath() {
-    const count = this.breath
-    this.breath = this.breathKills = 0
-    this.bestBreath = Math.max(this.bestBreath, count)
-    const { from, most, pays } = tuning.breath
-    if (count < from) return
-    const points = this.earn(Math.round(Math.min(count, most) ** 2 * pays))
-    this.events.push({ type: 'breath', ...this.player, count, points })
+  private warm() {
+    this.heat++
+    this.bestHeat = Math.max(this.bestHeat, this.heat)
+    this.cooling = 0
+    if (tuning.heat.at.includes(this.heat)) this.events.push({ type: 'heat', level: this.heatLevel })
+  }
+
+  /** Only flying on cools the ship. Standing still never does. */
+  private cool(travel: number) {
+    this.cooling += travel
+    if (this.cooling < tuning.heat.lasts) return
+    this.cooling = 0
+    this.heat = tuning.heat.at[this.heatLevel - 2] ?? 0
   }
 
   private moveEcho(travel: number) {
@@ -701,6 +702,7 @@ export class World {
     this.shave = 1
     this.safeTravel = shieldSafeTravel
     this.blast(shieldBlast)
+    this.heat = 0
     this.events.push({ type: 'shieldBreak' })
   }
 
@@ -820,10 +822,8 @@ export class World {
     this.enemies.remove(enemy)
     const points = this.earn(enemyStats[enemy.kind].points)
     if (this.moon) this.moon.kills++
-    this.breathe()
-    const chain = this.breathKills
-    if (this.still < tuning.breath.still) this.breathKills++
-    this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points, chain })
+    this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points, chain: this.heat })
+    this.warm()
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
     if (this.twists.has('mutiny') && ++this.sinceMutiny === tuning.twists.mutiny.every) {
       this.sinceMutiny = 0
@@ -906,7 +906,6 @@ export class World {
   private die(cause: Death) {
     this.death = cause
     this.rush = 0
-    this.endBreath()
     this.events.push({ type: 'death', cause })
     this.break(this.player, this.character, 0, -1, this.velocity)
   }

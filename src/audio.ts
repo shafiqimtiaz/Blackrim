@@ -18,8 +18,8 @@ export type Mood = {
   pace: number
   /** 0 to 1 as the black hole closes in. */
   danger: number
-  /** 1 to 5. */
-  multiplier: number
+  /** 0 to 3. */
+  heat: number
   boss: boolean
   /** The player spent a full clock, and moves through a world that stands still. */
   stopped: boolean
@@ -32,7 +32,7 @@ export const moodOf = (world: World): Mood => ({
   // A rush runs on under a lifted finger, and the music with it.
   pace: Math.min(1, Math.max(Math.hypot(world.velocity.x, world.velocity.z), rushTravel(world, 1)) / tuning.player.maxSpeed),
   danger: world.danger,
-  multiplier: world.multiplier,
+  heat: world.heatLevel,
   boss: world.boss !== undefined,
   stopped: world.stopTravel > 0,
 })
@@ -46,7 +46,7 @@ const SLOWEST = 0.5
 const FULL_PACE = 0.08
 
 /** How the music should sound for a mood: the speed of the tape, the muffling, and each layer's loudness. */
-export function mixOf({ place, pace, danger, multiplier, boss, stopped }: Mood) {
+export function mixOf({ place, pace, danger, heat, boss, stopped }: Mood) {
   const running = ramp(pace, 0, FULL_PACE)
   if (place === 'lobby') {
     const layers = { bed: 1, lead: 0.5, pulse: 0, drive: 0, boss: 0, dark: 0 }
@@ -57,11 +57,11 @@ export function mixOf({ place, pace, danger, multiplier, boss, stopped }: Mood) 
     cutoff: 600 * 30 ** (place === 'dead' ? 0 : running),
     // A full stop hushes the tape, and death lets it die away.
     volume: place === 'dead' || stopped ? 0 : 1,
-    // A boss takes the place of the melody, not a place on top of it.
+    // A boss takes the place of the melody, not a place on top of it. Heat brings the beat and then the drums.
     layers: {
       bed: boss ? 0.6 : 1,
-      pulse: boss ? 0 : 0.7 * running,
-      drive: boss ? 0 : (multiplier - 1) * 0.15,
+      pulse: boss ? 0 : (heat ? 0.7 : 0.35) * running,
+      drive: boss ? 0 : heat * 0.2,
       lead: boss ? 0 : 0.6,
       boss: boss ? 0.8 : 0,
       dark: danger,
@@ -87,9 +87,9 @@ export class Tape {
   }
 }
 
-// Kills climb D minor's five-note scale, two octaves and no further.
+// Kills in a row climb D minor's five-note scale for two octaves, then start over.
 const CLIMB = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]
-export const killPitch = (step: number) => 2 ** (CLIMB[Math.min(step, CLIMB.length - 1)] / 12)
+export const killPitch = (step: number) => 2 ** (CLIMB[step % CLIMB.length] / 12)
 
 type Stem = { source: AudioBufferSourceNode; gain: GainNode; level: number; silentFor: number }
 type Layer = keyof ReturnType<typeof mixOf>['layers']
@@ -412,12 +412,8 @@ export class SoundEngine {
       case 'kill':
         if (isBoss(event.kind)) return this.sound('fanfare', 0.5)
         return this.sound('kill', 0.14, killPitch(event.chain))
-      case 'breath': {
-        // One note for each, climbing as the count does.
-        const { most, tick } = tuning.breath
-        for (let i = 0; i < Math.min(event.count, most); i++) this.sound('kill', 0.12, killPitch(i), i * tick)
-        return
-      }
+      case 'heat':
+        return this.sound('charged', 0.12, killPitch(event.level))
       case 'boss':
         this.duck()
         return this.sound('horn', 0.5)
@@ -478,17 +474,14 @@ export class SoundEngine {
     gain.setTargetAtTime(1, now + 0.25, 0.4)
   }
 
-  /** A sound set for later, `after` seconds on, is part of a tally: none of a crowd to be thinned. */
-  private sound(name: SoundName, volume: number, rate = 1, after: number | null = null) {
+  private sound(name: SoundName, volume: number, rate = 1) {
     const context = this.context!
     const now = context.currentTime
     this.voices = this.voices.filter((end) => end > now)
-    if (after === null) {
-      if (now - (this.heard.get(name) ?? -1) < (GAPS[name] ?? 0)) return
-      // Only the sounds with a gap are ones that come in crowds.
-      if (this.voices.length >= (name in GAPS ? SMALL_VOICES : VOICES)) return
-      this.heard.set(name, now)
-    }
+    if (now - (this.heard.get(name) ?? -1) < (GAPS[name] ?? 0)) return
+    // Only the sounds with a gap are ones that come in crowds.
+    if (this.voices.length >= (name in GAPS ? SMALL_VOICES : VOICES)) return
+    this.heard.set(name, now)
     let buffer = this.sounds.get(name)
     if (!buffer) {
       const data = renderSound(name)
@@ -503,7 +496,7 @@ export class SoundEngine {
     const gain = context.createGain()
     gain.gain.value = volume
     source.connect(gain).connect(this.master!)
-    source.start(now + (after ?? 0))
-    this.voices.push(now + (after ?? 0) + buffer.duration / rate)
+    source.start(now)
+    this.voices.push(now + buffer.duration / rate)
   }
 }

@@ -48,8 +48,8 @@ export const dares: Record<Exclude<CharacterKind, 'needle'>, Dare> = {
     count: (had, { events, paid }) => (paid ? had : had + events.filter(({ type }) => type === 'wave').length),
   },
   scythe: {
-    say: 'Mow down 8 in one breath', goal: 8,
-    count: (had, { events }) => Math.max(had, ...events.map((event) => (event.type === 'breath' ? event.count : 0))),
+    say: 'Get white hot', goal: 3,
+    count: (had, { events }) => Math.max(had, ...events.map((event) => (event.type === 'heat' ? event.level : 0))),
   },
   nova: tally('Feed yourself to the black hole', 1, (event) => event.type === 'death' && event.cause === 'hole'),
   lance: hold('Stare down the hole at ×5 for 5 seconds', 5, (world) => world.multiplier === 5),

@@ -98,64 +98,21 @@ async function stealPower(page: any, scope: string, { drag, shot }: any) {
   }))
 }
 
-/** A breath holds over a lifted finger and rings out once the ship stands. */
-async function breathe(page: any, scope: string, { touch, shot }: any) {
-  // A finger that stays down while things are broken: a slow machine can't then lose the breath between two commands.
-  let y = 500
-  const press = async () => {
-    await touch('touchStart', [{ x: 100, y }])
-    await touch('touchMove', [{ x: 100, y: (y -= 12) }])
-    await nextFrame(page)
-  }
-  const lift = () => touch('touchEnd', [])
-  const kill = (count: number) => page.evaluate((count: number) => (window as any).flight.do((world: any) => {
-    for (let i = 0; i < count; i++) {
-      world.damage(world.addEnemy('shard', world.player.x + 3, world.player.z - 3, 0), Infinity)
-    }
-  }), count)
-  const held = () => page.evaluate(() => (window as any).world.breath as number)
-  // Nothing else may join the breath or end the run.
+/** Kills in a row heat the ship, waiting costs nothing, and only flying on cools it. */
+async function heatUp(page: any, scope: string, { shot }: any) {
+  const level = () => page.evaluate(() => (window as any).world.heatLevel as number)
   await page.evaluate(() => (window as any).flight.do((world: any) => {
     world.die = () => {}
-    world.nearMiss = () => {}
-    world.enemies.count = world.shots.count = 0
     world.horizonZ = world.player.z + 6
+    for (let i = 0; i < 24; i++) {
+      world.damage(world.addEnemy('shard', world.player.x + 3, world.player.z - 3, 0), Infinity)
+    }
   }))
-  await page.waitForFunction(() => (window as any).world.breath === 0)
-  // Software drawing takes longer than the breath waits, so the timing part runs without it.
-  const drawing = (on: boolean) => page.evaluate((on: boolean) => {
-    const view = (window as any).view
-    if (on) delete view.render
-    else view.render = () => {}
-  }, on)
-  await drawing(false)
-  await press()
-  await kill(3)
-  await lift()
-  await page.waitForTimeout(200)
-  await press()
-  await kill(2)
-  check(scope, 'a breath holds over a lifted finger', (await held()) === 5, `${await held()}`)
-  await drawing(true)
-  await lift()
-  await page.waitForFunction(() => (window as any).world.breath === 0)
-  await page.waitForTimeout(400)
-  const tally = () => page.locator('#breath').evaluate((element: HTMLElement) =>
-    ({ text: element.textContent ?? '', shown: element.getAnimations().length > 0 }))
-  const small = await tally()
-  check(scope, 'it rings out once the ship stands', small.shown && small.text.startsWith('5 in one breath+'), small.text)
-  await shot('breath-small')
-  await press()
-  await kill(14)
-  check(scope, 'a new drag cuts the tally short', !(await tally()).shown)
-  await lift()
-  await page.waitForFunction(() => (window as any).world.breath === 0)
-  await page.waitForTimeout(900)
-  check(scope, 'a long breath is counted in full', (await tally()).text.startsWith('14 in one breath'), (await tally()).text)
-  await shot('breath-large')
+  await page.waitForTimeout(1500)
+  check(scope, 'kills in a row heat the ship white, and standing still does not cool it', (await level()) === 3)
+  await shot('white-hot')
   await page.evaluate(() => (window as any).flight.do((world: any) => {
     delete world.die
-    delete world.nearMiss
   }))
 }
 
@@ -330,7 +287,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
 
   if (!naturalDeath) {
     await stealPower(page, scope, { drag, shot })
-    await breathe(page, scope, { touch, shot })
+    await heatUp(page, scope, { shot })
   }
 
   // Die: an enemy on the player. Keep the finger moving so the world runs and the enemy touches.
