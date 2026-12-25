@@ -178,6 +178,9 @@ export const tuning = {
     maxLength: 20,
     bonusFromWave: 3,
     bonusStep: 10,
+    // In a run's first region, unless it is the drift: hunters come one at a time, and this much as often. By feel:
+    // the other regions were made for a ship already armed, and a bare one died to their hunters.
+    startHunters: 0.35,
     startGap: 3, // by feel: forward cells between spawns
     gapStep: 0.2, // by feel: how much closer each wave brings them
     minGap: 2.3, // by feel

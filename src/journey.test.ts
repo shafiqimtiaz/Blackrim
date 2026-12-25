@@ -150,3 +150,18 @@ test('every region has three kinds or more from the first wave', () => {
     assert.ok(kinds.length >= 3, room)
   }
 })
+
+test('in a first region that is not the drift, hunters come one at a time', () => {
+  for (const [route, most] of [['rim', 1], ['drift', 2]] as const) {
+    const world = new World(seeded(1))
+    world.route = [route]
+    const kind = route === 'rim' ? 'flanker' : 'stalker'
+    let seen = 0
+    for (let i = 0; i < 40; i++) {
+      world.enemies.count = 0
+      world.waves['spawnPack'](world, kind, 0)
+      seen = Math.max(seen, world.enemies.count)
+    }
+    assert.equal(seen, most)
+  }
+})

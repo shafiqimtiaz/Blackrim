@@ -166,6 +166,8 @@ A run has a route of its own: six regions, none twice, then the collapse.
   The half you cross in decides. No card and no pause. With one region left there is one way, after the last boss none.
 - **Prizes,** two different ones: a shield, a named weapon, a time crystal, 15 coins or an extra twist.
 - **Place, not name.** Boss hits, the hole's speed and the collapse go by how far the run has come.
+- **A gentle start anywhere.** In a first region other than the drift, hunters come one at a time and less often. With
+  their full packs a bare ship lasted half as long there or less.
 
 The route and the fork are in `journey.ts`.
 
