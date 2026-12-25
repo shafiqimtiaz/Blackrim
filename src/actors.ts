@@ -390,9 +390,9 @@ export class Actors {
     if (twists.has('lasso')) path(tuning.twists.lasso.length, 0.025, lassoLine)
     if (moon) {
       this.ribbon(player, moon, 0.02, rope)
-      this.stand(moon, 0, 0, 1, moonSize(moon) / tuning.obstacles.asteroid.width).rotation.set(travel, travel * 2, 0)
+      this.stand(moon, 0, 0, 1, moonSize(moon, world.combos) / tuning.obstacles.asteroid.width).rotation.set(travel, travel * 2, 0)
       this.rest.moon.add(this.dummy, mooned, travel)
-      this.glows.add(moon.x, 0, moon.z, moonSize(moon) * 1.6, palette.accent, 0.5)
+      this.glows.add(moon.x, 0, moon.z, moonSize(moon, world.combos) * 1.6, palette.accent, 0.5)
     }
     this.ribbons.visible = this.ribbons.count > 0
     this.ribbons.instanceMatrix.needsUpdate = true

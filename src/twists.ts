@@ -1,4 +1,5 @@
-import { type Bullet, moveBullet, nearestEnemy } from './arsenal.ts'
+import { type Bullet, type BulletKind, moveBullet, nearestEnemy } from './arsenal.ts'
+import { completes } from './combos.ts'
 import { type CrowdKind, type Enemy, enemyStats, isBoss } from './enemies.ts'
 import type { CharacterKind } from './lobby.ts'
 import { gather } from './physics.ts'
@@ -28,8 +29,13 @@ export const twistPool = (world: World) =>
 export function offerTwists(world: World, except: TwistKind[] = []) {
   const left = twistPool(world).filter((kind) => !except.includes(kind))
   if (!left.length) return
-  world.choice = Array.from({ length: Math.min(tuning.twist.offered, left.length) }, () =>
+  const finishers = left.filter((kind) => completes(world, kind))
+  const choice = Array.from({ length: Math.min(tuning.twist.offered, left.length) }, () =>
     left.splice(Math.floor(world.random() * left.length), 1)[0])
+  if (finishers.length && !choice.some((kind) => finishers.includes(kind)) && world.random() < tuning.twist.finisher) {
+    choice[Math.floor(world.random() * choice.length)] = finishers[Math.floor(world.random() * finishers.length)]
+  }
+  world.choice = choice
   world.events.push({ type: 'choice' })
 }
 
@@ -47,6 +53,27 @@ export function throwUp(world: World) {
     world.addObstacle('fragment', x + dx * (radius + 0.1), centre + dz * (radius + 0.1), dx * speed * 0.3, dz * speed)
   }
   world.events.push({ type: 'throwUp', x, z: world.rimZ })
+  if (world.combos.has('spatBack')) spitUp(world, centre)
+}
+
+/** Indigestion: what it ate comes up with the rocks, on the player's side. */
+function spitUp(world: World, centre: number) {
+  const { aside, apart } = tuning.twists.overfed
+  const { radius } = tuning.hole
+  world.meals.forEach((kind, i) => {
+    const angle = (i % 2 ? -1 : 1) * (aside / 2 + Math.floor(i / 2) * apart * 2)
+    const [dx, dz] = [Math.sin(angle), -Math.cos(angle)]
+    const [x, z] = [world.player.x + dx * radius, centre + dz * radius]
+    Object.assign(world.allies.spawn(), { kind, x, z, dx, dz, life: tuning.twists.mutiny.travel, untilHit: 0 })
+  })
+  world.meals.length = 0
+}
+
+/** Press gang: what a helper or an ally has just broken joins the allies, while there is room. */
+export function recruit(world: World, enemy: Enemy) {
+  const { most } = tuning.combos.pressGang
+  if (!world.combos.has('pressGang') || enemy.hits > 0 || isBoss(enemy.kind) || world.allies.count >= most) return
+  defect(world, enemy)
 }
 
 export function defect(world: World, enemy: Enemy) {
@@ -78,6 +105,7 @@ export function moveAlly(world: World, ally: Ally, travel: number) {
   if (hit) {
     ally.untilHit = rest
     world.damage(hit, damage)
+    recruit(world, hit)
   }
   return true
 }
@@ -102,6 +130,7 @@ export function movePup(world: World, travel: number, hungry: boolean) {
     world.damage(enemy, Infinity)
   }
   pup.rest = stats.every
+  if (world.combos.has('minelayer')) world.launch('mine', pup.x, pup.z, 0).power = tuning.combos.minelayer.power
   world.events.push({ type: 'spark', x: pup.x, z: pup.z, from: 'player' })
 }
 
@@ -119,18 +148,49 @@ export function turnCoats(world: World) {
   })
 }
 
+/** Whether a bullet is one that can turn round: what stands, is lobbed, drags or lies in wait can't. */
+export function returns(kind: BulletKind) {
+  const { speedX, lob, pull } = tuning.bullets[kind]
+  return speedX > 0 && !lob && !pull && kind !== 'mine'
+}
+
+/** Windbag: out, back past the player, and out again larger, until its times are up. */
+function swing(world: World, bullet: Bullet, travel: number) {
+  const { away, turn } = tuning.twists.boomerang
+  const { grow } = tuning.combos.bigBreath
+  const { life } = tuning.bullets[bullet.kind]
+  const x = world.player.x - bullet.x
+  const z = world.player.z - bullet.z
+  if (bullet.back && z > 0) turnTowards(bullet, x, z, turn * travel)
+  const flying = moveBullet(world, bullet, travel)
+  if (!bullet.back) {
+    if (flying && Math.hypot(x, z) < away) return true
+    bullet.back = true
+    // Long enough to get home.
+    bullet.life = life * 3
+    return true
+  }
+  if (z > -0.2) return flying
+  Object.assign(bullet, { dx: 0, dz: -1, back: false, life, again: bullet.again - 1 })
+  bullet.grown *= grow
+  bullet.power *= grow
+  bullet.struck.length = 0
+  return bullet.again > 0
+}
+
 /** Moves one of the player's bullets on. With Nothing wasted a miss swings round and comes back, once. */
 export function flyBullet(world: World, bullet: Bullet, travel: number) {
   if (!world.twists.has('boomerang')) return moveBullet(world, bullet, travel)
+  if (bullet.again) return swing(world, bullet, travel)
   const { away, turn, times } = tuning.twists.boomerang
-  const { speedX, lob, pull, life } = tuning.bullets[bullet.kind]
+  const { life } = tuning.bullets[bullet.kind]
   const { player } = world
   const x = player.x - bullet.x
   const z = player.z - bullet.z
   // It turns until it has come down past the player, and then flies on.
   if (bullet.back && z > 0) turnTowards(bullet, x, z, turn * travel)
   const flying = moveBullet(world, bullet, travel)
-  if (bullet.back || bullet.struck.length || !speedX || lob || pull || bullet.kind === 'mine') return flying
+  if (bullet.back || bullet.struck.length || !returns(bullet.kind)) return flying
   if (flying && Math.hypot(x, z) < away) return true
   bullet.back = true
   bullet.life = life

@@ -313,9 +313,10 @@ export const tuning = {
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
   // Rule-benders, see twists.ts. One is picked as a run starts, one for each boss but the last, and one each time the
   // score reaches the next of `at`, which doubles past its end. All by feel.
+  // `finisher` is how often a card that would complete a combo is dealt in.
   // A boss's pick opens `after` cells past its fall, so that it is seen to go up, and no two within `apart` cells.
   // Its cards are dead at first, and `swap` is the coins it takes to draw others.
-  twist: { at: [20, 80, 200, 500], after: 1, apart: 6, offered: 3, swap: 10, safeTravel: 0.5, deadSeconds: 0.4 },
+  twist: { at: [20, 80, 200, 500], after: 1, apart: 6, offered: 3, finisher: 0.5, swap: 10, safeTravel: 0.5, deadSeconds: 0.4 },
   twists: {
     // The rim throws rocks up, no nearer the player's line than `aside` radians round the hole.
     overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [5, 7], aside: 0.3, apart: 0.075 },
@@ -345,6 +346,21 @@ export const tuning = {
     // The newest `gap` cells don't freeze, or it would be a shield at the tail.
     coldTrail: { name: 'Cold trail', text: 'You leave ice behind you that freezes enemies', length: 2, gap: 0.3, width: 0.24, freeze: 1.5, ship: 'frost' },
   },
+  // Two halves held at once, each a twist or a weapon, fuse, see combos.ts. All by feel.
+  combos: {
+    // How many times as hard the mine hits, which also draws it larger.
+    minelayer: { name: 'Messy eater', text: 'The Little one drops a mine after every meal', halves: ['pup', 'mine'], power: 1.5 },
+    // A pin slides at `speedX` for `travel` cells of the world's clock.
+    pins: { name: 'Ninepins', text: 'Hit a frozen enemy and it slides off, bowling others over', halves: ['ice', 'rocket'], speedX: 5, travel: 0.8, damage: 6 },
+    darkMoon: { name: 'Sulky moon', text: 'Your moon turns black and huge, and drags enemies in', halves: ['moon', 'well'], size: 2, reach: 1.2, pull: 1.5 },
+    pressGang: { name: 'Press gang', text: 'What your helper or allies break joins you', halves: ['mutiny', 'helper'], most: 6 },
+    // The cold trail's length and freeze once fused.
+    comet: { name: 'Snowball', text: 'At full speed only a boss can stop you, and your ice lasts', halves: ['ram', 'coldTrail'], trail: 4.5, freeze: 2.5 },
+    spatBack: { name: 'Indigestion', text: 'The hole spits up what it ate, and it fights for you', halves: ['overfed', 'mutiny'], most: 4 },
+    fishery: { name: 'Big catch', text: 'Loops pay double, and five at once cough up coins', halves: ['lasso', 'bait'], times: 2, big: 5, coins: 6 },
+    // How often the volley swings back, and how much larger and harder it is each time after.
+    bigBreath: { name: 'Windbag', text: 'A full held breath keeps coming back, bigger each time', halves: ['heldBreath', 'boomerang'], times: 3, grow: 1.35 },
+  } satisfies Record<string, { name: string; text: string; halves: [string, string] } & Record<string, unknown>>,
   hitTintTravel: 0.12,
   pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel, later for the heavy
   massGlide: 0.3,

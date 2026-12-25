@@ -42,6 +42,8 @@ export type Enemy = Point & {
   close: boolean
   /** It leads its pack: see `captain` in tuning.ts. */
   captain: boolean
+  /** Travel left sliding as a pin, see combos.ts. */
+  slide: number
 }
 
 // The stages of an attack, in `act`.
@@ -55,6 +57,7 @@ export function moveEnemy(world: World, enemy: Enemy, travel: number) {
   enemy.frozen -= travel
   enemy.x += enemy.pushX * travel
   enemy.z += enemy.pushZ * travel
+  if (enemy.slide > 0) return void (enemy.slide = enemy.slide - travel || -1)
   if (!isBoss(enemy.kind)) {
     const { mass } = tuning.enemies[enemy.kind]
     const fade = Math.exp((-tuning.pushFade / (1 + mass * tuning.massGlide)) * travel)

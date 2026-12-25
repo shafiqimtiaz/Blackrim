@@ -20,6 +20,11 @@ export type Bullet = Point & {
   power: number
   /** It missed once and is on its way back. */
   back: boolean
+  /** A helper fired it, see Press gang. */
+  mate: boolean
+  /** Times it has yet to come back, and how much larger it has grown doing so, see Windbag. */
+  again: number
+  grown: number
   /** Enemies it has already hit and flown on from. */
   struck: unknown[]
 }
@@ -58,8 +63,9 @@ export function moveBullet(world: World, bullet: Bullet, travel: number) {
 }
 
 /** How big a bullet is right now. Most never change. */
-export function bulletSize({ kind, life, dx, dz }: Bullet) {
+export function bulletSize({ kind, life, dx, dz, grown }: Bullet) {
   const stats = tuning.bullets[kind]
+  if (grown > 1) return { width: stats.width * grown, length: stats.length * grown }
   // A bolt that stands still is long, so fired sideways its box lies down with it.
   if (!stats.speedX && Math.abs(dx) > Math.abs(dz)) return { width: stats.length, length: stats.width }
   if (!stats.widen && !stats.swell) return stats
@@ -189,11 +195,13 @@ export class Arsenal {
       this.untilVolley += tuning.characters[world.character].every
       const { seconds, times } = tuning.twists.heldBreath
       world.power = 1 + (world.rested / seconds) * (times - 1)
+      world.swings = world.combos.has('bigBreath') && world.power === times ? tuning.combos.bigBreath.times : 0
       world.rested = 0
       this.volleys++
       this.volley(world, world.player)
       if (world.echo) this.volley(world, world.echo)
       world.power = 1
+      world.swings = 0
     }
     for (const kind of weaponKinds) {
       const { every } = tuning.weapons[kind]
@@ -254,7 +262,7 @@ export class Arsenal {
     }
     if (kind === 'helper') {
       for (const helper of this.helpers) {
-        if (helper.respawnIn <= 0) world.launch('gun', helper.x, helper.z, world.aim)
+        if (helper.respawnIn <= 0) world.launch('gun', helper.x, helper.z, world.aim).mate = true
       }
     }
     if (kind === 'guard') this.guardsStrike(world)

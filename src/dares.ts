@@ -15,6 +15,8 @@ type Frame = {
   back: number
   /** Whether any coin has been picked up this run. */
   paid: boolean
+  /** Combos ever made, this run's and all before. */
+  found: number
 }
 
 type Dare = {
@@ -58,8 +60,7 @@ export const dares: Record<Exclude<CharacterKind, 'needle'>, Dare> = {
   helix: { say: 'Juggle 5 twists at once', goal: 5, count: (_, { world }) => world.twists.size },
   breaker: tally('Bonk 5 enemies with rocks', 5, (event) => event.type === 'knock' && event.rock === true),
   mortar: tally('Stop time 3 times', 3, ({ type }) => type === 'stop'),
-  // Stands in until there are combos to find.
-  trident: tally('Beat a boss with no shield on', 1, (event, world) => bossFalls(event) && !world.shield),
+  trident: { say: 'Find 2 combos', goal: 2, count: (_, { found }) => found },
   graviton: tally('Beat 2 bosses', 2, bossFalls),
 }
 const dareKinds = Object.keys(dares) as (keyof typeof dares)[]
@@ -87,7 +88,7 @@ export class Tally {
     this.from = velocity.x || velocity.z ? Math.min(this.from, player.z) : player.z
     this.paid ||= events.some(({ type }) => type === 'coin')
     const live = started && !choice && !death
-    const frame = { world, events, seconds, live, back: player.z - this.from, paid: this.paid }
+    const frame = { world, events, seconds, live, back: player.z - this.from, paid: this.paid, found: save.found.length }
     const fresh = dareKinds.filter((kind) => {
       const { count, goal } = dares[kind]
       const now = (this.now[kind] = count(this.now[kind] ?? 0, frame))

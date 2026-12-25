@@ -445,6 +445,9 @@ export class SoundEngine {
         return this.sound('weapon', 0.4)
       case 'region':
         return
+      case 'combo':
+        this.duck()
+        return this.sound('fanfare', 0.55)
       case 'throwUp':
         return this.sound('boom', 0.45)
       case 'lasso':
