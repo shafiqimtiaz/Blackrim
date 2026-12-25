@@ -1,4 +1,4 @@
-import { type BossKind, bossKinds, moveBoss } from './bosses.ts'
+import { type BossKind, moveBoss } from './bosses.ts'
 import { ball, circle, seek, sway, turnTowards, vee } from './steer.ts'
 import { tuning } from './tuning.ts'
 import type { Point, World } from './world.ts'
@@ -6,12 +6,11 @@ import type { Point, World } from './world.ts'
 export type CrowdKind = keyof typeof tuning.enemies
 export type EnemyKind = CrowdKind | BossKind
 export const crowdKinds = Object.keys(tuning.enemies) as CrowdKind[]
-export const enemyKinds: EnemyKind[] = [...crowdKinds, ...bossKinds]
 export const enemyStats: Record<EnemyKind, { width: number; length: number; hits: number; points: number }> = {
   ...tuning.enemies,
   ...tuning.bosses,
 }
-export const isBoss = (kind: EnemyKind): kind is BossKind => kind in tuning.bosses
+export const isBoss = (kind: string): kind is BossKind => kind in tuning.bosses
 export type Enemy = Point & {
   kind: EnemyKind
   /** Unit heading. */
@@ -351,10 +350,7 @@ const minds: Record<CrowdKind, Mind> = {
     advance(enemy, enemy.speedX, travel)
   },
 
-  helicopter: (world, enemy, travel) => {
-    advance(enemy, enemy.speedX, travel)
-    streamSideways(world, enemy, travel)
-  },
+  helicopter: streamSideways,
 
   moneybox: (world, enemy, travel) => {
     sway(enemy, enemy.age, travel, enemy.speedX, 0.18, 6)

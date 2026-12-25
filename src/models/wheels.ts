@@ -1,9 +1,9 @@
 import { palette } from '../palette.ts'
 import type { Triple } from '../rig.ts'
-import { assemble, gem, loft, pair, part, plate } from '../shape.ts'
+import { assemble, chamfered, gem, loft, pair, panel, part, plate, post, rim, round } from '../shape.ts'
 import type { Model } from './model.ts'
-import { post, rivet, rod, spin, tones } from './tin.ts'
-import { chamfered, panel, rim, round, wheel } from './toy-parts.ts'
+import { rivet, rod, spin, tones } from './tin.ts'
+import { wheel } from './toy-parts.ts'
 
 // Everything that rolls. Colours repeat among them, so their outlines from above must do the telling apart.
 

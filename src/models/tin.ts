@@ -4,7 +4,7 @@ import { enemyColor, palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
 import { gem, loft } from '../shape.ts'
 
-// What the enemy toys add to toy-parts.ts: their colours, turned posts and rods.
+// What the enemy toys add to toy-parts.ts: their colours, rods and rivets.
 
 /** The colours an enemy toy is painted in, all from the one that tells its behaviour. */
 export function tones(kind: CrowdKind) {
@@ -22,12 +22,6 @@ export function rod(from: Triple, to: Triple, start: number, end = start, sides 
     { at: [0, 0, along.length()], width: end * 2, height: end * 2 },
   ]).applyQuaternion(turn).translate(...from)
 }
-
-/** A turned post: rings of [height, width, depth] stacked over a spot on the floor. */
-export const post = (sides: number, rings: [y: number, width: number, depth?: number][], x = 0, z = 0) =>
-  loft(sides, rings.map(([y, width, depth = width]) => ({ at: [0, 0, y], width, height: depth })))
-    .rotateX(-Math.PI / 2)
-    .translate(x, 0, z)
 
 /** Goes round its axis, a set number of turns per cell. */
 export const spin = (joint: Triple, turn: Triple, rate: number): Motion => ({ spin: true, joint, turn, rate })

@@ -3,7 +3,7 @@ import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
 import { Lobby } from './lobby.ts'
-import { enemyColor } from './palette.ts'
+import { enemyColor, palette } from './palette.ts'
 import { collectCoin, load, record, rewind, store } from './save.ts'
 import { share } from './share.ts'
 import { tuning } from './tuning.ts'
@@ -94,7 +94,7 @@ function handle(event: GameEvent) {
       }
       break
     case 'close':
-      hud.popUp(event, 'Close', '#7cc4c0')
+      hud.popUp(event, 'Close', `#${palette.playerPale.toString(16)}`)
       break
     case 'wave':
       hud.announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')

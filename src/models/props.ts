@@ -1,13 +1,13 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import type { BufferGeometry } from 'three'
 import { palette, rooms } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, gem, loft, part, plate, spike } from '../shape.ts'
+import { assemble, gem, loft, part, plate, post, spike, triangles } from '../shape.ts'
 import type { Obstacle } from '../world.ts'
 import type { WorldKind } from '../worlds.ts'
 
 /** A turned shape standing on the floor, from [height, radius] pairs going up. */
 const turned = (sides: number, profile: [y: number, radius: number][]) =>
-  loft(sides, profile.map(([y, radius]) => ({ at: [0, 0, y], width: radius * 2, height: radius * 2 }))).rotateX(-Math.PI / 2)
+  post(sides, profile.map(([y, radius]) => [y, radius * 2]))
 
 /** A rod along z with chamfered ends, lying on the floor. */
 const rod = (sides: number, length: number, width: number, height = width) => {
@@ -38,7 +38,7 @@ function slab(width: number, height: number, depth: number, bevel = 0.05) {
     }
     corners.push(0, height, 0, ...point(i + 1, ...levels[3]), ...point(i, ...levels[3]))
   }
-  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3))
+  return triangles(corners)
 }
 
 /** A cog lying flat. */

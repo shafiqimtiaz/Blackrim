@@ -101,7 +101,7 @@ const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number)
   },
   alarm: (shoot) =>
     Array.from({ length: ring }, (_, i) =>
-      shoot('chime', (i / ring) * Math.PI * 2, 0, tuning.player.length / 2))[0],
+      shoot('chime', (i / ring) * Math.PI * 2, 0, tuning.characters.alarm.length / 2))[0],
   dealer: (shoot) => {
     for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('card', angle)
     return shoot('card')
@@ -221,7 +221,7 @@ export class Arsenal {
           this.launch(world, kind, 0, offset * 0.24)
           break
         case 'mine':
-          this.launch(world, 'mine', 0, offset * 0.4, tuning.player.length)
+          this.launch(world, 'mine', 0, offset * 0.4, tuning.characters[world.character].length)
           break
       }
     }
@@ -234,7 +234,7 @@ export class Arsenal {
   }
 
   private launch(world: World, kind: BulletKind, angle: number, across = 0, back = 0, from: Point = world.player) {
-    return world.launch(kind, from.x + across, from.z - tuning.player.length / 2 + back, angle)
+    return world.launch(kind, from.x + across, from.z - tuning.characters[world.character].length / 2 + back, angle)
   }
 
   private moveGuards({ player }: World, travel: number) {

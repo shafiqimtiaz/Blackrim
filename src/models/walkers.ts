@@ -1,10 +1,11 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import type { BufferGeometry } from 'three'
 import { palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, gem, loft, pair, part, plate } from '../shape.ts'
+import {
+  assemble, chamfered, gem, loft, pair, panel, part, plate, post, rim, round, type Spot, triangles,
+} from '../shape.ts'
 import type { Model } from './model.ts'
-import { post, rivet, rod, spin, tones } from './tin.ts'
-import { type Spot, chamfered, panel, rim, round } from './toy-parts.ts'
+import { rivet, rod, spin, tones } from './tin.ts'
 
 // Toys that march, hop, roll, float or are pulled along.
 
@@ -94,7 +95,7 @@ export function marble(): Model {
         const [c, d] = [corner(column, row + 1), corner(column + 1, row + 1)]
         return [...(row > 0 ? [a, b, c] : []), ...(row < rows - 1 ? [b, d, c] : [])].flat()
       }).flat()
-      return part(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3)), color)
+      return part(triangles(corners), color)
     })),
   }
 }

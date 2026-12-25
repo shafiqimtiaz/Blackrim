@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CircleGeometry, Color, type DirectionalLight, Float32BufferAttribute, Fog, HemisphereLight,
+  CircleGeometry, Color, type DirectionalLight, Fog, HemisphereLight,
   InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, Object3D, RingGeometry, type Scene, Vector3,
 } from 'three'
 import { Darkness } from './darkness.ts'
@@ -8,6 +8,7 @@ import { createHorizon } from './horizon.ts'
 import { roomProps } from './models/props.ts'
 import { palette, rooms } from './palette.ts'
 import { Troop } from './rig.ts'
+import { triangles } from './shape.ts'
 import { tuning } from './tuning.ts'
 import type { Point, World } from './world.ts'
 import { stretchAt, worldAt, type WorldKind, worldKinds } from './worlds.ts'
@@ -201,8 +202,7 @@ function createLine() {
     bar(i * DASH, hour ? 0.085 : 0.055, hour ? 0.34 : 0.15)
     bar((i + 0.5) * DASH, 0.14, 0.035)
   }
-  const geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3))
-  const mesh = new Mesh(geometry, new MeshBasicMaterial({ color: palette.player }))
+  const mesh = new Mesh(triangles(corners), new MeshBasicMaterial({ color: palette.player }))
   mesh.frustumCulled = false
   return mesh
 }
