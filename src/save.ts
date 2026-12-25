@@ -28,11 +28,13 @@ export type Save = {
   captainHints: number
   goals: Goal[]
   wreck: Wreck | null
+  /** Ships won by their dares. Each opens a twist, see tuning.ts. */
+  won: CharacterKind[]
 }
 
 export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'needle', runs: {}, giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
-  goals: newGoals(), wreck: null,
+  goals: newGoals(), wreck: null, won: [],
 })
 
 /** Characters from older builds, and who took over their runs. */

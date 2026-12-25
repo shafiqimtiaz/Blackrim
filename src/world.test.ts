@@ -20,7 +20,9 @@ function run(world: World, seconds: number, speed = { x: 0, z: 0 }, frame = FRAM
 
 function withoutWaves() {
   const world = new World(() => 0.5)
+  world['openPick'] = () => {}
   world.waves.update = () => {}
+  world['openPick'] = () => {}
   return world
 }
 
@@ -30,6 +32,7 @@ function addEnemy(world: World, x: number, z: number, speedX = 0) {
 
 test('nothing runs before the first drag', () => {
   const world = new World()
+  world['openPick'] = () => {}
   run(world, 5)
   assert.equal(world.horizonZ, tuning.hole.startBehind)
   assert.equal(world.travel, 0)
@@ -186,6 +189,7 @@ test('lines pay 10 points from wave 3, then 10 more each wave', () => {
 
 test('lines come 10 to 20 cells apart, and early waves hold only early enemies', () => {
   const world = new World()
+  world['openPick'] = () => {}
   world['die'] = () => {}
   world.waves['updateBoss'] = () => {}
   const lines: number[] = []
@@ -333,6 +337,7 @@ test('carriers drop coins and a weapon, which the player picks up', () => {
 
 test('a weapon carrier comes at least every second wave, coins every wave', () => {
   const world = new World()
+  world['openPick'] = () => {}
   world['die'] = () => {}
   const seen = new Map<number, { weapons: number; coins: number }>()
   const plan = world.waves['planCarriers'].bind(world.waves)
@@ -358,6 +363,7 @@ test('a weapon carrier comes at least every second wave, coins every wave', () =
 
 test('a region ends with its boss, announced about 4 cells of travel ahead', () => {
   const world = new World(() => 0.99)
+  world['openPick'] = () => {}
   world['die'] = () => {}
   world.drag(0, -0.01)
   world.update(FRAME)
@@ -471,6 +477,11 @@ test('the start area has no darkness or enemies until the line is crossed', () =
   assert.equal(world.waves.wave, 0)
   run(world, 2, { x: 0, z: -1 })
   assert.equal(world.lobby, null)
+  // A pick opens at the line, before the first enemy.
+  assert.equal(world.choice!.length, 3)
+  assert.equal(world.enemies.count + world.waves.wave, 0)
+  while (world.choice) world.choose(0)
+  run(world, 1, { x: 0, z: -1 })
   assert.equal(world.waves.wave, 1)
   assert.ok(world.horizonZ - world.player.z > 3)
 })

@@ -16,6 +16,10 @@ export type Bullet = Point & {
   life: number
   /** -1 or 1 for one of a mirrored pair, else 0. */
   side: number
+  /** How many times as hard it hits. */
+  power: number
+  /** It missed once and is on its way back. */
+  back: boolean
   /** Enemies it has already hit and flown on from. */
   struck: unknown[]
 }
@@ -49,13 +53,15 @@ export function moveBullet(world: World, bullet: Bullet, travel: number) {
   bullet.z += bullet.dz * speed * travel
   bullet.life -= travel
   if (stats.pull) gather(world, bullet, stats.reach, stats.pull * travel)
-  if ((stats.lob || stats.pull) && bullet.life <= 0) world.explode(bullet, stats.splash, stats.damage, stats.push)
+  if ((stats.lob || stats.pull) && bullet.life <= 0) world.explode(bullet, stats.splash, stats.damage * bullet.power, stats.push)
   return bullet.life > 0 && Math.abs(bullet.z - world.player.z) < tuning.bulletRange
 }
 
 /** How big a bullet is right now. Most never change. */
-export function bulletSize({ kind, life }: Bullet) {
+export function bulletSize({ kind, life, dx, dz }: Bullet) {
   const stats = tuning.bullets[kind]
+  // A bolt that stands still is long, so fired sideways its box lies down with it.
+  if (!stats.speedX && Math.abs(dx) > Math.abs(dz)) return { width: stats.length, length: stats.width }
   if (!stats.widen && !stats.swell) return stats
   const flown = stats.life - life
   return { width: stats.width + stats.widen * flown, length: stats.length + stats.swell * flown }
@@ -181,9 +187,13 @@ export class Arsenal {
     this.untilVolley -= travel
     if (this.untilVolley <= 0) {
       this.untilVolley += tuning.characters[world.character].every
+      const { seconds, times } = tuning.twists.heldBreath
+      world.power = 1 + (world.breath / seconds) * (times - 1)
+      world.breath = 0
       this.volleys++
-      this.fireVolley(world, world.player)
-      if (world.echo) this.fireVolley(world, world.echo)
+      this.volley(world, world.player)
+      if (world.echo) this.volley(world, world.echo)
+      world.power = 1
     }
     for (const kind of weaponKinds) {
       const { every } = tuning.weapons[kind]
@@ -195,8 +205,8 @@ export class Arsenal {
     }
   }
 
-  /** The character's own attack, from the player or from the echo. Stacked gun barrels come along. */
-  private fireVolley(world: World, from: Point) {
+  /** The character's own attack, from the player, the echo or a near miss. Stacked gun barrels come along. */
+  volley(world: World, from: Point) {
     const shoot: Shoot = (kind, angle = 0, across = 0, back = 0) =>
       this.launch(world, kind, angle, across, back, from)
     const twins = this.levels.twin
@@ -244,14 +254,17 @@ export class Arsenal {
     }
     if (kind === 'helper') {
       for (const helper of this.helpers) {
-        if (helper.respawnIn <= 0) world.launch('gun', helper.x, helper.z, 0)
+        if (helper.respawnIn <= 0) world.launch('gun', helper.x, helper.z, world.aim)
       }
     }
     if (kind === 'guard') this.guardsStrike(world)
   }
 
   private launch(world: World, kind: BulletKind, angle: number, across = 0, back = 0, from: Point = world.player) {
-    return world.launch(kind, from.x + across, from.z - world.size.length / 2 + back, angle)
+    const z = back - world.size.length / 2
+    // All of it turns with the aim, which is up the screen unless a twist says otherwise.
+    const [sin, cos] = [Math.sin(world.aim), Math.cos(world.aim)]
+    return world.launch(kind, from.x + across * cos - z * sin, from.z + across * sin + z * cos, angle + world.aim)
   }
 
   private moveGuards({ player }: World, travel: number) {

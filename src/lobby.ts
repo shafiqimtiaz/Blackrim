@@ -110,6 +110,9 @@ export class Lobby {
     world.hard = save.hard
     if (world.hard) world.waves.wave = tuning.hard.startWave
     world.wreck = save.wreck && { ...save.wreck }
+    world.won = [...save.won]
+    // The first pick opens at once.
+    world.picks = 1
     world.lobby = null
     world.events.push({ type: 'start' })
   }
