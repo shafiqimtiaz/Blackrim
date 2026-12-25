@@ -15,7 +15,8 @@ import type { GameEvent, Point, SparkKind, World } from './world.ts'
 const SWOOP_SECONDS = 1.2
 const RISE_SECONDS = 0.8
 const LOW_PITCH = MathUtils.degToRad(19)
-const LOW_AWAY = 3.6
+const LOW_AWAY = 4
+const LOW_LOOK = 0.35
 const LOW_FOV = 64
 /** Frame time to stay under. Slower than this and the picture is drawn with fewer pixels. */
 const SLOW_FRAME = 1 / 50
@@ -137,6 +138,7 @@ export class View {
           this.addShake(event.radius > 3 ? 1 : 0.3)
           this.effects.ring(event, palette.rim, event.radius)
           this.effects.flash(event, event.radius)
+          this.scenery.ripple(event, event.radius)
           break
         case 'close':
           this.effects.streak(event, player)
@@ -230,10 +232,8 @@ export class View {
   /** From above while running. After a fall it swoops down beside the pieces and drifts slowly round them. */
   private aim({ player, death }: World, now: number, seconds: number) {
     this.low = MathUtils.clamp(this.low + seconds / (death ? SWOOP_SECONDS : -RISE_SECONDS), 0, 1)
-    // Caught by the dark it looks from the side, or the dark itself would stand between lens and wreck.
-    const dark = death === 'hole'
-    const drift = Math.sin(Math.max(0, this.deadSeconds - 0.6) * 0.16)
-    if (death) this.yaw = dark ? -1.5 - 0.2 * drift : 0.3 * drift
+    // It looks back past the wreck into the hole, which stands up to face it.
+    if (death) this.yaw = Math.PI + 0.18 * Math.sin(Math.max(0, this.deadSeconds - 0.6) * 0.16)
     const down = MathUtils.smoothstep(this.low, 0, 1)
     const { height } = tuning.camera
 
@@ -241,7 +241,7 @@ export class View {
     const shake = this.shake ** 2 * 0.12
     const above = height / Math.sin(this.pitch)
     this.target.set(player.x, 0, player.z + this.cameraBehind - height / Math.tan(this.pitch))
-    this.point.set(this.fallen.x, 0.35, this.fallen.z - (Math.abs(this.yaw) > 0.8 ? 0.2 : 0.8))
+    this.point.set(this.fallen.x, LOW_LOOK, this.fallen.z + 0.8)
     this.target.lerp(this.point, down)
     const pitch = MathUtils.lerp(this.pitch, LOW_PITCH, down)
     const away = MathUtils.lerp(above, LOW_AWAY, down)
