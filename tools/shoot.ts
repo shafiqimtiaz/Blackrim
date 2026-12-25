@@ -2,27 +2,17 @@
 //   node tools/shoot.ts gallery out.png "set=characters&view=game&travel=0.3"
 //   node tools/shoot.ts play out.png "<javascript run in the page first>" <seconds of running> [drag x, z per second in pixels]
 // In play, `world` and `view` are the live game. The page starts past the start area unless the script keeps world.lobby.
-import { createRequire } from 'node:module'
-import { createServer } from 'vite'
+import { startStage } from './stage.ts'
 
-const { chromium } = createRequire('/opt/')('playwright')
 const [mode, out, script = '', seconds = '2', dragX = '0', dragZ = '-160'] = process.argv.slice(2)
-const server = await createServer({ server: { port: 0, hmr: false }, logLevel: 'error', cacheDir: `node_modules/.vite-${process.pid}` })
-await server.listen()
-const address = server.resolvedUrls!.local[0]
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const stage = await startStage()
 const size = mode === 'gallery' ? { width: 1200, height: 1200 } : { width: 412, height: 915 }
-const page = await browser.newPage({ viewport: size, hasTouch: mode !== 'gallery' })
-page.on('pageerror', (error: Error) => {
-  console.error('page error:', error.message)
-  process.exit(1)
-})
-page.on('console', (line: { type(): string; text(): string }) => line.type() === 'error' && console.error(line.text()))
+const { page, errors } = await stage.page(size, mode !== 'gallery')
 if (mode === 'gallery') {
-  await page.goto(`${address}gallery.html?${script}`)
+  await page.goto(`${stage.address}gallery.html?${script}`)
   await page.waitForFunction(() => document.title === 'ready')
 } else {
-  await page.goto(address)
+  await page.goto(stage.address)
   await page.waitForFunction(() => 'world' in window)
   await page.evaluate(`(() => { ${script.includes('lobby') ? '' : 'world.lobby = null;'} ${script} })()`)
   // The finger is dragged inside the page in step with frames, so a slow machine still covers the distance.
@@ -42,6 +32,9 @@ if (mode === 'gallery') {
   )
   console.log(await page.evaluate('JSON.stringify({ ...view.cost, score: world.score, wave: world.waves.wave, death: world.death })'))
 }
+if (errors.length) {
+  console.error(errors.join('\n'))
+  process.exit(1)
+}
 await page.screenshot({ path: out })
-await browser.close()
-await server.close()
+await stage.close()
