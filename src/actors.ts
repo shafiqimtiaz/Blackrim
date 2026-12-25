@@ -12,7 +12,7 @@ import { bossModels } from './models/bosses.ts'
 import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
 import { guardModel, helperModel, padModels, pickupModels, type StandingPad, stands } from './models/items.ts'
-import { FLIGHT, type Light, type Model } from './models/model.ts'
+import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
 import { palette } from './palette.ts'
@@ -92,7 +92,7 @@ class Cast {
     dummy.updateMatrix()
     this.troop.add(dummy.matrix, tint, stride, effort)
     if (!this.model.lights || !shine) return
-    for (const { at, size, color } of this.model.lights as Light[]) {
+    for (const { at, size, color } of this.model.lights) {
       const { x, y, z } = this.at.fromArray(at).applyMatrix4(dummy.matrix)
       this.glows.add(x, y, z, size * dummy.scale.x, color, shine)
     }
@@ -109,13 +109,15 @@ export class Actors {
   private pads: Record<StandingPad, Cast>
   private rest: Record<'guard' | 'helper' | 'shot', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
+  /** Every cast's, emptied and filled each frame. */
+  private troops: Troop[]
   private shield = new Group()
   private marks: InstancedMesh
   private crystals: InstancedMesh
   private postures = new WeakMap<Enemy, Posture>()
   private axis = new Vector3()
   private color = new Color()
-  /** The spring of the recoil: how far back the player is pushed, and how fast that changes. */
+  /** The recoil: how far back the player is pushed, and how fast that changes. */
   private kickBack = 0
   private kickSpeed = 0
   /** The player's speed, followed slowly, so that the difference says how they speed up. */
@@ -139,6 +141,8 @@ export class Actors {
       guard: new Cast(scene, glows, guardModel(), COMPANIONS), helper: new Cast(scene, glows, helperModel(), COMPANIONS),
       shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
     }
+    this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
+      Object.values<Cast>(casts).map(({ troop }) => troop))
 
     // A painted glass shell with its edges drawn.
     const shell = new IcosahedronGeometry(1, 0)
@@ -184,21 +188,20 @@ export class Actors {
 
   /** The step is how far the player moved since the last frame. A hidden player is in pieces. */
   update(world: World, step: number, seconds: number, hidden: boolean) {
-    const everything = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
-      Object.values<Cast>(casts).map(({ troop }) => troop))
-    if (this.echo) everything.push(this.echo.troop)
-    for (const troop of everything) troop.clear()
+    for (const troop of this.troops) troop.clear()
+    this.echo?.troop.clear()
     this.crystals.count = 0
-    this.spring(step)
+    this.recoil(step)
     this.placePlayer(world, step, seconds, hidden)
-    for (let i = 0; i < world.enemies.count; i++) this.placeEnemy(world.enemies.items[i])
+    world.enemies.each((enemy) => this.placeEnemy(enemy))
     this.placeRest(world)
-    for (const troop of everything) troop.flush()
+    for (const troop of this.troops) troop.flush()
+    this.echo?.troop.flush()
     this.crystals.visible = this.crystals.count > 0
     this.crystals.instanceMatrix.needsUpdate = true
   }
 
-  private spring(step: number) {
+  private recoil(step: number) {
     const parts = Math.ceil(step / 0.02)
     for (let i = 0; i < parts; i++) {
       this.kickSpeed -= (300 * this.kickBack + 20 * this.kickSpeed) * (step / parts)
@@ -260,7 +263,12 @@ export class Actors {
 
   private placeEcho(at: Point, character: CharacterKind, stride: number) {
     if (this.echo?.kind !== character) {
-      if (this.echo) this.scene.remove(this.echo.troop.mesh)
+      if (this.echo) {
+        const { mesh } = this.echo.troop
+        this.scene.remove(mesh)
+        mesh.geometry.dispose()
+        mesh.dispose()
+      }
       const troop = new Troop(this.scene, this.shape(character), 1)
       troop.mesh.material = ghost
       this.echo = { kind: character, troop }
@@ -369,21 +377,18 @@ export class Actors {
 
   private placeRest(world: World) {
     const { travel, arsenal, lobby } = world
-    const each = <T>({ items, count }: { items: T[]; count: number }, place: (item: T) => void) => {
-      for (let i = 0; i < count; i++) place(items[i])
-    }
-    each(world.obstacles, ({ kind, x, z, angle, tint }) => {
+    world.obstacles.each( ({ kind, x, z, angle, tint }) => {
       this.stand({ x, z })
       // A hulk only turns about its own length, or it wouldn't fit its hitbox.
       if (kind !== 'hulk') this.dummy.rotation.set(angle * 0.7, angle, angle * 0.4)
       this.bodies[kind].add(this.dummy, tint > 0 ? struck : plain, travel)
     })
-    each(world.bullets, (bullet) => {
+    world.bullets.each((bullet) => {
       poseBullet(this.stand(bullet, 0, bullet.dx, bullet.dz), bullet)
       this.bullets[bullet.kind].add(this.dummy, plain, travel)
     })
-    each(world.shots, (shot) => this.rest.shot.add(this.stand(shot), plain, travel))
-    each(world.pickups, (pickup) => {
+    world.shots.each((shot) => this.rest.shot.add(this.stand(shot), plain, travel))
+    world.pickups.each((pickup) => {
       this.stand(pickup, Math.sin(travel * 4 + pickup.x * 9) * 0.04)
       this.dummy.rotation.y = travel * 2.5 + pickup.x * 9
       this.pickups[pickup.kind].add(this.dummy, plain, travel)
@@ -393,7 +398,7 @@ export class Actors {
       if (helper.respawnIn <= 0) this.rest.helper.add(this.stand(helper, 0, 0, -1), plain, travel)
     }
     if (!lobby) return
-    each(lobby.pads, (pad) => {
+    lobby.pads.each((pad) => {
       if (!stands(pad.kind)) {
         this.carry(pad.kind, pad, Math.PI, 0, 0, tuning.lobby.shelfSize)
         return this.bodies[pad.kind].add(this.dummy, plain, 0, 0, 0.4)
