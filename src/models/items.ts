@@ -114,16 +114,20 @@ export const wayModel = (): Model => hover([
  * unlike all else that flies, and pale and orange as what is the player's.
  */
 export const gateModel = (): Model => {
+  const tip = -0.75
   // Taller than wide, and tipped back so the camera sees it as a ring and not a bar.
-  const stand = <T extends BufferGeometry>(shape: T) => shape.scale(1, 1.3, 1).rotateX(-0.75) as T
+  const stand = <T extends BufferGeometry>(shape: T) => shape.scale(1, 1.3, 1).rotateX(tip) as T
   // Unindexed, so that its facets stay flat.
   const ring = (radius: number, tube: number) => stand(new TorusGeometry(radius, tube, 4, 10).toNonIndexed())
-  const card = () => plate([[0, 0.14], [0.065, 0.02], [0, -0.1], [-0.065, 0.02]], 0.03).rotateX(Math.PI / 2)
+  // Outlined flat, then stood up in the ring's own plane, where they go round like a wheel.
+  const card = plate([[0, 0.1], [0.075, 0], [0, -0.1], [-0.075, 0]], 0.03).rotateX(Math.PI / 2).translate(0, 0.16, 0)
+  const wheel: Motion = { turn: [0, -Math.sin(tip), Math.cos(tip)], spin: true, rate: 0.5 }
   return hover([
-    part(ring(0.45, 0.045), white, {}, 0.45),
-    part(ring(0.37, 0.018), accent, {}, 1),
+    part(ring(0.45, 0.035), white, {}, 0.35),
+    part(ring(0.38, 0.018), accent, {}, 1),
     ...around(4, (a) => part(stand(splinter(0.4, 0.5, 0.64, 0.1).rotateY(a).rotateX(-Math.PI / 2)), accent, {}, 0.9)),
-    ...around(3, (a) => part(stand(card().translate(0, 0, 0.13).rotateY(a)), a ? cream : accent, spin(0.5), 0.8)),
+    ...around(3, (a) => part(card.clone().rotateZ(a).rotateX(tip), a ? cream : accent, wheel, 0.8)),
+    part(ball(0.045, 4), rim, {}, 1),
   ], halo(0.5, accent))
 }
 

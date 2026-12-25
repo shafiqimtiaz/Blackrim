@@ -525,12 +525,13 @@ body[data-place='run'] #prompt {
   top: 0;
   bottom: 0;
   left: 3px;
-  width: 9px;
+  width: 13px;
   background:
-    linear-gradient(transparent, #ffdba0 70%, transparent) 0 0 / 1px 190px,
-    linear-gradient(transparent, #ff8038 70%, transparent) 7px 90px / 1px 260px;
+    linear-gradient(transparent 55%, #ffdba0 90%, transparent) 0 0 / 2px 190px,
+    linear-gradient(transparent 70%, #ff8038 94%, transparent) 6px 90px / 2px 260px,
+    linear-gradient(transparent 75%, #ffdba0 95%, transparent) 11px 40px / 1px 150px;
   background-repeat: repeat-y;
-  opacity: 0.55;
+  opacity: 0.6;
   animation: run 0.9s linear infinite;
 }
 #rush::after {
@@ -540,7 +541,7 @@ body[data-place='run'] #prompt {
 }
 @keyframes run {
   to {
-    background-position: 0 190px, 7px 350px;
+    background-position: 0 190px, 6px 350px, 11px 190px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
