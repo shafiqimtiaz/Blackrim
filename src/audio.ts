@@ -46,7 +46,7 @@ export function mixOf({ place, pace, danger, multiplier, boss, stopped }: Mood) 
     const layers = { bed: 1, lead: 0.6, pulse: 0, drive: 0, boss: 0, dark: 0 }
     return { rate: 0.85 + 0.15 * running, cutoff: 3000 * 6 ** running, volume: 1, layers }
   }
-  const combo = [ramp(pace, 0.5, 0.9) * 0.35, 0.75, 1][multiplier - 1]
+  const combo = [ramp(pace, 0.05, 0.3) * 0.5, 0.75, 1][multiplier - 1]
   return {
     rate: place === 'dead' ? 0.08 : SLOWEST + (1 - SLOWEST) * running,
     cutoff: 400 * 45 ** (place === 'dead' ? 0 : running),
@@ -55,7 +55,7 @@ export function mixOf({ place, pace, danger, multiplier, boss, stopped }: Mood) 
     layers: {
       bed: 1,
       pulse: ramp(pace, 0.01, 0.15),
-      drive: Math.min(1, Math.max(ramp(pace, 0.12, 0.45), (multiplier - 1) * 0.6)) * (boss ? 0.5 : 1),
+      drive: Math.min(1, Math.max(ramp(pace, 0.3, 0.8) * 0.6, (multiplier - 1) * 0.6)) * (boss ? 0.5 : 1),
       lead: combo * (boss ? 0.4 : 1),
       boss: boss ? 1 : 0,
       dark: danger,

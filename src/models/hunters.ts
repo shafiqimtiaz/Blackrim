@@ -122,19 +122,17 @@ const wisp = (): Model => ({
     ...[-1, 0, 1].flatMap((s) => {
       const knee: Spot = [s * 0.14, -0.26]
       const end: Spot = [s * 0.17, s ? -0.52 : -0.62]
-      const phase = s * 0.2
       return [
-        part(spar([s * 0.03, -0.06], knee, 0.055, 0.035), teal, { slide: [0.035, 0, 0], phase, rate: 2 }, 0.45),
-        part(spar(knee, end, 0.035, 0), teal, { slide: [0.08, 0, 0], phase: phase + 0.25, rate: 2 }, 0.45),
-        slit(end[0], 0.02, end[1], 0.04, 0.09, cyan, { slide: [0.08, 0, 0], phase: phase + 0.25, rate: 2 }),
+        part(spar([s * 0.03, -0.06], knee, 0.055, 0.035), teal, {}, 0.45),
+        part(spar(knee, end, 0.035, 0), teal, {}, 0.45),
+        slit(end[0], 0.02, end[1], 0.04, 0.09, cyan, {}),
       ]
     }),
   ]).scale(0.85, 1, 0.85),
-  gait: 'swim',
   lights: [{ at: [0, 0.1, 0.07], size: 0.3, color: cyan }],
 })
 
-// Two sickle jaws on one dark knot, biting.
+// Two sickle jaws on one dark knot.
 const fang = (): Model => ({
   geometry: assemble([
     part(hull([
@@ -158,9 +156,9 @@ const fang = (): Model => ({
   lights: [{ at: [0, 0.14, -0.23], size: 0.38, color: cyan }],
 })
 
-// A serpent in joints, each a little behind the one before, so a wave runs down it.
+// A serpent in joints, each a little behind the one before, so a long slow wave runs down it.
 const tendril = (): Model => {
-  const swim = (joint: number): Motion => ({ slide: [0.02 + joint * 0.018, 0, 0], phase: -joint * 0.14, rate: 1.4 })
+  const swim = (joint: number): Motion => ({ slide: [0.02 + joint * 0.018, 0, 0], phase: -joint * 0.14, rate: 0.35 })
   return {
     geometry: assemble([
       part(hull([
@@ -180,32 +178,29 @@ const tendril = (): Model => {
             { z: z + 0.07, width: 0.02, up: 0.02 },
           ]), moss, motion, 0.12),
           ...pair((s) => [
-            part(plate(sided(s, [[0.03, z + 0.04], [0.26 * size, z - 0.11], [0.03, z - 0.05]]), 0.03), moss, motion, 0.15),
-            ...seam(sided(s, [[0.03, z + 0.04], [0.26 * size, z - 0.11]]), 0.028, green, motion, 0.012),
+            part(plate(sided(s, [[0.05, z + 0.05], [0.15 * size, z - 0.16], [0.03, z - 0.06]]), 0.03), moss, motion, 0.15),
+            ...seam(sided(s, [[0.05, z + 0.05], [0.15 * size, z - 0.16]]), 0.028, green, motion, 0.012),
           ]).flat(),
         ]
       }).flat(),
       part(spar([0, -0.82], [0, -1.02], 0.05, 0), green, swim(7), 0.35),
     ]),
-    gait: 'swim',
     lights: [{ at: [0, 0.12, 0.39], size: 0.36, color: green }],
   }
 }
 
-// A seed: a green kernel in a split husk that breathes, and one hair of a tail.
+// A seed: a green kernel in a split husk, and one hair of a tail.
 const mote = (): Model => ({
   geometry: assemble([
     slit(0, 0.04, 0.03, 0.11, 0.34, green),
     ...pair((s) => {
-      const breathe: Motion = { joint: [0, 0, -0.14], turn: [0, s * 0.22, 0], rate: 2.4 }
       return [
-        part(plate(sided(s, [[0.04, -0.17], [0.15, -0.02], [0.11, 0.12], [0.02, 0.24], [0.07, 0.04]]), 0.08), moss, breathe, 0.2),
-        ...seam(sided(s, [[0.04, -0.17], [0.15, -0.02], [0.11, 0.12], [0.02, 0.24]]), 0.022, green, breathe, 0.012),
+        part(plate(sided(s, [[0.04, -0.17], [0.15, -0.02], [0.11, 0.12], [0.02, 0.24], [0.07, 0.04]]), 0.08), moss, {}, 0.2),
+        ...seam(sided(s, [[0.04, -0.17], [0.15, -0.02], [0.11, 0.12], [0.02, 0.24]]), 0.022, green, {}, 0.012),
       ]
     }).flat(),
-    part(spar([0, -0.14], [0, -0.34], 0.04, 0), green, { slide: [0.04, 0, 0], rate: 3 }, 0.35),
+    part(spar([0, -0.14], [0, -0.34], 0.04, 0), green, {}, 0.35),
   ]).scale(0.88, 1, 0.88),
-  gait: 'swim',
   lights: [{ at: [0, 0.08, 0.03], size: 0.24, color: green }],
 })
 
