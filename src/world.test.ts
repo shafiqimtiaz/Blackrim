@@ -78,7 +78,7 @@ test('the black hole creeps in real time while the world is frozen, and kills', 
   world.drag(0, 0)
   run(world, 1)
   assert.equal(world.travel, 0)
-  const { startBehind, creepSpeed } = tuning.hole
+  const { startBehind, creepSpeed: [creepSpeed] } = tuning.hole
   assert.ok(Math.abs(world.horizonZ - (startBehind - creepSpeed)) < 1e-6)
   run(world, (startBehind - creepSpeed) / creepSpeed)
   assert.equal(world.death, 'hole')
@@ -89,9 +89,9 @@ test('the black hole speeds up with the player and stays within reach', () => {
   run(world, 0.5, { x: 2, z: 0 })
   const before = world.horizonZ
   run(world, 1, { x: 2, z: 0 })
-  assert.ok(Math.abs(before - world.horizonZ - tuning.hole.chaseSpeed) < 1e-6)
+  assert.ok(Math.abs(before - world.horizonZ - tuning.hole.chaseSpeed[0]) < 1e-6)
   run(world, 5, { x: 0, z: -5 })
-  assert.ok(world.horizonZ - world.player.z <= tuning.hole.maxBehind)
+  assert.ok(world.horizonZ - world.player.z <= tuning.hole.maxBehind[0])
 })
 
 test('overlap counts only when both axes overlap, and edges that touch do not', () => {
@@ -166,7 +166,7 @@ test('tough enemies take several hits and are worth more', () => {
   assert.equal(world.score, 0)
   assert.ok(world.enemies.items[0].hits < tuning.enemies.hauler.hits)
   run(world, 1.6, { x: 0, z: 1 })
-  assert.equal(world.score, tuning.enemies.hauler.points)
+  assert.ok(world.score >= tuning.enemies.hauler.points)
 })
 
 test('homing enemies steer to the player, a shot ends the run', () => {
@@ -187,7 +187,7 @@ test('lines pay 10 points from wave 3, then 10 more each wave', () => {
 test('lines come 10 to 20 cells apart, and early waves hold only early enemies', () => {
   const world = new World()
   world['die'] = () => {}
-  world.waves['nextBossScore'] = Infinity
+  world.waves['updateBoss'] = () => {}
   const lines: number[] = []
   while (world.waves.wave < 8) {
     const { wave } = world.waves
@@ -353,12 +353,13 @@ test('a weapon carrier comes at least every second wave, coins every wave', () =
   }
 })
 
-test('a boss is announced at 500 points and arrives about 4 cells of travel later', () => {
+test('a region ends with its boss, announced about 4 cells of travel ahead', () => {
   const world = new World(() => 0.99)
   world['die'] = () => {}
   world.drag(0, -0.01)
   world.update(FRAME)
-  world.score = tuning.boss.firstAtScore
+  world.player.z = -tuning.region.bossAfter
+  world.horizonZ = world.player.z + 4
   run(world, 0.1, { x: 1, z: 0 })
   assert.ok(world.events.some((event) => event.type === 'boss'))
   assert.equal(world.boss, undefined)
@@ -431,16 +432,20 @@ test('a bomb clears enemies and shots in reach, and only dents a boss', () => {
   assert.equal(boss.hits, boss.fullHits * (1 - tuning.crates.bossShare))
 })
 
-test('kills in quick succession multiply points, a quiet stretch ends that', () => {
+test('the nearer the hole, the more kills and near misses pay', () => {
   const world = withoutWaves()
-  const { killsPerTier, windowTravel } = tuning.combo
-  for (let i = 0; i < killsPerTier; i++) world.damage(world.addEnemy('shard', 5, 0, 0), 1)
-  assert.equal(world.multiplier, 2)
-  assert.equal(world.score, killsPerTier + 1)
-  run(world, 10, { x: 0, z: 0 })
-  assert.equal(world.multiplier, 2)
-  run(world, windowTravel + 0.5, { x: 0, z: -1 })
-  assert.equal(world.multiplier, 1)
+  const paid = [6, 3, 2, 1].map((behind) => {
+    const before = world.score
+    world.horizonZ = world.player.z + behind
+    world.damage(world.addEnemy('shard', 5, 0, 0), 1)
+    return world.score - before
+  })
+  assert.deepEqual(paid, [1, 2, 3, 5])
+  assert.equal(world.bestMultiplier, 5)
+  world.shoot({ x: tuning.player.width / 2 + tuning.shot.width / 2 + 0.05, z: 0 }, 0, 0)
+  const before = world.score
+  run(world, 0.1, { x: 0, z: -0.01 })
+  assert.equal(world.score - before, tuning.close.points * 5)
 })
 
 function inLobby(changes: Partial<Save> = {}) {

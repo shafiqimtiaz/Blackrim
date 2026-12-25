@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { bossKinds } from './bosses.ts'
 import { read } from './save.ts'
 import { tuning } from './tuning.ts'
 import { World } from './world.ts'
-import { worldAt, worldKinds } from './worlds.ts'
+import { worldKinds } from './worlds.ts'
 
 const FRAME = 1 / 60
 
@@ -124,9 +125,27 @@ test('a shove moves a light enemy further than a heavy one, and fades', () => {
 })
 
 test('a run goes through every world in turn', () => {
-  const seen = worldKinds.map((_, i) => worldAt(-(i + 0.5) * tuning.worldEvery))
+  const world = emptyWorld()
+  const seen = worldKinds.map((kind) => {
+    const here = world.regionAt(world.player.z)
+    const boss = bossKinds.find((boss) => tuning.bosses[boss].world === kind)!
+    world.damage(world.addEnemy(boss, 5, world.player.z, 0), Infinity)
+    world.player.z -= tuning.region.nextAhead
+    return here
+  })
   assert.deepEqual(seen, [...worldKinds])
-  assert.equal(worldAt(-(worldKinds.length + 0.5) * tuning.worldEvery), worldKinds[0])
+  assert.ok(world.collapsing)
+})
+
+test('the hole catches everyone in the collapse, at any speed', () => {
+  for (const speed of [0.3, 1.5, 3, tuning.player.maxSpeed]) {
+    const world = emptyWorld()
+    world.borders = worldKinds.map(() => 1)
+    world.horizonZ = tuning.hole.maxBehind[1]
+    let seconds = 0
+    for (; !world.death && seconds < 60; seconds += 1) run(world, 1, 0, -speed)
+    assert.ok(seconds > 3 && seconds < 35, `${speed} cells a second lasts ${seconds} s`)
+  }
 })
 
 test('a save from an older build keeps its coins, and its runs pass to new characters', () => {

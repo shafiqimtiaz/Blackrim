@@ -6,7 +6,6 @@ import { bestOf, hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { View } from './view.ts'
 import type { Point, World } from './world.ts'
-import { stretchAt, worldAt } from './worlds.ts'
 
 export const element = (id: string) => document.getElementById(id)!
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -123,18 +122,22 @@ export class Hud {
     }
     writeNumber(this.score, this.shownScore)
     const tier = `×${multiplier}`
-    this.combo.hidden = multiplier === 1
+    this.combo.hidden = multiplier === 1 || !running
     if (this.combo.textContent !== tier) {
       this.combo.textContent = tier
       this.combo.dataset.tier = String(multiplier)
       kick(this.combo, 1.6)
+    }
+    if (!this.combo.hidden) {
+      const { x, y } = this.view.project({ x: world.player.x, z: world.rimZ + 0.28 }, 0)
+      this.combo.style.translate = `calc(${x * innerWidth}px - 50%) calc(${y * innerHeight}px - 50%)`
     }
     const best = bestOf(save, world.hard)
     this.best.hidden = best === 0
     write(this.best, `Best ${best}`)
     this.best.classList.toggle('passed', world.score > best)
     this.hardTag.hidden = !world.hard
-    write(this.wave, `Wave ${world.waves.wave}`)
+    write(this.wave, world.collapsing ? `Collapse ${Math.floor(world.collapse)} s` : `Wave ${world.waves.wave}`)
 
     this.boss.hidden = !boss
     if (boss && isBoss(boss.kind)) {
@@ -165,9 +168,11 @@ export class Hud {
       this.prompt.style.marginTop = `${Math.max(0, line + 28 - this.title.getBoundingClientRect().bottom)}px`
     }
 
-    if (running && stretchAt(world.player.z) > this.stretch) {
-      this.stretch = stretchAt(world.player.z)
-      flash(this.worldBanner, regions[worldAt(world.player.z)].name)
+    const stretch = world.stretchAt(world.player.z)
+    if (running && stretch > this.stretch) {
+      this.stretch = stretch
+      if (world.collapsing) flash(this.worldBanner, 'The collapse', 'How long can you last?')
+      else flash(this.worldBanner, regions[world.regionAt(world.player.z)].name)
     }
     this.showLabels(world)
     this.showOffers(world)

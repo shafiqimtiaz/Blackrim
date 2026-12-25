@@ -92,7 +92,7 @@ function handle(event: GameEvent) {
       }
       break
     case 'close':
-      hud.popUp(event, 'Close', `#${palette.accent.toString(16)}`)
+      hud.popUp(event, `+${event.points}`, `#${palette.accent.toString(16)}`)
       break
     case 'boss':
       hud.announce(tuning.bosses[event.boss].name, 'is coming for you')
@@ -163,7 +163,7 @@ function frame(now: number) {
     if (world.death) deadFor += seconds
     world.events.forEach(handle)
     view.show(world.events, world)
-    sound.play(world.events, world.multiplier)
+    sound.play(world.events)
     buzz(world.events)
     sound.setMood(moodOf(world))
     world.events.length = 0

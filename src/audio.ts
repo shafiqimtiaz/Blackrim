@@ -5,7 +5,7 @@ import { isBoss } from './enemies.ts'
 import type { Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { BodyKind, GameEvent, World } from './world.ts'
-import { worldAt, type WorldKind, worldKinds } from './worlds.ts'
+import { type WorldKind, worldKinds } from './worlds.ts'
 
 /** What the music follows, sent every frame. */
 export type Mood = {
@@ -15,7 +15,7 @@ export type Mood = {
   pace: number
   /** 0 to 1 as the black hole closes in. */
   danger: number
-  /** 1 to 3. */
+  /** 1 to 5. */
   multiplier: number
   boss: boolean
   /** The player spent a full clock, and moves through a world that stands still. */
@@ -24,7 +24,7 @@ export type Mood = {
 
 export const moodOf = (world: World): Mood => ({
   place: world.lobby ? 'lobby' : world.death ? 'dead' : 'run',
-  world: worldAt(world.player.z),
+  world: world.regionAt(world.player.z),
   pace: Math.min(1, Math.hypot(world.velocity.x, world.velocity.z) / tuning.player.maxSpeed),
   danger: world.danger,
   multiplier: world.multiplier,
@@ -56,7 +56,7 @@ export function mixOf({ place, pace, danger, multiplier, boss, stopped }: Mood) 
     layers: {
       bed: boss ? 0.6 : 1,
       pulse: boss ? 0 : 0.7 * running,
-      drive: boss ? 0 : (multiplier - 1) * 0.3,
+      drive: boss ? 0 : (multiplier - 1) * 0.15,
       lead: boss ? 0 : 0.6,
       boss: boss ? 0.8 : 0,
       dark: danger,
@@ -339,7 +339,6 @@ export class SoundEngine {
   private voices: number[] = []
   private kills = 0
   private lastKill = 0
-  private lastMultiplier = 1
   private lastMood = 0
 
   constructor(save: Save) {
@@ -382,10 +381,9 @@ export class SoundEngine {
     this.lastMood = now
   }
 
-  play(events: GameEvent[], multiplier: number) {
+  play(events: GameEvent[]) {
     if (this.save.muted || this.context?.state !== 'running') return
-    if (multiplier < this.lastMultiplier || this.context.currentTime - this.lastKill > 2.5) this.kills = 0
-    this.lastMultiplier = multiplier
+    if (this.context.currentTime - this.lastKill > 2.5) this.kills = 0
     for (const event of events) this.playOne(event)
   }
 

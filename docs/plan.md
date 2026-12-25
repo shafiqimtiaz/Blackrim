@@ -12,7 +12,7 @@ brand.
 
 ## What stays exactly as it was
 
-Drag, settle time, top speed, how fast the hole follows, and the numbers of every bullet. Any finger can steer, and one takes over from another. The Needle, the free starter, has
+Drag, settle time, top speed, how fast the hole follows in the first region, and the numbers of every bullet. Any finger can steer, and one takes over from another. The Needle, the free starter, has
 the old hitbox and the old gun, so a run with it plays like the build that felt right.
 
 ## The look
@@ -47,6 +47,18 @@ All of it runs on the player's travel, so it stops when the finger does. The rul
 2. **The echo.** A time crystal brings back your past self. It flies the exact path you flew a moment ago and fires your attack.
 3. **Rewind.** The continue is not a respawn. The pieces of your ship fly back together, once a run, for 10 coins, with 3 s
    of safety.
+
+## Let it come
+
+The hole used to be a wall you left behind. Now it is the dare.
+
+- **One multiplier, from how near the hole is**: 1, 2, 3 or 5 times. It counts for kills and near misses. The rim
+  burns hotter with it and the number stands just inside. A near miss pays 10 times the multiplier.
+- **It gains as you go on.** From the first region to the last it creeps and chases faster and can't be left as far behind.
+- **Each region ends with its boss**, 40 cells in. The next one begins where the boss falls, so no boss is ever skipped.
+  A boss has the hits of its region, whatever the wave.
+- **The collapse.** After the last boss the hole speeds up until it has you, whoever you are: about 30 s at most. No rewind there.
+- **The end tells the truth**: how many hits the boss had left, or how long you lasted.
 
 ## Fewer, but harder
 
@@ -135,7 +147,7 @@ Dark and huge, each with one burning part that says where to look, and one move 
 
 ### Regions
 
-The Drift, Shatter Belt, Veil Nebula, Ship Graveyard, The Hive, Last Light: 55 cells each. They change the tint of the
+The Drift, Shatter Belt, Veil Nebula, Ship Graveyard, The Hive, Last Light. They change the tint of the
 dark, the gas far below, what drifts under the grid, the enemies, the boss and the music. What lies below stays
 dim and slow, so nothing down there is taken for a threat.
 

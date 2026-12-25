@@ -3,7 +3,6 @@ import { type CrowdKind, crowdKinds, type Enemy } from './enemies.ts'
 import { ball, type Place, ranks, vee } from './steer.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
-import { worldAt } from './worlds.ts'
 
 export function lineBonus(wave: number) {
   const { bonusFromWave, bonusStep } = tuning.waves
@@ -49,8 +48,7 @@ export class Waves {
   private carriers: { kind: 'geode' | 'courier'; coins: number }[] = []
 
   private packs = 0
-  private bossCount = 0
-  private nextBossScore = tuning.boss.firstAtScore
+  private bosses = 0
   private coming: { boss: BossKind; travel: number } | null = null
 
   update(world: World, travel: number) {
@@ -78,19 +76,19 @@ export class Waves {
   }
 
   private updateBoss(world: World, travel: number) {
-    const { firstAtScore, everyScore, arrivesAfterTravel, returnsBeyond, coins } = tuning.boss
+    const { arrivesAfterTravel, returnsBeyond, coins } = tuning.boss
+    const { borders, player } = world
     if (this.coming) {
       this.coming.travel -= travel
       if (this.coming.travel > 0) return
       const { boss } = this.coming
-      const { x, z } = world.player
+      const { x, z } = player
       world.addEnemy(boss, x, z - returnsBeyond + 0.2, tuning.bosses[boss].speedX).coins = coins
       this.coming = null
-    } else if (world.score >= this.nextBossScore && !world.boss) {
-      const here = worldAt(world.player.z)
+    } else if (this.bosses === borders.length && player.z <= (borders.at(-1) ?? 0) - tuning.region.bossAfter && !world.collapsing) {
+      const here = world.regionAt(player.z)
       const boss = bossKinds.find((kind) => tuning.bosses[kind].world === here)!
-      this.bossCount++
-      this.nextBossScore = world.score + firstAtScore + this.bossCount * everyScore
+      this.bosses++
       this.coming = { boss, travel: arrivesAfterTravel }
       world.events.push({ type: 'boss', boss })
     }
@@ -115,7 +113,7 @@ export class Waves {
   }
 
   private pickKind(world: World): CrowdKind {
-    const here = worldAt(world.player.z - tuning.waves.spawnAhead)
+    const here = world.regionAt(world.player.z - tuning.waves.spawnAhead)
     const open = crowdKinds.filter((kind) => {
       const { fromWave, worlds } = tuning.enemies[kind]
       return fromWave <= this.wave && (worlds as string[]).includes(here)

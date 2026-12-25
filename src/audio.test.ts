@@ -78,7 +78,7 @@ test('every effect renders without clipping or silence', () => {
 
 test('haptics give one buzz a frame, the strongest, and do not rattle', () => {
   const buzzer = createBuzzer()
-  const close: GameEvent = { type: 'close', x: 0, z: 0 }
+  const close: GameEvent = { type: 'close', x: 0, z: 0, points: 10 }
   const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'shard', points: 1 }
   assert.equal(buzzer([kill], 0), null)
   assert.equal(buzzer([kill], 100), 'light')

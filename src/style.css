@@ -187,12 +187,21 @@ i {
 #score {
   font: 300 clamp(58px, 9vmin, 76px)/0.95 var(--display);
 }
+/* What the hole pays, written just inside its rim. */
 #combo {
-  color: var(--accent);
+  position: fixed;
+  top: 0;
+  left: 0;
+  color: var(--ink);
   font: 600 26px/1 var(--display);
+  text-shadow: var(--shade), var(--shade);
+  pointer-events: none;
 }
 #combo[data-tier='3'] {
   font-size: 34px;
+}
+#combo[data-tier='5'] {
+  font-size: 46px;
 }
 #under {
   display: flex;
