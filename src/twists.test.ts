@@ -64,7 +64,7 @@ test('a pick after each boss but the last, none twice', () => {
   const world = emptyWorld()
   for (let i = 1; i <= worldKinds.length; i++) {
     beatBoss(world)
-    run(world, 2.5, 0, -1)
+    run(world, tuning.twist.apart + 0.5, 0, -1)
     if (i < worldKinds.length) {
       assert.ok(world.choice!.every((twist) => !world.twists.has(twist)))
       world.choose(world.choice!.findIndex((twist) => twist !== 'loan'))
@@ -209,21 +209,24 @@ function score(world: World, points: number) {
 }
 
 test('score opens a pick at each mark, which doubles past the last', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(pickAt), [60, 180, 400, 800, 1600, 3200])
+  const { at } = tuning.twist
+  const last = at[at.length - 1]
+  assert.deepEqual([...at.keys(), at.length, at.length + 1].map(pickAt), [...at, last * 2, last * 4])
   const world = emptyWorld()
   world.marks = 0
-  score(world, 30)
+  score(world, at[0] / 2)
   run(world, 0.1, 0, -1)
   assert.equal(world.choice, null)
   assert.equal(world.pickShare, 0.5)
-  score(world, 30)
+  score(world, at[0] / 2)
   run(world, 0.1, 0, -1)
   assert.equal(world.choice!.length, 3)
   assert.equal(world.pickShare, 0)
 })
 
-test('no pick opens during a Full Stop, nor within two cells of the last', () => {
+test('no pick opens during a Full Stop, nor close on the last', () => {
   const world = emptyWorld()
+  world['die'] = () => {}
   world.marks = 0
   world.charge = 1
   world.stopTime()
@@ -233,7 +236,7 @@ test('no pick opens during a Full Stop, nor within two cells of the last', () =>
   run(world, 4, 0, -1)
   assert.ok(world.choice)
   world.choose(world.choice!.findIndex((twist) => twist !== 'loan'))
-  run(world, 1.8, 0, -1)
+  run(world, tuning.twist.apart - 0.2, 0, -1)
   assert.equal(world.choice as unknown, null)
   run(world, 0.4, 0, -1)
   assert.ok(world.choice)

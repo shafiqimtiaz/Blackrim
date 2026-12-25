@@ -312,7 +312,7 @@ export const tuning = {
   // score reaches the next of `at`, which doubles past its end. All by feel.
   // A boss's pick opens `after` cells past its fall, so that it is seen to go up, and no two within `apart` cells.
   // Its cards are dead at first, and `swap` is the coins it takes to draw others.
-  twist: { at: [60, 180, 400, 800], after: 1, apart: 2, offered: 3, swap: 10, safeTravel: 0.5, deadSeconds: 0.4 },
+  twist: { at: [20, 80, 200, 500], after: 1, apart: 6, offered: 3, swap: 10, safeTravel: 0.5, deadSeconds: 0.4 },
   twists: {
     // The rim throws rocks up, no nearer the player's line than `aside` radians round the hole.
     overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [5, 7], aside: 0.3, apart: 0.075 },
@@ -336,7 +336,8 @@ export const tuning = {
     bait: { name: 'Bait', text: 'What the hole swallows pays you like a kill' },
     // The share of its usual lead the hole is left.
     loan: { name: 'Loan', text: 'Two more picks now, but the hole stays closer', picks: 2, lead: 0.75 },
-    ram: { name: 'Battering ram', text: 'Fly fast to break small enemies with your nose', speed: 4, mass: 2.5, ship: 'corsair' },
+    // Slow frames top out near 3.8 cells/s, so no higher than that.
+    ram: { name: 'Battering ram', text: 'Fly fast to break small enemies with your nose', speed: 3.5, mass: 2.5, ship: 'corsair' },
     looseCannon: { name: 'Loose cannon', text: 'You fire the way you fly', ship: 'helix' },
     // The newest `gap` cells don't freeze, or it would be a shield at the tail.
     coldTrail: { name: 'Cold trail', text: 'You leave ice behind you that freezes enemies', length: 2, gap: 0.3, width: 0.24, freeze: 1.5, ship: 'frost' },

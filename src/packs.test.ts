@@ -8,6 +8,7 @@ import { worldKinds } from './worlds.ts'
 /** A field with no spawns of its own, where nothing ends the run. */
 function empty(random = () => 0.5) {
   const world = new World(random)
+  world.marks = 100
   world.waves.update = () => {}
   world.arsenal.update = () => {}
   world['die'] = () => {}

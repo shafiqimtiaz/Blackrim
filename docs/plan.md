@@ -158,26 +158,40 @@ dim and slow, so nothing down there is taken for a threat.
 
 ## Twists
 
-Beat a region's boss and time stands still: pick one of three rule-benders, five at most a run. The cards are dead for
-a moment, so a dragging finger can't press one. A twist changes what is already on screen and never adds another steady
-stream of shots, and enemy shots stay the brightest thing.
+A run opens with a pick of three rule-benders at the first line. From then on the score fills a thin ring beside it, and
+each full ring opens another. So does each boss but the last. Letting the hole come close pays into the ring, which is why
+a near miss now fills a quarter of the clock and the hole is never more than 4.5 cells back. A pick waits out a Full
+Stop and keeps its distance from the one before. The cards are dead for a moment, so a dragging finger can't press one,
+and for 10 coins three others can be drawn, once a pick. A twist changes where or when you want to move. None is plain
+extra damage or another steady stream of shots, and enemy shots stay the brightest thing.
 
-| Twist | What it bends |
-| --- | --- |
-| Overfed | Every tenth thing the hole swallows, its rim throws rocks back up, clear of you on both sides |
-| Mutiny | A broken captain's pack fights for you for 10 cells instead of dying |
-| Little one | A small black hole beside you draws things in and eats a shot or a light enemy a cell |
-| Turncoats | A Full Stop turns the enemy shots on screen into yours |
-| Last word | Your shots fly on for a second after you stop |
-| Close shave | Each near miss shrinks your ship, down to 60%, until a shield breaks |
+| Twist | What it bends | Open from |
+| --- | --- | --- |
+| Overfed | Every tenth thing the hole swallows, its rim throws rocks back up, clear of you on both sides | start |
+| Mutiny | A broken captain's pack fights for you for 10 cells instead of dying | start |
+| Little one | A small black hole beside you draws things in and eats a shot or a light enemy a cell | start |
+| Turncoats | A Full Stop turns the enemy shots on screen into yours | start |
+| Last word | Your shots fly on for a second after you stop | start |
+| Held breath | Rest the finger, up to 3 s, and the next volley hits up to 4 times as hard. The hole creeps on | start |
+| Nothing wasted | A shot that misses swings round and comes back once, twice as hard | start |
+| Tailgater | A near miss fires one of your volleys from that spot | start |
+| Bait | What the hole swallows pays like a kill | start |
+| Loan | Two more picks at once, and the hole's lead is a quarter shorter for good | start |
+| Close shave | Each near miss shrinks your ship, down to 60%, until a shield breaks | Circlet won |
+| Lasso | A closed loop of your path drops the small things inside it into the hole | Tether won |
+| Wrecking moon | A rock on a line swings behind you, breaks what it hits and grows with every kill | Graviton won |
+| Battering ram | Flying fast, a light enemy breaks on your nose instead of breaking you | Corsair won |
+| Loose cannon | You fire the way you fly | Helix won |
+| Cold trail | The ice you leave behind freezes what touches it | Frostbite won |
 
-A pick is an input like a drag, so it goes through the flight and the replay takes the same one. The numbers are in
-`tuning.ts`, the rules in `twists.ts`.
+The ships won are in `Save.won`, taken over by the world as the run starts, so that the replay has the same. A pick and a
+swap are inputs like a drag, so they go through the flight. The coins are paid by the page, never by the replay. The
+numbers are in `tuning.ts`, the rules in `twists.ts`, and in `paths.ts` for those that follow where you have flown.
 
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `paths.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.

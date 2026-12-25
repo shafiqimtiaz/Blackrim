@@ -47,10 +47,10 @@ const markStopped = new Color(0x2f7fd0)
 const charging = new Color()
 /** What the twists add: pale with orange, as all that is the player's. */
 const heavy = new Color(0.95, 0.6, 0.35)
-const mooned = new Color(2.4, 1.6, 1)
-const lassoLine = new Color(0x8a5a38)
+const mooned = new Color(2.6, 1.6, 0.8)
+const lassoLine = new Color(0x70482e)
 const rope = new Color(0x6a6f80)
-const trailIce = new Color(palette.ice).multiplyScalar(0.55)
+const trailIce = new Color(palette.ice).multiplyScalar(0.25)
 /** Room for the lasso's path, the ice and the moon's line. */
 const RIBBONS = 100
 /** How each boss gathers itself, at a full wind-up. A turn goes all the way round, so it ends where it began. */
@@ -185,8 +185,8 @@ export class Actors {
     })
     this.crystals = new InstancedMesh(new IcosahedronGeometry(1, 0), ice, CRYSTALS)
     const strip = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-    const faint = new MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false })
-    this.ribbons = new InstancedMesh(strip, faint, RIBBONS)
+    // Solid: see-through strips would show a rung at every joint.
+    this.ribbons = new InstancedMesh(strip, new MeshBasicMaterial(), RIBBONS)
     this.ribbons.setColorAt(0, plain)
     for (const mesh of [this.marks, this.crystals, this.ribbons]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
@@ -384,7 +384,7 @@ export class Actors {
         this.ribbon(trail[i - 1], trail[i], width, color)
       }
     }
-    if (twists.has('coldTrail')) path(tuning.twists.coldTrail.length, tuning.twists.coldTrail.width * 0.7, trailIce)
+    if (twists.has('coldTrail')) path(tuning.twists.coldTrail.length, tuning.twists.coldTrail.width * 0.45, trailIce)
     if (twists.has('lasso')) path(tuning.twists.lasso.length, 0.025, lassoLine)
     if (moon) {
       this.ribbon(player, moon, 0.02, rope)
@@ -402,10 +402,11 @@ export class Actors {
       this.glows.add(player.x, 0.05, player.z, 0.2 + gathered * 0.4, palette.needle, gathered)
     }
     if (!world.ramming) return
-    const nose = size.length / 2
+    // Just past the nose and over it, or the hull would hide the light.
+    const nose = size.length / 2 + 0.06
     const [x, z] = [player.x + Math.sin(aim) * nose, player.z - Math.cos(aim) * nose]
-    this.glows.add(x, FLIGHT, z, 0.55, palette.flame, 1.6)
-    this.glows.add(x, FLIGHT, z, 0.22, palette.needle, 1.8)
+    this.glows.add(x, FLIGHT + 0.25, z, 0.8, palette.flame, 3)
+    this.glows.add(x, FLIGHT + 0.25, z, 0.34, palette.needle, 3)
   }
 
   /** One strip from a spot to the next. */
