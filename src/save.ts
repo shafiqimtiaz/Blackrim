@@ -1,3 +1,4 @@
+import { type Goal, newGoals } from './goals.ts'
 import type { CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
@@ -21,10 +22,12 @@ export type Save = {
   stopHints: number
   /** And the one on what a captain is. */
   captainHints: number
+  goals: Goal[]
 }
 
 export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'needle', runs: {}, giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
+  goals: newGoals(),
 })
 
 /** Characters from older builds, and who took over their runs. */

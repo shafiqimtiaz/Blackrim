@@ -1,3 +1,4 @@
+import { detailsOf, OPEN } from './goals.ts'
 import { element, write, writeNumber } from './hud.ts'
 import { bestOf, rewindRefusal, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
@@ -9,8 +10,14 @@ export class GameOver {
   private rewind = element('rewind') as HTMLButtonElement
   private share = element('share') as HTMLButtonElement
   private again = element('again') as HTMLButtonElement
+  private goals = element('goals')
 
   constructor(press: { rewind(): void; share(): Promise<void>; again(): void }) {
+    this.goals.replaceChildren(...Array.from({ length: OPEN }, () => {
+      const row = document.createElement('li')
+      row.append(...['span', 'b', 'i'].map((tag) => document.createElement(tag)))
+      return row
+    }))
     element('rewindPrice').textContent = String(tuning.revive.price)
     this.rewind.addEventListener('click', press.rewind)
     this.again.addEventListener('click', press.again)
@@ -41,5 +48,12 @@ export class GameOver {
     write(element('statWave'), String(world.waves.wave))
     write(element('statCombo'), `×${world.bestMultiplier}`)
     write(element('statCharacter'), tuning.characters[world.character].name)
+    save.goals.slice(0, OPEN).forEach((goal, i) => {
+      const { text, amount, reward } = detailsOf(goal)
+      const [name, count, pays] = this.goals.children[i].children
+      write(name as HTMLElement, text)
+      write(count as HTMLElement, `${goal.count}/${amount}`)
+      write(pays as HTMLElement, String(reward))
+    })
   }
 }
