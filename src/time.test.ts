@@ -128,11 +128,11 @@ test('a run goes through every world in turn', () => {
   assert.equal(worldAt(-(worldKinds.length + 0.5) * tuning.worldEvery), worldKinds[0])
 })
 
-test('a save from before the animals keeps its coins, and its runs pass to new characters', () => {
-  const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1 } }))
+test('a save from an older build keeps its coins, and its runs pass to new characters', () => {
+  const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1, globe: 3 } }))
   assert.equal(save.coins, 321)
   assert.equal(save.best, 900)
   assert.equal(save.character, 'biplane')
-  assert.deepEqual(save.runs, { biplane: 2, magnet: 1 })
+  assert.deepEqual(save.runs, { biplane: 2, magnet: 1, globe: 3 })
   assert.equal(read(null).character, 'robot')
 })

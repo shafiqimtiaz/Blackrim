@@ -5,7 +5,7 @@ import type { Model } from './model.ts'
 
 const { player, playerPale, playerDeep, cream, ink } = palette
 
-// The camera looks almost straight down, so each animal must be told apart by its outline from above.
+// The camera looks almost straight down, so each toy must be told apart by its outline from above.
 
 function robot(): Model {
   const leg = (side: -1 | 1, z: number, length: number, phase: number) =>
