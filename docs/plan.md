@@ -134,7 +134,7 @@ Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glow
 
 ### Models
 
-- A model is `() => Model`: a geometry, a gait and its lights (`models/model.ts`). It faces +z, lies round y = 0 and is
+- A model is `() => Model`: a geometry, its lights, and a gait if it tumbles or swims instead of flying (`models/model.ts`). It faces +z, lies round y = 0 and is
   measured in cells. Its solid middle fills its hitbox from `tuning.ts` when seen from above. Wing tips, blades and
   tails may reach well past it, never the heavy part.
 - `part(shape, color, motion, glow)` paints a piece, `assemble` joins them. A `Light` is a soft halo.

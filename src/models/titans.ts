@@ -58,7 +58,6 @@ const ringkeeper = (): Model => {
       ...ring(0.57, 12, bone, 0.08),
       ...ring(0.85, 18, iron, -0.05),
     ]),
-    gait: 'hover',
     lights: [{ at: [0, 0.35, 0.06], size: 1.3, color: flame }],
   }
 }
@@ -146,7 +145,6 @@ const eye = (): Model => {
       tendril(1.9, 0.85, 0.36, true), tendril(1.9 + Math.PI, 0.85, 0.36, true),
       ...[0.85, 2.95, 4, 6.1].map((start, i) => tendril(start, i % 2 ? 0.45 : 0.6, 0.24, false)),
     ]),
-    gait: 'hover',
     lights: [{ at: [0, 0.55, 0.18], size: 1.3, color: violet }],
   }
 }
@@ -233,7 +231,6 @@ const matriarch = (): Model => {
       ...crown,
       ...wing,
     ]),
-    gait: 'hover',
     lights: [{ at: [0, 0.3, -0.04], size: 1.1, color: flame }],
   }
 }

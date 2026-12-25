@@ -69,7 +69,6 @@ const maul = (): Model => {
         part(blade([[side * 0.95, -0.34, 0], [side * 0.62, -0.05, 0.045], [side * 0.38, 0.04, 0]], 0.08), red, {}, 1),
       ]).flat(),
     ]),
-    gait: 'hover',
     lights: [{ at: [0, 0.3, 0], size: 1.5, color: flame }],
   }
 }
@@ -137,7 +136,6 @@ const spear = (): Model => {
   geometry.getAttribute('joint').applyMatrix4(back)
   return {
     geometry: geometry.applyMatrix4(back),
-    gait: 'hover',
     lights: [{ at: [0, 0.2, -0.43], size: 0.8, color: accent }, { at: [0, 0, -2], size: 1, color: flame }],
   }
 }
@@ -200,7 +198,6 @@ const metronome = (): Model => {
         iron, { joint: pivot, turn: [0, -1, 0], rate: 0.4, spin: true }, 0.1)),
       part(ball(0.085).translate(0, 0.33, pivot[2]), cyan, {}, 1.4),
     ]),
-    gait: 'hover',
     lights: [{ at: [0, 0.45, -1.05], size: 1.3, color: flame }],
   }
 }

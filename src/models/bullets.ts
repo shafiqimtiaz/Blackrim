@@ -232,7 +232,7 @@ const shapes: Record<BulletKind, Shapes> = {
 export const bulletModels = Object.fromEntries(Object.entries(shapes).map(([kind, shape]) => [kind, (): Model => {
   const { width, length } = tuning.bullets[kind as BulletKind]
   const { parts, lights } = shape(width, length)
-  return { geometry: assemble(parts), gait: 'hover', lights }
+  return { geometry: assemble(parts), lights }
 }])) as Record<BulletKind, () => Model>
 
 /** The one thing to dodge, so the clearest: a white core in a hard magenta rim and a wide halo. */
@@ -243,7 +243,6 @@ export const shotModel = (): Model => {
       part(ball(r * 0.52, 6), 0xffffff, {}, 1.5),
       part(annulus(r * 0.5, r * 0.92, 16), behaviourColor.shoots, {}, 0.15),
     ]),
-    gait: 'hover',
     // Under the body, so it doesn't wash the rim out.
     lights: [halo(r * 6, behaviourColor.shoots, 0, -r), halo(r * 3.4, behaviourColor.shoots, 0, -r)],
   }

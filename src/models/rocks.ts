@@ -108,7 +108,6 @@ function wreck(): Model {
       ...[[-0.7, 0.14, 0.05], [-0.3, 0.14, 0.02], [0.66, 0.15, 0.01]].map(([x, y, z]) =>
         part(boulder(0.022).translate(x, y, z), palette.rim, {}, 1)),
     ]),
-    gait: 'hover',
     lights: [{ at: [-0.7, 0.16, 0.05], size: 0.22, color: palette.flame }, { at: [0.66, 0.17, 0.01], size: 0.16, color: palette.flame }],
   }
 }
@@ -121,7 +120,6 @@ export const rockModels: Record<ObstacleKind, () => Model> = {
         [0.4, -0.9, -0.4, 0.7], [0.2, 0.6, 1, 0.84]],
       [[0.1, 1, -0.05, 0.86], [0.85, -0.1, 0.55, 0.88], [-0.75, 0.3, -0.65, 0.9], [-0.3, -0.8, 0.4, 0.85]],
     )),
-    gait: 'hover',
   }),
   fragment: () => ({
     geometry: assemble(stone(
@@ -129,7 +127,6 @@ export const rockModels: Record<ObstacleKind, () => Model> = {
       [[1, 0.6, 0.45, 0.42], [-1, 0.5, 0.35, 0.5], [0.15, 1, -0.3, 0.45], [0.2, -1, 0, 0.5], [-0.3, 0.1, -1, 0.62]],
       [], 2,
     )),
-    gait: 'hover',
   }),
   hulk: wreck,
 }

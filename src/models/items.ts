@@ -12,7 +12,7 @@ const { accent, white, ice, needle: cream, silver, iron, night, rim } = palette
 const { coins: gold, straight: red } = behaviourColor
 
 const hover = (parts: Parameters<typeof assemble>[0], ...lights: Light[]): Model =>
-  ({ geometry: assemble(parts), gait: 'hover', lights })
+  ({ geometry: assemble(parts), lights })
 const halo = (size: number, color: number, at: Triple = [0, 0, 0]): Light => ({ at, size, color })
 
 /** So many copies of a shape set round the middle. */

@@ -63,7 +63,6 @@ const halo = (): Model => ({
         accent, turning(0.22), 1)),
     ].map((piece) => piece.rotateY((middle * Math.PI) / 180).translate(0, -0.035, 0))),
   ]),
-  gait: 'glide',
   lights: [{ at: [0, 0, -0.36], size: 0.45, color: accent }],
 })
 
@@ -79,7 +78,6 @@ const pulsar = (): Model => ({
       return part(ray.rotateY((i * Math.PI) / 4), long ? white : accent, turning(0.12), long ? 0.25 : 0.8)
     }),
   ]),
-  gait: 'hover',
   lights: [{ at: [0, 0.15, 0], size: 0.5, color: accent }],
 })
 
@@ -89,17 +87,13 @@ const nova = (): Model => {
   return {
     geometry: assemble([
       ...pair((s) => {
-        const jaw = (z: number, open: number): Motion =>
-          ({ joint: [s * 0.36, 0, z], turn: [0, s * open, 0], rate: 0.6 })
-        const front = jaw(0.12, 0.1)
-        const back = jaw(-0.06, -0.07)
         return [
           part(curve(s, [[0, 0.52, 0, 0], [0.14, 0.37, 0.18, 0.08], [0.34, 0.37, 0.14, 0.07], [0.66, 0.08, 0, 0]]),
-            white, front, 0.12),
-          part(curve(s, [[0.14, 0.31, 0, 0], [0.33, 0.29, 0.045, 0.02], [0.54, 0.13, 0, 0]], 0.04), accent, front, 0.8),
+            white, {}, 0.12),
+          part(curve(s, [[0.14, 0.31, 0, 0], [0.33, 0.29, 0.045, 0.02], [0.54, 0.13, 0, 0]], 0.04), accent, {}, 0.8),
           part(curve(s, [[-0.62, 0.11, 0, 0], [-0.3, 0.36, 0.13, 0.06], [-0.09, 0.35, 0.16, 0.07], [0.08, 0.52, 0, 0]]),
-            silver, back, 0.1),
-          part(curve(s, [[-0.45, 0.19, 0, 0], [-0.28, 0.29, 0.035, 0.02], [-0.1, 0.27, 0, 0]], 0.04), accent, back, 0.8),
+            silver, {}, 0.1),
+          part(curve(s, [[-0.45, 0.19, 0, 0], [-0.28, 0.29, 0.035, 0.02], [-0.1, 0.27, 0, 0]], 0.04), accent, {}, 0.8),
           part(spar([s * 0.04, -0.3], [s * 0.36, 0.14], 0.06, 0.3, -0.02), silver, {}, 0.06),
           part(spar([s * 0.04, -0.34], [s * 0.36, -0.14], 0.07, 0.3, -0.02), silver, {}, 0.06),
         ]
@@ -114,7 +108,6 @@ const nova = (): Model => {
         rim, turning(0.35, [0, 0, star]), 1.2,
       )),
     ]),
-    gait: 'glide',
     lights: [{ at: [0, 0.1, star], size: 0.85, color: flame }, { at: [0, 0, -0.55], size: 0.4, color: accent }],
   }
 }
@@ -128,21 +121,19 @@ const caliper = (): Model => ({
     ]), white, {}, 0.12),
     canopy(-0.08, 0.085, 0.13),
     ...pair((s) => {
-      const jaw: Motion = { joint: [s * 0.08, 0, -0.2], turn: [0, s * 0.11, 0], rate: 0.8 }
       return [
-        part(spar([s * 0.02, -0.24], [s * 0.45, -0.01], 0.13, 0.65), silver, jaw, 0.08),
+        part(spar([s * 0.02, -0.24], [s * 0.45, -0.01], 0.13, 0.65), silver, {}, 0.08),
         part(curve(s, [
           [-0.15, 0.3, 0, 0], [0.06, 0.43, 0.15, 0.07], [0.34, 0.45, 0.08, 0.05], [0.53, 0.39, 0.09, 0.05], [0.66, 0.27, 0, 0],
-        ]), white, jaw, 0.14),
+        ]), white, {}, 0.14),
         // The hook, turned back in towards the body.
         part(plate([[s * 0.38, 0.57], [s * 0.27, 0.66], [s * 0.11, 0.42], [s * 0.27, 0.52]], 0.05, [s * 0.29, 0.57]),
-          accent, jaw, 0.8),
-        part(spar([s * 0.4, 0.04], [s * 0.41, 0.42], 0.035, 0.5, 0.07), accent, jaw, 0.7),
+          accent, {}, 0.8),
+        part(spar([s * 0.4, 0.04], [s * 0.41, 0.42], 0.035, 0.5, 0.07), accent, {}, 0.7),
         part(spar([s * 0.03, -0.3], [s * 0.2, -0.54], 0.06), accent, {}, 0.6),
       ]
     }).flat(),
   ]),
-  gait: 'glide',
   lights: [{ at: [0, 0, -0.46], size: 0.5, color: accent }],
 })
 
@@ -169,12 +160,11 @@ const tether = (): Model => {
       ...arc([[-0.16, 0.36], [-0.05, 0.31], [0.04, 0.39], [0.16, 0.35]], 0.024,
         { slide: [0, 0, 0.05], rate: 1.7, phase: 0.4 }),
     ]),
-    gait: 'glide',
     lights: [{ at: [0, 0, 0.47], size: 0.55, color: rim }, { at: [0, 0, -0.5], size: 0.45, color: accent }],
   }
 }
 
-// A long hull with three raked blades a side that row as it goes, and a gun run out abeam between them.
+// A long hull with three raked blades a side, and a gun run out abeam between them.
 const corsair = (): Model => ({
   geometry: assemble([
     part(hull([
@@ -183,14 +173,13 @@ const corsair = (): Model => ({
     ]), white, {}, 0.12),
     canopy(0.24, 0.095, 0.16),
     ...pair((s) => [
-      // Oars, longest amidships, each a thin shaft with a hot blade.
+      // Side blades, longest amidships, each a thin shaft with a hot blade.
       ...[[0.42, 0.43], [0.26, 0.55], [-0.19, 0.53], [-0.35, 0.37]].flatMap(([z, out], i) => {
-        const oar: Motion = { joint: [s * 0.07, 0, z], turn: [0, s * 0.16, 0], rate: 0.9, phase: i * 0.14 }
         const tip: Spot = [s * out, z - out * 0.36]
         return [
-          part(spar([s * 0.05, z], tip, 0.09, 0.25), i % 2 ? silver : white, oar, 0.12),
+          part(spar([s * 0.05, z], tip, 0.09, 0.25), i % 2 ? silver : white, {}, 0.12),
           part(spar([s * (out - 0.2), z - out * 0.36 + 0.1], [s * (out + 0.03), tip[1] - 0.025], 0.1, 0.6, 0.02),
-            accent, oar, 0.6),
+            accent, {}, 0.6),
         ]
       }),
       part(hull([
@@ -202,7 +191,6 @@ const corsair = (): Model => ({
       part(spar([s * 0.05, -0.4], [s * 0.1, -0.68], 0.08), accent, {}, 0.7),
     ]).flat(),
   ]),
-  gait: 'glide',
   lights: [{ at: [0, 0, -0.56], size: 0.55, color: accent }],
 })
 
@@ -227,7 +215,6 @@ const breaker = (): Model => ({
     part(bow([[-0.45, 0.33, 0, 0], [-0.2, 0.5, 0.035, 0.02], [0, 0.56, 0.045, 0.02], [0.2, 0.5, 0.035, 0.02], [0.45, 0.33, 0, 0]])
       .translate(0, 0.055, 0), rim, {}, 1.1),
   ]),
-  gait: 'glide',
   lights: [{ at: [0, 0, -0.42], size: 0.55, color: accent }, { at: [0, 0, 0.52], size: 0.45, color: rim }],
 })
 
@@ -237,17 +224,15 @@ const graviton = (): Model => {
   return {
     geometry: assemble([
       ...pair((s) => {
-        // The halves breathe apart and back, as if the thing between them pushed.
-        const breathe: Motion = { slide: [s * 0.025, 0, 0], rate: 0.7 }
         return [
           // Each half is flat towards the other, and bitten out where the hole sits.
           part(half(s, [
             [-0.48, 0.1, 0.2, 0], [-0.26, 0.07, 0.4, 0.09], [-0.09, 0.18, 0.39, 0.08], [0.06, 0.21, 0.37, 0.08],
             [0.21, 0.18, 0.32, 0.07], [0.34, 0.05, 0.25, 0.07], [0.7, 0.05, 0.05, 0],
-          ]), white, breathe, 0.12),
-          part(curve(s, [[-0.24, 0.3, 0, 0], [0.04, 0.31, 0.03, 0.02], [0.36, 0.17, 0, 0]], 0.075), accent, breathe, 0.8),
-          part(plate([[s * 0.32, -0.12], [s * 0.53, -0.46], [s * 0.3, -0.3]], 0.05), silver, breathe, 0.08),
-          part(spar([s * 0.22, -0.3], [s * 0.18, -0.6], 0.075), accent, breathe, 0.7),
+          ]), white, {}, 0.12),
+          part(curve(s, [[-0.24, 0.3, 0, 0], [0.04, 0.31, 0.03, 0.02], [0.36, 0.17, 0, 0]], 0.075), accent, {}, 0.8),
+          part(plate([[s * 0.32, -0.12], [s * 0.53, -0.46], [s * 0.3, -0.3]], 0.05), silver, {}, 0.08),
+          part(spar([s * 0.22, -0.3], [s * 0.18, -0.6], 0.075), accent, {}, 0.7),
           part(spar([s * 0.3, -0.27], [0, -0.32], 0.045, 0.5), silver, {}, 0.08),
         ]
       }).flat(),
@@ -261,7 +246,6 @@ const graviton = (): Model => {
         accent, turning(0.5, [0, 0, hole]), 1.2,
       )),
     ]),
-    gait: 'glide',
     lights: [{ at: [0, -0.05, hole], size: 0.7, color: flame }, { at: [0, 0, -0.52], size: 0.45, color: accent }],
   }
 }

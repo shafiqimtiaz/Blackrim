@@ -46,7 +46,6 @@ function beacon(): Model {
       // A slit for a pupil.
       part(gem(0.1).scale(0.3, 0.3, 1).translate(0, 0.075, 0), night),
     ]),
-    gait: 'hover',
     lights: [{ at: [0, 0.1, 0], size: 0.55, color: magenta }],
   }
 }
@@ -61,17 +60,14 @@ function gunner(): Model {
       spar([{ z: 0, width: 0.06, up: 0.05 }, { z: 0.52, width: 0.035, up: 0.03 }], magenta, {}, 1),
       ...pair((side) => [
         spar([{ z: -0.05, width: 0.05, up: 0.06, x: side * 0.085 }, { z: 0.4, width: 0.04, up: 0.045, x: side * 0.065 },
-          { z: 0.6, width: 0, up: 0, x: side * 0.04 }], bone, { slide: [side * 0.012, 0, 0], rate: 1.3 }, 0.06),
+          { z: 0.6, width: 0, up: 0, x: side * 0.04 }], bone, {}, 0.06),
         // Swept vanes, and thin canards by the muzzle.
-        wing(side, [[0.07, -0.06], [0.36, -0.4], [0.31, -0.45], [0.07, -0.27]], 0.05, plum,
-          { joint: [0, 0, -0.15], turn: [0, 0, side * 0.2], rate: 0.8 }, 0.08),
-        wing(side, [[0.33, -0.34], [0.38, -0.5], [0.31, -0.45]], 0.035, magenta,
-          { joint: [0, 0, -0.15], turn: [0, 0, side * 0.2], rate: 0.8 }, 0.9),
+        wing(side, [[0.07, -0.06], [0.36, -0.4], [0.31, -0.45], [0.07, -0.27]], 0.05, plum, {}, 0.08),
+        wing(side, [[0.33, -0.34], [0.38, -0.5], [0.31, -0.45]], 0.035, magenta, {}, 0.9),
         wing(side, [[0.08, 0.14], [0.2, 0.06], [0.08, 0.04]], 0.02, silver),
       ]).flat(),
       part(gem(0.055).scale(1, 0.8, 1.6).translate(0, 0.11, -0.19), magenta, {}, 1),
     ]),
-    gait: 'glide',
     lights: [{ at: [0, 0.04, 0.55], size: 0.32, color: magenta }],
   }
 }
@@ -85,9 +81,9 @@ function strafer(): Model {
       ...pair((side) => [
         wing(side, [[0.06, 0.18], [0.5, 0.16], [0.6, 0.02], [0.44, -0.2], [0.34, -0.1], [0.1, -0.2]], 0.1, plum, {}, 0.06),
         wing(side, [[0.1, 0.17], [0.5, 0.155], [0.55, 0.09], [0.12, 0.09]], 0.04, bone, {}, 0.1, 0.05),
-        // End blades, raked back, that trim as it goes.
+        // End blades, raked back.
         spar([{ z: -0.34, width: 0, up: 0, x: side * 0.54 }, { z: -0.02, width: 0.09, up: 0.08, x: side * 0.56 },
-          { z: 0.3, width: 0, up: 0, x: side * 0.53 }], night, { joint: [side * 0.54, 0, 0], turn: [side * 0.3, 0, 0] }, 0.1),
+          { z: 0.3, width: 0, up: 0, x: side * 0.53 }], night, {}, 0.1),
         ...[0.16, 0.3, 0.44].flatMap((x) => [
           spar([{ z: 0.06, width: 0.13, up: 0.11, x: side * x }, { z: 0.27, width: 0.08, up: 0.06, x: side * x }], plum, {}, 0.08),
           spar([{ z: 0.19, width: 0.1, up: 0.02, x: side * x, y: 0.07 }, { z: 0.27, width: 0.08, up: 0.015, x: side * x, y: 0.05 }], silver, {}, 0.02),
@@ -98,7 +94,6 @@ function strafer(): Model {
       spar([{ z: -0.14, width: 0.05, up: 0.02, y: 0.13 }, { z: 0.14, width: 0.07, up: 0.02, y: 0.12 },
         { z: 0.31, width: 0, up: 0, y: 0.05 }], magenta, {}, 0.9),
     ]),
-    gait: 'glide',
     lights: [{ at: [-0.3, 0.05, 0.28], size: 0.36, color: magenta }, { at: [0.3, 0.05, 0.28], size: 0.36, color: magenta }],
   }
 }
@@ -109,10 +104,9 @@ function turret(): Model {
   const legs: [angle: number, reach: number][] = [[0.85, 0.56], [1.7, 0.5], [2.55, 0.56]]
   return {
     geometry: assemble([
-      ...pair((side) => legs.flatMap(([angle, reach], i) => {
-        const motion: Motion = { turn: [0, side * 0.09, 0], phase: i / 3, rate: 0.9 }
+      ...pair((side) => legs.flatMap(([angle, reach]) => {
         const leg = (stations: Station[], color: number, glow: number) =>
-          part(hull(stations).rotateY(side * angle), color, motion, glow)
+          part(hull(stations).rotateY(side * angle), color, {}, glow)
         return [
           leg([{ z: 0.14, width: 0.1, up: 0.07 }, { z: reach * 0.68, width: 0.17, up: 0.1, y: 0.03 },
             { z: reach, width: 0, up: 0, x: -side * 0.07 }], plum, 0.05),
@@ -132,7 +126,6 @@ function turret(): Model {
       part(band(0.09, 0.02, 20).translate(0, 0.2, -0.12), magenta, {}, 1),
       part(ball(0.055, 4).translate(0, 0.19, -0.12), magenta, {}, 1),
     ]),
-    gait: 'hover',
     lights: [{ at: [0, 0.1, 0.52], size: 0.5, color: magenta }],
   }
 }
@@ -157,7 +150,6 @@ function geode(): Model {
         return part(point.rotateX(-tilt).rotateY(turn).translate(0.07, 0, 0), color, {}, 0.25)
       }),
     ].map((piece) => piece.rotateY(0.3))),
-    gait: 'glide',
     lights: [{ at: [0.07, 0.2, 0], size: 0.45, color: gold }],
   }
 }
@@ -179,8 +171,7 @@ function courier(): Model {
         spar([{ z: -0.19, width: 0, up: 0, x: side * 0.03, y: 0.1 }, { z: -0.01, width: 0.026, up: 0.03, x: side * 0.085, y: 0.12 },
           { z: 0.19, width: 0, up: 0, x: side * 0.03, y: 0.1 }], silver, {}, 0.25),
         // Long slim fins held close along the stern.
-        wing(side, [[0.08, 0.02], [0.2, -0.3], [0.21, -0.44], [0.13, -0.33], [0.05, -0.3]], 0.03, silver,
-          { joint: [0, 0, -0.1], turn: [0, 0, side * 0.18], rate: 0.7 }, 0.15),
+        wing(side, [[0.08, 0.02], [0.2, -0.3], [0.21, -0.44], [0.13, -0.33], [0.05, -0.3]], 0.03, silver, {}, 0.15),
       ]).flat(),
       part(gem(0.065).scale(0.8, 0.8, 1.6).translate(0, 0.17, -0.01), orange,
         { joint: [0, 0.17, -0.01], turn: [0, 0, 1], rate: 0.5, spin: true }, 1),
@@ -188,7 +179,6 @@ function courier(): Model {
       spar([{ z: -0.62, width: 0, up: 0 }, { z: -0.45, width: 0.05, up: 0.025 }, { z: -0.39, width: 0.02, up: 0.01 }],
         orange, { slide: [0.012, 0, 0], rate: 1.6 }, 1.4),
     ]),
-    gait: 'glide',
     lights: [{ at: [0, 0, -0.47], size: 0.4, color: orange }, { at: [0, 0.18, 0], size: 0.36, color: orange }],
   }
 }
