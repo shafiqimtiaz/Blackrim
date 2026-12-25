@@ -25,7 +25,7 @@ function withoutWaves() {
 }
 
 function addEnemy(world: World, x: number, z: number, speedX = 0) {
-  world.addEnemy('warthog', x, z, speedX)
+  world.addEnemy('soldier', x, z, speedX)
 }
 
 test('nothing runs before the first drag', () => {
@@ -126,7 +126,7 @@ test('one touch from an enemy ends the run and freezes everything', () => {
   run(world, 1, { x: 1, z: 0 })
   assert.equal(world.death, 'enemy')
   const { travel, darknessZ } = world
-  assert.ok(world.events.some((event) => event.type === 'break' && event.kind === 'hare'))
+  assert.ok(world.events.some((event) => event.type === 'break' && event.kind === 'robot'))
   run(world, 3, { x: 1, z: 0 })
   assert.equal(world.travel, travel)
   assert.equal(world.darknessZ, darknessZ)
@@ -156,7 +156,7 @@ test('the player slides along a wall', () => {
 test('enemies walk through obstacles, their shots do not', () => {
   const world = withoutWaves()
   placeObstacle(world, 'rock', 2, 0)
-  world.addEnemy('warthog', 2, -1, 1)
+  world.addEnemy('soldier', 2, -1, 1)
   world.shoot({ x: 2, z: -1.5 }, 0, 1)
   run(world, 2, { x: 0, z: 1 })
   assert.equal(world.shots.count, 0)
@@ -175,7 +175,7 @@ test('tough enemies take several hits and are worth more', () => {
 
 test('homing enemies steer to the player, a shot ends the run', () => {
   const hunted = withoutWaves()
-  hunted.addEnemy('lion', 2, -2, 0.8)
+  hunted.addEnemy('puncher', 2, -2, 0.8)
   run(hunted, 4, { x: -0.5, z: 0 })
   assert.ok(hunted.enemies.items[0].x < 1)
   const shot = withoutWaves()
@@ -259,7 +259,7 @@ test('a beam passes through and hits each enemy once', () => {
 test('a rocket hurts everything near where it lands', () => {
   const world = withoutWaves()
   world.arsenal.update = () => {}
-  for (const x of [-0.6, 0, 0.6, 2.5]) world.addEnemy('spitter', x, -1.5, 0)
+  for (const x of [-0.6, 0, 0.6, 2.5]) world.addEnemy('popgun', x, -1.5, 0)
   world.launch('rocket', 0, -0.5, 0)
   run(world, 0.6, { x: 0, z: 1 })
   assert.equal(world.enemies.count, 1)
@@ -267,8 +267,8 @@ test('a rocket hurts everything near where it lands', () => {
 
 test('carriers drop coins and a weapon, which the player picks up', () => {
   const world = withoutWaves()
-  world.addEnemy('pig', 0, -1.5, 0).coins = 4
-  world.addEnemy('llama', 0, -2.5, 0)
+  world.addEnemy('moneybox', 0, -1.5, 0).coins = 4
+  world.addEnemy('parcel', 0, -2.5, 0)
   run(world, 4, { x: 0, z: -1 })
   assert.equal(world.events.filter((event) => event.type === 'coin').length, 4)
   assert.equal(world.events.filter((event) => event.type === 'weapon').length, 1)
@@ -284,7 +284,7 @@ test('a weapon carrier comes at least every second wave, coins every wave', () =
     plan(w)
     const carriers = world.waves['carriers']
     seen.set(world.waves.wave, {
-      weapons: carriers.filter((carrier) => carrier.kind === 'llama').length,
+      weapons: carriers.filter((carrier) => carrier.kind === 'parcel').length,
       coins: carriers.reduce((sum, carrier) => sum + carrier.coins, 0),
     })
   }
@@ -326,18 +326,18 @@ test('every boss keeps after a player who runs away', () => {
 
 test('a beaten boss drops a weapon and coins', () => {
   const world = withoutWaves()
-  world.addEnemy('elk', 0, -3, 0).coins = tuning.boss.coins
+  world.addEnemy('nutcracker', 0, -3, 0).coins = tuning.boss.coins
   world.damage(world.boss!, 9999)
   assert.equal(world.boss, undefined)
   assert.equal(world.pickups.count, tuning.boss.coins + 1)
-  assert.equal(world.score, tuning.bosses.elk.points)
+  assert.equal(world.score, tuning.bosses.nutcracker.points)
 })
 
 test('ice cannot hold a boss for good', () => {
   const world = withoutWaves()
   world['die'] = () => {}
   for (let i = 0; i < 10; i++) world.arm('ice')
-  world.addEnemy('longneck', 0, -4, 0.45).hits = 1e6
+  world.addEnemy('carousel', 0, -4, 0.45).hits = 1e6
   let frozen = 0
   for (let i = 0; i < 600; i++) {
     run(world, FRAME, { x: 0, z: 0.8 })
@@ -365,7 +365,7 @@ test('a bomb clears enemies and shots in reach, and only dents a boss', () => {
   addEnemy(world, 3, 0)
   addEnemy(world, 0, -tuning.crates.bombBlast - 2)
   world.shoot({ x: 2, z: 2 }, 0, 0)
-  const boss = world.addEnemy('angler', -4, 0, 0)
+  const boss = world.addEnemy('steamboat', -4, 0, 0)
   world.drop('bomb', { x: 0, z: 0 })
   run(world, 0.1, { x: 1, z: 0 })
   assert.equal(world.enemies.count, 2)
@@ -376,7 +376,7 @@ test('a bomb clears enemies and shots in reach, and only dents a boss', () => {
 test('kills in quick succession multiply points, a quiet stretch ends that', () => {
   const world = withoutWaves()
   const { killsPerTier, windowTravel } = tuning.combo
-  for (let i = 0; i < killsPerTier; i++) world.damage(world.addEnemy('warthog', 5, 0, 0), 1)
+  for (let i = 0; i < killsPerTier; i++) world.damage(world.addEnemy('soldier', 5, 0, 0), 1)
   assert.equal(world.multiplier, 2)
   assert.equal(world.score, killsPerTier + 1)
   run(world, 10, { x: 0, z: 0 })
@@ -428,16 +428,16 @@ test('a pod gives a character for three runs', () => {
   const { save, world } = inLobby({ coins: 250, giftAt: Infinity })
   driveOnto(world, 'pod')
   assert.equal(save.coins, 150)
-  assert.equal(world.character, 'tortoise')
-  assert.equal(save.runs.tortoise, 3)
+  assert.equal(world.character, 'top')
+  assert.equal(save.runs.top, 3)
   for (let left = 2; left >= 0; left--) {
     const next = new World(() => 0, new Lobby(save, () => 0))
-    assert.equal(next.character, 'tortoise')
+    assert.equal(next.character, 'top')
     run(next, 4, { x: 0, z: -1 })
-      assert.equal(save.runs.tortoise, left)
+      assert.equal(save.runs.top, left)
   }
-  assert.equal(save.character, 'hare')
-  assert.equal(new Lobby(save).pads.find((pad) => pad.kind === 'tortoise'), undefined)
+  assert.equal(save.character, 'robot')
+  assert.equal(new Lobby(save).pads.find((pad) => pad.kind === 'top'), undefined)
 })
 
 test('the gift pays once, then waits', () => {

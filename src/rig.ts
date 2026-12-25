@@ -15,8 +15,10 @@ export type Motion = {
   slide?: Triple
   /** Where in the wave it starts, from 0 to 1. */
   phase?: number
-  /** Waves per cell travelled. */
+  /** Waves per cell travelled, or whole turns for a spinning part. */
   rate?: number
+  /** Goes round and round about the axis of `turn` instead of swinging: wheels, rotors, keys. */
+  spin?: boolean
 }
 
 // The parts move in the vertex shader, so a herd of any size is one draw call and costs no script time.
@@ -24,14 +26,16 @@ const declare = /* glsl */ `
 attribute vec3 joint;
 attribute vec3 turn;
 attribute vec3 slide;
-attribute vec2 beat;
+attribute vec3 beat;
 attribute vec2 pose;
 vec3 rigged(vec3 at) {
-  float wave = sin(6.2831853 * (pose.x * beat.y + beat.x)) * pose.y;
+  float cycle = 6.2831853 * (pose.x * beat.y + beat.x);
+  float wave = sin(cycle) * pose.y;
   float widest = length(turn);
   if (widest > 0.0) {
     vec3 axis = turn / widest;
-    float angle = widest * wave;
+    // A spin follows the distance alone, so it stays where it stopped.
+    float angle = beat.z > 0.5 ? cycle : widest * wave;
     vec3 arm = at - joint;
     at = joint + arm * cos(angle) + cross(axis, arm) * sin(angle) + axis * dot(axis, arm) * (1.0 - cos(angle));
   }

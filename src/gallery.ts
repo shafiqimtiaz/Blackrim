@@ -13,7 +13,7 @@ import { Troop } from './rig.ts'
 import { tuning } from './tuning.ts'
 
 // A development page, not in the build: every model alone, seen from the game's camera.
-// ?set=characters|crowd|bosses|items  &view=game|side|front  &travel=0.3  &only=hare,crab
+// ?set=characters|crowd|bosses|items  &view=game|side|front  &travel=0.3  &only=robot,grabber
 const query = new URLSearchParams(location.search)
 const still = (geometry: BufferGeometry) => (): Model => ({ geometry, gait: 'walk', altitude: 0 })
 const sets: Record<string, Record<string, () => Model>> = {
