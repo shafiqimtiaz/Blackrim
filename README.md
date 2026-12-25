@@ -1,9 +1,10 @@
-# Time Stop Run
+# Blackrim
 
-A wind-up toy runs through a house at night, and time only moves while you do. An Android game made with three.js and
-Capacitor. [docs/plan.md](docs/plan.md) says how it is built and why, [CREDITS.md](CREDITS.md) where everything comes from.
+You fly a needle-sharp ship away from a black hole, and time only moves while your finger does. An Android game made
+with three.js and Capacitor. [docs/plan.md](docs/plan.md) says how it is built and why, [CREDITS.md](CREDITS.md) where
+everything comes from.
 
-![Three rooms of the house and the game over screen](docs/game.png)
+![Three regions of space and the game over screen](docs/game.png)
 
 - `npm ci`, then `npm run dev` to play in a browser.
 - `npm test` runs the rules without a picture.

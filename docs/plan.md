@@ -1,7 +1,7 @@
 # How it is made
 
 You fly a needle-sharp ship, and the black hole behind you eats everything. Time only moves while your finger does.
-The name is kept in one place, `appName` in `capacitor.config.json`.
+The game is called Blackrim, for the glowing edge you can't cross. The name is kept in one place, `appName` in `capacitor.config.json`.
 
 ## Why a black hole
 
@@ -67,7 +67,7 @@ White and silver hulls, dark glass, orange fins and engines. They differ in outl
 | Helix | Two slim hulls side by side, crossed by thin spars that turn | Twin spirals |
 | Trident | Three long prongs forward from one narrow tail | Three lanes |
 | Mortar | Forward-swept wings with a round shell held in each | Lobbed shells |
-| Halo | Small dart hung in a thin smooth ring that turns | Ricochet rings |
+| Circlet | Slim dart in three long arcs that turn round it | Ricochet rings |
 | Pulsar | Round smooth core with eight thin rays, long and short | Rings all round |
 | Nova | Open claw of four curved blades round a burning star | Growing star |
 | Caliper | Two long hooked arms reaching forward, slim body behind | Closing claws |
