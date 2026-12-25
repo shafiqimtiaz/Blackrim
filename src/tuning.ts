@@ -122,6 +122,8 @@ export const tuning = {
     fromSideChance: 0.35,
     fromSideWave: 2,
     fromSideDistance: 3,
+    flankAhead: 2.8, // by feel: where flankers come in, off both edges
+    flankAside: 2.4,
     leaveSideways: 6,
     extraPackEvery: 5, // by feel: waves until each spawn brings one more pack
     toughFromWave: 4, // by feel: from here anything above one hit gains hits
@@ -131,12 +133,12 @@ export const tuning = {
   // Colour tells behaviour, see palette.ts. Speeds are "x". Mass resists being shoved. Weights are by feel.
   enemies: {
     warthog: { behaviour: 'straight', width: 0.38, length: 0.44, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 6], spacing: 0.55, mass: 1, fromWave: 1, weight: 10, worlds: ['savanna', 'jungle'] },
-    zebra: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1.1, 1.4], pack: [5, 8], spacing: 0.6, mass: 1.5, fromWave: 2, weight: 5, worlds: ['savanna', 'city'] },
+    zebra: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1.1, 1.4], pack: [5, 8], spacing: 0.62, mass: 1.5, fromWave: 2, weight: 5, worlds: ['savanna', 'city'] },
     lion: { behaviour: 'hunts', width: 0.42, length: 0.62, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 3], spacing: 1.1, mass: 2, fromWave: 2, weight: 4, worlds: ['savanna'] },
     snake: { behaviour: 'weaves', width: 0.3, length: 0.8, hits: 2, points: 2, speed: [0.7, 0.9], pack: [1, 3], spacing: 0.9, mass: 1, fromWave: 3, weight: 4, worlds: ['savanna', 'jungle'] },
-    elephant: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [1, 3], spacing: 1.2, mass: 8, fromWave: 3, weight: 3, worlds: ['savanna'] },
-    truck: { behaviour: 'straight', width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 1], spacing: 0, mass: 6, fromWave: 3, weight: 4, worlds: ['savanna', 'tundra', 'city'] },
-    ray: { behaviour: 'straight', width: 0.6, length: 0.42, hits: 1, points: 1, speed: [0.7, 1], pack: [3, 5], spacing: 0.75, mass: 1, fromWave: 1, weight: 9, worlds: ['reef'] },
+    elephant: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [2, 3], spacing: 1, mass: 12, fromWave: 3, weight: 3, worlds: ['savanna'] },
+    truck: { behaviour: 'straight', width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 3], spacing: 1.5, mass: 6, fromWave: 3, weight: 4, worlds: ['savanna', 'tundra', 'city'] },
+    ray: { behaviour: 'straight', width: 0.6, length: 0.42, hits: 1, points: 1, speed: [0.7, 1], pack: [3, 5], spacing: 0.75, mass: 1, fromWave: 1, weight: 9, worlds: ['reef', 'sky'] },
     piranha: { behaviour: 'weaves', width: 0.26, length: 0.36, hits: 1, points: 1, speed: [0.8, 1], pack: [7, 11], spacing: 0.4, mass: 0.6, fromWave: 1, weight: 6, worlds: ['reef'] },
     shark: { behaviour: 'hunts', width: 0.42, length: 0.85, hits: 4, points: 4, speed: [0.7, 0.9], pack: [1, 2], spacing: 1.4, mass: 3, fromWave: 2, weight: 4, worlds: ['reef'] },
     jellyfish: { behaviour: 'shoots', width: 0.42, length: 0.42, hits: 3, points: 5, speed: [0.2, 0.3], pack: [1, 3], spacing: 1, mass: 1, fromWave: 3, weight: 4, worlds: ['reef'] },
@@ -145,12 +147,12 @@ export const tuning = {
     spitter: { behaviour: 'shoots', width: 0.38, length: 0.55, hits: 2, points: 4, speed: [0.25, 0.35], pack: [1, 3], spacing: 0.8, mass: 1.5, fromWave: 3, weight: 4, worlds: ['jungle', 'savanna'] },
     frog: { behaviour: 'straight', width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.7, 0.9], pack: [4, 7], spacing: 0.55, mass: 0.8, fromWave: 1, weight: 7, worlds: ['jungle', 'reef'] },
     dragonfly: { behaviour: 'weaves', width: 0.44, length: 0.44, hits: 1, points: 2, speed: [0.9, 1.1], pack: [3, 6], spacing: 0.6, mass: 0.5, fromWave: 3, weight: 4, worlds: ['jungle', 'sky'] },
-    goose: { behaviour: 'weaves', width: 0.46, length: 0.4, hits: 1, points: 1, speed: [0.8, 1], pack: [5, 9], spacing: 0.5, mass: 0.8, fromWave: 1, weight: 8, worlds: ['sky', 'tundra'] },
+    goose: { behaviour: 'weaves', width: 0.46, length: 0.4, hits: 1, points: 1, speed: [0.8, 1], pack: [5, 9], spacing: 0.5, mass: 0.8, fromWave: 1, weight: 8, worlds: ['sky', 'tundra', 'city'] },
     eagle: { behaviour: 'hunts', width: 0.6, length: 0.42, hits: 3, points: 4, speed: [0.8, 1], pack: [1, 2], spacing: 1.2, mass: 1.5, fromWave: 2, weight: 4, worlds: ['sky'] },
     bat: { behaviour: 'hunts', width: 0.36, length: 0.28, hits: 1, points: 2, speed: [0.5, 0.7], pack: [4, 7], spacing: 0.45, mass: 0.5, fromWave: 3, weight: 5, worlds: ['sky', 'city'] },
     helicopter: { behaviour: 'shoots', width: 0.55, length: 0.8, hits: 8, points: 10, speed: [0, 0], pack: [1, 1], spacing: 0, mass: 6, fromWave: 5, weight: 3, worlds: ['sky', 'city'] },
     wolf: { behaviour: 'hunts', width: 0.32, length: 0.56, hits: 2, points: 3, speed: [0.7, 0.9], pack: [3, 5], spacing: 0.7, mass: 1.2, fromWave: 2, weight: 5, worlds: ['tundra', 'city'] },
-    ram: { behaviour: 'straight', width: 0.42, length: 0.55, hits: 2, points: 2, speed: [0.6, 0.9], pack: [3, 6], spacing: 0.6, mass: 2.5, fromWave: 1, weight: 8, worlds: ['tundra'] },
+    ram: { behaviour: 'straight', width: 0.42, length: 0.55, hits: 2, points: 2, speed: [0.6, 0.9], pack: [3, 6], spacing: 0.52, mass: 2.5, fromWave: 1, weight: 8, worlds: ['tundra'] },
     tank: { behaviour: 'shoots', width: 0.6, length: 0.8, hits: 7, points: 8, speed: [0.25, 0.35], pack: [1, 2], spacing: 1.3, mass: 9, fromWave: 4, weight: 3, worlds: ['tundra', 'city'] },
     pig: { behaviour: 'coins', width: 0.42, length: 0.46, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, mass: 1.5, fromWave: 1, weight: 0, worlds: [] },
     llama: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 3, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
@@ -173,9 +175,29 @@ export const tuning = {
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
     coins: 10,
   },
-  homingTurn: 0.9, // by feel: radians per cell travelled
-  zigzag: { across: 0.55, perCell: 2.6 }, // by feel
-  aimedShot: { every: 1.7, speedX: 1.5 }, // by feel
+  // What each kind does, by feel. Travel is the world's clock in cells, "x" a multiple of its own speed.
+  herds: {
+    // Wind up, dash in a straight line, rest. Every wind-up is at least 0.35 cells of travel.
+    strike: {
+      lion: { wind: 0.55, leap: 0.7, speedX: 3, rest: 1.4 },
+      wolf: { wind: 0.4, leap: 0.7, speedX: 2.6, rest: 1.2 },
+      shark: { wind: 0.5, leap: 1.3, speedX: 2.5, rest: 1.5 },
+      raptor: { wind: 0.4, leap: 0.9, speedX: 2.2, rest: 1 },
+      eagle: { wind: 0.5, leap: 1.4, speedX: 2.6, rest: 0.8 },
+    },
+    // Shooters hold still while they wind up. A ring is that many shots all round, 0 is one aimed shot.
+    aim: {
+      spitter: { every: 2, wind: 0.5, speedX: 1.5, ring: 0 },
+      tank: { every: 2.8, wind: 0.8, speedX: 2.2, ring: 0 },
+      jellyfish: { every: 2.6, wind: 0.6, speedX: 0.7, ring: 8 },
+    },
+    sight: { nearest: 1.2, farthest: 4 },
+    frog: { rest: 1, leap: 0.45, wind: 0.35 },
+    ram: { charge: 1.4, scrape: 0.6, speedX: 1.5 },
+    jellyfish: { period: 1.3, surge: 0.4, speedX: 2.6 },
+    piranha: { scatter: 1.9, scatterTravel: 0.6 },
+  },
+  homingTurn: 0.9, // by feel: radians per cell travelled, for bats
   sideStream: { every: 0.24, speedX: 1.7, burst: 1.6, rest: 1.5, sideOffset: 1.5 }, // by feel
   shot: { width: 0.13, length: 0.13, lifeTravel: 5 },
   obstacles: {
