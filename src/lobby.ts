@@ -67,7 +67,7 @@ export class Lobby {
     switch (pad.kind) {
       case 'weapon':
         if (!this.pay(world, tuning.weapons[pad.weapon].price)) return true
-        world.arm(pad.weapon)
+        world.arm(pad.weapon, pad)
         return false
       case 'gift':
         save.coins += tuning.gift.coins
@@ -75,7 +75,7 @@ export class Lobby {
         world.events.push({ type: 'gift' })
         return false
       case 'twist':
-        world.gain(this.twist)
+        world.gain(this.twist, pad)
         return false
       case 'hard': {
         const locked = !hardOpen(save)

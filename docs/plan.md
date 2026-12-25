@@ -70,11 +70,12 @@ The hole used to be a wall you left behind. Now it is the dare.
 A run used to get louder and easier at once: weapons piled up without end, so the screen filled with the player's own fire
 and nothing lived long enough to matter. These rules keep it readable and make it harder.
 
-- **Room for three weapons**, two levels each. A carrier offers two side by side with their names, and taking one takes the
-  other away. Time stands still while you think. A full ship gets coins.
+- **Room for three weapons**, two levels each. A courier carries one, named under it, and breaking it arms the ship. A full
+  ship gets coins.
 - **Small packs that think.** Shots and dashes go to where you are heading (`foresee` in `world.ts`), so flying in a straight
   line is what gets you hit.
-- **Captains.** One of a pack may wear a ring. While it lives the others take half the harm. When it falls they all do.
+- **Captains.** Now and then one of a pack wears a ring and carries a power. While it lives the others take half the harm.
+  When it falls they all do.
 - **Bosses** rest less once they are below half.
 - **Steady music.** Its pitch holds while you move, however you stroke, and sinks an octave when the finger stays off.
 - **Quiet wreckage.** Broken pieces go dark at once and are gone within a cell or so. Only heavy bodies send out a wave.
@@ -171,37 +172,32 @@ A run has a route of its own: six regions, none twice, then the collapse.
   beginning, each other one once flown into. A first run starts in the drift. The start area already lies in it.
 - **The fork.** A beaten boss opens two ways on at the border six cells ahead, each marked with its region and its prize.
   The half you cross in decides. Nothing stops the ship. With one region left there is one way, after the last boss none.
-- **Prizes.** One way brings a named twist, the other a shield, a named weapon, a time crystal or 15 coins. This is a boss's
-  whole reward besides its coins, so there is one thing to choose and not three.
+- **Prizes.** Each way brings a different one: a shield, a named weapon, a time crystal or 15 coins. This is a boss's whole
+  reward besides its coins, so there is one thing to choose and not three.
 - **Place, not name.** Boss hits, the hole's speed and the collapse go by how far the run has come.
 - **A gentle start anywhere.** In a first region other than the drift or the nebula, hunters come one at a time and less often. With
   their full packs a bare ship lasted half as long there or less.
 
 The route and the fork are in `journey.ts`.
 
-## Twists
+## Stolen powers
 
-A twist is a rule-bender to fly through. Nothing ever stops the ship for one: in 4.1 a card did every eleven seconds,
-and that was the first thing said about it. Two drift in side by side with their names, wide enough apart to fly
-between. What each does shows under it while time stands still. Flying through one takes it and the other goes.
+The game never stops to ask anything: 4.1 did it with cards and 4.1.1 with pairs to pick from, and both broke the flight.
+Now a captain carries a power, named under it, and whoever breaks it has it at once. The choice is whom to hunt. The code
+calls a power a twist.
 
+- A ship holds one. The next one stolen takes its place, unless the two make a combo: then both stay, until a third comes.
+- The first captain is due 5 cells into a run, each next one 9 to 15 after the last, two about at most and none with a boss.
+  Half the time it carries what would make a combo with something held, if anything would.
 - One waits on a pad in the start area, free, for whoever wants it.
-- The score fills a thin ring beside it. At 100, 500, 1,000 and on doubling, a pair comes in once there is room.
-- One of the two ways after a boss brings one, named on its label. It is had at the border.
-- Coming out of a risky gate alive brings a pair.
+- What the ship holds goes round over its tail and is named under the score.
 
-There is room when no boss, fork, gate, weapon or other twist is about and the last twists are 30 cells back. A boss is not
-called while there is something to choose. When a twist or weapon not held would make a combo, a pair always has one.
-That comes to about one in half a minute of flying. A near miss fills a quarter of the clock and the hole is never more than
-4.5 cells back.
-
-A twist changes where or when you want to move. None is plain extra damage or another steady stream of shots, and
+A power changes where or when you want to move. None is plain extra damage or another steady stream of shots, and
 enemy shots stay the brightest thing.
 
-| Twist | What it bends | Open from |
+| Power | What it bends | Open from |
 | --- | --- | --- |
-| Overfed | Every tenth thing the hole swallows, its rim throws rocks back up, clear of you on both sides | start |
-| Mutiny | A broken captain's pack fights for you for 10 cells instead of dying | start |
+| Mutiny | Every third enemy you break fights for you for 10 cells, up to 6 at once | start |
 | Little one | A small black hole beside you draws things in and eats a shot or a light enemy a cell | start |
 | Turncoats | A Full Stop turns the enemy shots on screen into yours | start |
 | Last word | Your shots fly on for a second after you stop | start |
@@ -209,7 +205,6 @@ enemy shots stay the brightest thing.
 | Nothing wasted | A shot that misses swings round and comes back once, twice as hard | start |
 | Tailgater | A near miss fires one of your volleys from that spot | start |
 | Bait | What the hole swallows pays like a kill | start |
-| Loan | Two more twists at once, drawn for you, and the hole's lead is a quarter shorter for good | start |
 | Close shave | Each near miss shrinks your ship, down to 60%, until a shield breaks | Circlet won |
 | Lasso | A closed loop of your path drops the small things inside it into the hole | Tether won |
 | Wrecking moon | A rock on a line swings behind you, breaks what it hits and grows with every kill | Graviton won |
@@ -220,10 +215,16 @@ enemy shots stay the brightest thing.
 The ships won are in `Save.won`, taken over by the world as the run starts, so that the replay has the same. The
 numbers are in `tuning.ts`, the rules in `twists.ts`, and in `paths.ts` for those that follow where you have flown.
 
+## Feeding the hole
+
+Every fourth enemy the hole swallows makes it burst: five coins and a shield, bomb or time crystal fly up past the ship. So
+it pays to lead them round behind you. Dots under the multiplier show how full it is. Nothing else brings such a crate but
+the ways on. The rule is `burst` in `twists.ts`.
+
 ## Combos
 
-Some pairs of twists and weapons fuse into something absurd as soon as both halves are held, and the halves keep working.
-It is checked after any twist or weapon is gained. Three of the eight need a ship won.
+Some pairs of powers and weapons fuse into something absurd as soon as both halves are held, and the halves keep working.
+It is checked after any power or weapon is gained. Three of the eight need a ship won.
 
 | Combo | Halves | What it does |
 | --- | --- | --- |
@@ -232,11 +233,11 @@ It is checked after any twist or weapon is gained. Three of the eight need a shi
 | Sulky moon | Wrecking moon, Gravity well | The moon is black, twice the size and drags enemies in, never shots |
 | Press gang | Mutiny, Helper | What the helper's shots or an ally break joins the allies, up to 6 |
 | Snowball | Battering ram, Cold trail | At ramming speed only a boss and its shots stop you, and the ice is longer |
-| Indigestion | Overfed, Mutiny | With its rocks the hole spits up the last 4 enemies it ate, on your side |
+| Indigestion | Bait, Mutiny | When the hole bursts, the last 4 enemies it ate come out on your side |
 | Big catch | Lasso, Bait | A loop's catch pays double, and 5 or more throw up coins |
 | Windbag | Held breath, Nothing wasted | A volley on a full held breath comes back three times, bigger each time |
 
-- A twist or a weapon adrift that would make one says so, with the name only once it has been found.
+- An enemy that carries what would make one says so, with the name only once it has been found.
 - Those found are kept in `Save.found`, written by the page from the `combo` event. The book on the start screen shows
   them, and one half of each of the others. Finding two wins the Trident.
 
@@ -254,10 +255,10 @@ the foot of the start screen copies them as lines of text.
 
 ## Risky gates
 
-Now and then a tall ring drifts in well to one side of the player's line, pale and orange with a hand of cards turning
-in it: a pair of twists. Flying past costs nothing. Fly through and for 8 s the world runs on at 1.3 cells a second whether
-the finger moves or not, faster drags still faster. Come out alive and two twists drift in. Inside, a Full Stop still
-works and holds the rush's clock, other twists wait, the breath is not let out and no boss is called.
+Now and then a tall ring drifts in well to one side of the player's line, pale and orange with coins turning
+in it. Flying past costs nothing. Fly through and for 8 s the world runs on at 1.3 cells a second whether
+the finger moves or not, faster drags still faster. Come out alive and the hole bursts at once. Inside, a Full Stop still
+works and holds the rush's clock, the breath is not let out and no boss is called.
 
 A first gate is due 25 cells into a run, each next one 20 to 60 cells after the last. A due one waits for a fair place:
 no boss or fork about, a little past a border and short of the next boss line. With the waits that comes to about one

@@ -17,12 +17,18 @@ export const completes = (world: World, half: string) =>
     return halves.includes(half) && !holds(world, half) && halves.every((other) => other === half || holds(world, other))
   })
 
-/** Called whenever a twist or a weapon is gained. */
+/** Whether two twists make a combo between them. */
+export const pairs = (a: string, b: string) =>
+  comboKinds.some((kind) => a !== b && tuning.combos[kind].halves.includes(a) && tuning.combos[kind].halves.includes(b))
+
+/** Called whenever a twist or a weapon is gained. One that has lost a half comes apart. */
 export function formCombos(world: World) {
   for (const combo of comboKinds) {
-    if (world.combos.has(combo) || !tuning.combos[combo].halves.every((half) => holds(world, half))) continue
-    world.combos.add(combo)
-    world.events.push({ type: 'combo', combo })
+    if (!tuning.combos[combo].halves.every((half) => holds(world, half))) world.combos.delete(combo)
+    else if (!world.combos.has(combo)) {
+      world.combos.add(combo)
+      world.events.push({ type: 'combo', combo })
+    }
   }
 }
 

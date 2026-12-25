@@ -12,12 +12,6 @@ export const twistKinds = Object.keys(tuning.twists) as TwistKind[]
 /** One of a pack that has changed sides. It is no enemy, so nothing that looks at those sees it. */
 export type Ally = Point & { kind: CrowdKind; dx: number; dz: number; life: number; untilHit: number }
 
-/** The score that brings the pair of this number, from 0. */
-export function markAt(number: number) {
-  const { at } = tuning.twist
-  return number < at.length ? at[number] : at[at.length - 1] * 2 ** (number - at.length + 1)
-}
-
 /** Those that need no ship, or one that has been won. */
 export const twistsOpen = (won: CharacterKind[]) =>
   twistKinds.filter((kind) => {
@@ -34,70 +28,52 @@ export const draw = <T>({ random }: World, from: T[], count: number) => {
   return Array.from({ length: Math.min(count, left.length) }, () => left.splice(Math.floor(random() * left.length), 1)[0])
 }
 
-/** So many of a pool of twists or weapons, with one that would complete a combo among them if there is any. */
-export function deal<T extends string>(world: World, pool: T[], count: number) {
-  const dealt = draw(world, pool, count)
-  const finishers = pool.filter((kind) => completes(world, kind))
-  if (finishers.length && !dealt.some((kind) => finishers.includes(kind))) {
-    dealt[Math.floor(world.random() * dealt.length)] = draw(world, finishers, 1)[0]
-  }
-  return dealt
+/** One of a pool of twists or weapons, and now and then one that would make a combo. */
+export function deal<T extends string>(world: World, pool: T[]): T | null {
+  const partners = pool.filter((kind) => completes(world, kind))
+  const from = partners.length && world.random() < tuning.captain.partner ? partners : pool
+  return draw(world, from, 1)[0] ?? null
 }
 
-/** Two twists drift in side by side. Flown through, one is taken and the other goes. */
-export function offerTwists(world: World) {
-  const { ahead, aside } = tuning.twist
-  const { x, z } = world.player
-  const pair = deal(world, twistPool(world), 2)
-  pair.forEach((twist, i) => {
-    const at = { x: pair.length > 1 ? x + (i * 2 - 1) * aside : x, z: z - ahead }
-    world.drop('twist', at, 0, { twist })
-  })
-  world.offeredAt = z
-}
-
-/** The hole gives rocks back: from its rim, up the screen on both sides of the player. */
-export function throwUp(world: World) {
-  const { count, speedX: [slow, fast], aside, apart } = tuning.twists.overfed
-  const { radius } = tuning.hole
-  const { x } = world.player
-  const centre = world.rimZ + radius
-  for (let i = 0; i < count; i++) {
-    const angle = (i % 2 ? -1 : 1) * (aside + Math.floor(i / 2) * apart)
-    const [dx, dz] = [Math.sin(angle), -Math.cos(angle)]
-    const speed = slow + world.random() * (fast - slow)
+/** The hole gives loot back: from its rim, past the player and to a stop. */
+export function burst(world: World) {
+  const { coins, past: [near, far], slows, aside } = tuning.hole.burst
+  const { player, rimZ, random } = world
+  const crates = (['shield', 'bomb', 'hourglass'] as const).filter((kind) => kind !== 'shield' || !world.shield)
+  const loot = [...Array<'coin'>(coins).fill('coin'), ...draw(world, crates, 1)]
+  loot.forEach((kind, i) => {
+    const across = ((i + 0.5) / loot.length) * 2 - 1
+    const flight = rimZ - player.z + near + random() * (far - near)
     // Just off the rim, or it would be swallowed again at once.
-    world.addObstacle('fragment', x + dx * (radius + 0.1), centre + dz * (radius + 0.1), dx * speed * 0.3, dz * speed)
-  }
-  world.events.push({ type: 'throwUp', x, z: world.rimZ })
-  if (world.combos.has('spatBack')) spitUp(world, centre)
+    const pickup = world.drop(kind, { x: player.x + across * aside * 0.4, z: rimZ - 0.15 })
+    pickup.vx = across * aside * 0.6 * slows
+    pickup.vz = -flight * slows
+  })
+  world.events.push({ type: 'burst', x: player.x, z: rimZ })
+  if (world.combos.has('spatBack')) spitUp(world)
 }
 
 /** Indigestion: what it ate comes up with the rocks, on the player's side. */
-function spitUp(world: World, centre: number) {
-  const { aside, apart } = tuning.twists.overfed
-  const { radius } = tuning.hole
-  world.meals.forEach((kind, i) => {
-    const angle = (i % 2 ? -1 : 1) * (aside / 2 + Math.floor(i / 2) * apart * 2)
-    const [dx, dz] = [Math.sin(angle), -Math.cos(angle)]
-    const [x, z] = [world.player.x + dx * radius, centre + dz * radius]
-    Object.assign(world.allies.spawn(), { kind, x, z, dx, dz, life: tuning.twists.mutiny.travel, untilHit: 0 })
+function spitUp(world: World) {
+  const { player, rimZ, meals } = world
+  meals.forEach((kind, i) => {
+    const side = i % 2 ? -1 : 1
+    const x = player.x + side * (0.4 + Math.floor(i / 2) * 0.5)
+    Object.assign(world.allies.spawn(), { kind, x, z: rimZ - 0.2, dx: 0, dz: -1, life: tuning.twists.mutiny.travel, untilHit: 0 })
   })
-  world.meals.length = 0
+  meals.length = 0
 }
 
-/** Press gang: what a helper or an ally has just broken joins the allies, while there is room. */
-export function recruit(world: World, enemy: Enemy) {
-  const { most } = tuning.combos.pressGang
-  if (!world.combos.has('pressGang') || enemy.hits > 0 || isBoss(enemy.kind) || world.allies.count >= most) return
-  defect(world, enemy)
+/** What has just been broken joins the player, while there is room. */
+export function recruit({ allies }: World, { kind, x, z, dx, dz }: Enemy) {
+  const { most, travel } = tuning.twists.mutiny
+  if (isBoss(kind) || allies.count >= most) return
+  Object.assign(allies.spawn(), { kind, x, z, dx, dz, life: travel, untilHit: 0 })
 }
 
-export function defect(world: World, enemy: Enemy) {
-  const { kind, x, z, dx, dz } = enemy
-  const life = tuning.twists.mutiny.travel
-  Object.assign(world.allies.spawn(), { kind: kind as CrowdKind, x, z, dx, dz, life, untilHit: 0 })
-  world.enemies.remove(enemy)
+/** Press gang: what a helper or an ally has just broken joins too, unless Mutiny has only now taken it. */
+export function enlist(world: World, enemy: Enemy) {
+  if (world.combos.has('pressGang') && enemy.hits <= 0 && world.sinceMutiny) recruit(world, enemy)
 }
 
 /** Goes for the nearest enemy, or else keeps by the player. False once its time is up. */
@@ -122,7 +98,7 @@ export function moveAlly(world: World, ally: Ally, travel: number) {
   if (hit) {
     ally.untilHit = rest
     world.damage(hit, damage)
-    recruit(world, hit)
+    enlist(world, hit)
   }
   return true
 }

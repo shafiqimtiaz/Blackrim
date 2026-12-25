@@ -16,7 +16,6 @@ export type Run = {
   at: number
   region: WorldKind
   cause: Death
-  picks: number
   score: number
   /** Seconds until "Fly again", or null if it was never tapped. */
   again: number | null
@@ -37,8 +36,8 @@ export type Save = {
   bestHard: number
   /** Times the hint on how to stop time has been shown. */
   stopHints: number
-  /** And the one on what a captain is. */
-  captainHints: number
+  /** Powers stolen, up to where the label on a captain need not say how any more. */
+  steals: number
   wreck: Wreck | null
   /** Regions flown into, which runs can then start in, and where the last run started. */
   regions: WorldKind[]
@@ -49,7 +48,7 @@ export type Save = {
 }
 
 export const newSave = (): Save => ({
-  coins: 0, best: 0, muted: false, character: 'needle', won: ['needle'], giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
+  coins: 0, best: 0, muted: false, character: 'needle', won: ['needle'], giftAt: 0, hard: false, bestHard: 0, stopHints: 0, steals: 0,
   wreck: null, regions: [], lastStart: null, log: [], found: [],
 })
 
@@ -105,8 +104,8 @@ export function leaveWreck(save: Save, { player, character, arsenal }: World, ra
 export const logRun = (save: Save, run: Run) => (save.log = [...save.log, run].slice(-tuning.runLog.kept))
 
 export const runLines = (log: Run[]) =>
-  log.map(({ at, region, cause, picks, score, again }) =>
-    `${Math.round(at)} s, ${region}, ${cause}, picks ${picks}, score ${score}, again ${again === null ? '-' : `${again.toFixed(1)} s`}`,
+  log.map(({ at, region, cause, score, again }) =>
+    `${Math.round(at)} s, ${region}, ${cause}, score ${score}, again ${again === null ? '-' : `${again.toFixed(1)} s`}`,
   ).join('\n')
 
 export const collectCoin = (save: Save, hard: boolean) => (save.coins += hard ? tuning.hard.coins : 1)

@@ -68,7 +68,7 @@ test('two ways, one either side, to regions not yet flown, and one in the middle
   const [left, right] = world.fork!.ways
   assert.deepEqual([left.x, right.x], [-tuning.fork.aside, tuning.fork.aside])
   assert.notEqual(left.region, right.region)
-  assert.equal([left, right].filter(({ prize }) => prize === 'twist').length, 1)
+  assert.notEqual(left.prize, right.prize)
   assert.ok(![left.region, right.region].includes('drift'))
 
   const last = emptyWorld()
@@ -85,31 +85,25 @@ test('a way pays its prize once, and no shield is offered to a ship that has one
     world.shield = seed % 2 === 0
     beatBoss(world)
     const fork = world.fork!
-    for (const { prize, weapon, twist } of fork.ways) {
+    for (const { prize, weapon } of fork.ways) {
       assert.ok(!(world.shield && prize === 'shield'))
       assert.equal(prize === 'weapon', weapon !== null)
-      assert.equal(prize === 'twist', twist !== null)
     }
-    const { prize, twist } = fork.ways[0]
+    const { prize } = fork.ways[0]
     seen.add(prize)
-    // The score's own twists are not what is looked at here.
-    world.owed = false
-    world.marks = 100
     world.pickups.count = 0
     const dropped: string[] = []
     const drop = world.drop.bind(world)
     world.drop = (kind, ...rest) => {
       dropped.push(kind)
-      drop(kind, ...rest)
+      return drop(kind, ...rest)
     }
     world.player = { x: fork.mid - 0.5, z: world.borders[0] + 0.1 }
-    drive(world, -1, 0.5)
-    assert.equal(world.twists.has(twist!), prize === 'twist')
-    drive(world, -1, 1)
-    const expected = prize === 'coins' ? Array(tuning.fork.coins).fill('coin') : prize === 'twist' ? [] : [prize]
+    drive(world, -1, 1.5)
+    const expected = prize === 'coins' ? Array(tuning.fork.coins).fill('coin') : [prize]
     assert.deepEqual(dropped, expected)
   }
-  assert.deepEqual([...seen].sort(), ['coins', 'hourglass', 'shield', 'twist', 'weapon'])
+  assert.deepEqual([...seen].sort(), ['coins', 'hourglass', 'shield', 'weapon'])
 })
 
 test('bosses take their hits from their place in the run, whoever they are', () => {

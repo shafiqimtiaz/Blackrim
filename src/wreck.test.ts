@@ -94,20 +94,3 @@ test('a full ship gets coins from it', () => {
   assert.equal(world.arsenal.levels.rocket, 0)
   assert.equal(world.events.filter((event) => event.type === 'coin').length, tuning.arms.coins)
 })
-
-test('a carrier pair and a wreck do not take each other away', () => {
-  for (const taken of ['weapon', 'wreck'] as const) {
-    const world = withWreck(-8)
-    world.drop('weapon', { x: -tuning.arms.apart, z: -3 }, 0, { weapon: 'twin' })
-    world.drop('weapon', { x: tuning.arms.apart, z: -3 }, 0, { weapon: 'ice' })
-    world.drop('wreck', { x: 0, z: -3 }, 0, { weapon: 'rocket' })
-    const target = world.pickups.items[taken === 'weapon' ? 0 : 2]
-    Object.assign(world.player, { x: target.x, z: target.z })
-    world.wreck = null
-    // Too short a move to draw the others in.
-    world.drag(0, -0.001)
-    world.update(FRAME)
-    const left = world.pickups.items.slice(0, world.pickups.count).map(({ weapon }) => weapon)
-    assert.deepEqual(left.sort(), taken === 'weapon' ? ['rocket'] : ['ice', 'twin'])
-  }
-})

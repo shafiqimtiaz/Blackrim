@@ -79,7 +79,7 @@ export const tuning = {
   } satisfies Record<string, Bullet>,
   bulletRange: 4.5,
   // What a ship can carry: so many kinds, each up to this level.
-  arms: { kinds: 3, levels: 2, apart: 0.5, magnet: 0.65, coins: 5 }, // by feel
+  arms: { kinds: 3, levels: 2, magnet: 0.65, coins: 5 }, // by feel
   // Prices from the start area, 20 to 50 by strength.
   weapons: {
     twin: { name: 'Twin shot', price: 30, every: 0 },
@@ -160,6 +160,9 @@ export const tuning = {
     sideDrop: 0.5, // how far the round rim has dropped at the edge of the screen
     pull: 3.2, // by feel: at the rim, in cells per cell squared
     reach: 1.1, // by feel: how far off it is still a third as strong
+    // Every so many enemies it swallows it bursts, and throws up coins and a crate. They fly `past` the player, slowing at
+    // `slows` per cell, up to `aside` of its line. By feel.
+    burst: { every: 4, coins: 5, past: [1.2, 2.4], slows: 2.5, aside: 0.9 },
   },
   // By feel. Bodies that meet, see physics.ts.
   collide: {
@@ -198,8 +201,11 @@ export const tuning = {
     toughMost: 4, // by feel: and no more than this, since what a ship can carry has a limit too
     fasterStep: 0.025, // by feel: share of its speed every enemy gains per wave
   },
-  // One of a pack leads it. While it lives the others take a share of the harm, and when it falls they all do.
-  captain: { fromWave: 2, chance: 0.4, packOf: 3, hits: 3, atLeast: 4, share: 0.5, hints: 3 }, // by feel
+  // One of a pack leads it, and carries a power for whoever breaks it. While it lives the others take a share of the
+  // harm, and when it falls they all do. The first comes so far into a run, each next one so far after the last, with no
+  // more than `most` about. Only kinds of up to `leads` hits lead. `partner` is how often it carries what would make a
+  // combo, if anything would. By feel.
+  captain: { first: 5, apart: [9, 15], most: 2, leads: 4, hits: 2, atLeast: 4, share: 0.5, partner: 0.5, hints: 3 },
   /** How far shots and dashes reach ahead of the player, from 0 at where it is to 1 at where it will be. */
   foresight: { share: 0.75, most: 1.6 }, // by feel, `most` in cells of travel
   // Colour tells behaviour, see palette.ts. Speeds are "x". Mass resists being shoved. Weights are by feel.
@@ -308,18 +314,13 @@ export const tuning = {
   },
   coins: { minPerWave: 2, maxPerWave: 14, perCarrier: 5 },
   weaponChance: 0.2, // a wave without a weapon is always followed by one with
-  // Shield, bomb and hourglass, adrift ahead.
-  crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
+  // Shield, bomb and hourglass.
+  crates: { shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
-  // Rule-benders, see twists.ts. Two drift in side by side when the score reaches the next of `at`, which doubles past
-  // its end, and after a gate. A way on brings one too. All by feel.
-  // Two such occasions are `apart` cells from each other. They come in `ahead`, each `aside` of the player's line, which
-  // leaves room to fly between them.
-  twist: { at: [100, 500], apart: 30, ahead: 5.2, aside: 0.75 },
+  // Rule-benders, stolen one at a time from captains, see twists.ts. All by feel.
   twists: {
-    // The rim throws rocks up, no nearer the player's line than `aside` radians round the hole.
-    overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [5, 7], aside: 0.3, apart: 0.075 },
-    mutiny: { name: 'Mutiny', text: 'Break a captain and its pack fights for you', travel: 10, speedX: 2.2, turn: 8, sight: 3, damage: 2, rest: 0.4 },
+    // Every so many enemies broken, with no more than `most` on the player's side at once.
+    mutiny: { name: 'Mutiny', text: 'Every third enemy you break fights for you', every: 3, most: 6, travel: 10, speedX: 2.2, turn: 8, sight: 3, damage: 2, rest: 0.4 },
     // `mass` is the heaviest it can eat, `every` the cells from one meal to the next.
     pup: { name: 'Little one', text: 'A small black hole flies beside you and eats', width: 0.34, length: 0.34, beside: 0.75, every: 1, mass: 2, reach: 0.9, pull: 0.5 },
     // How far from the player a shot still counts as on screen.
@@ -337,8 +338,6 @@ export const tuning = {
     // It hangs `line` behind on a spring, `pull` stiff and `drag` damped, and can stretch to one and a half of that.
     moon: { name: 'Wrecking moon', text: 'A rock swings behind you and grows with every kill', size: 0.3, line: 1, pull: 14, drag: 1.2, damage: 3, every: 0.3, grow: 0.03, most: 2, ship: 'graviton' },
     bait: { name: 'Bait', text: 'What the hole swallows pays you like a kill' },
-    // The share of its usual lead the hole is left.
-    loan: { name: 'Loan', text: 'Two more twists at once, but the hole stays closer', more: 2, lead: 0.75 },
     // Slow frames top out near 3.8 cells/s, so no higher than that.
     ram: { name: 'Battering ram', text: 'Fly fast to break small enemies with your nose', speed: 3.5, mass: 2.5, ship: 'corsair' },
     looseCannon: { name: 'Loose cannon', text: 'You fire the way you fly', ship: 'helix' },
@@ -352,10 +351,10 @@ export const tuning = {
     // A pin slides at `speedX` for `travel` cells of the world's clock.
     pins: { name: 'Ninepins', text: 'Hit a frozen enemy and it slides off, bowling others over', halves: ['ice', 'rocket'], speedX: 5, travel: 0.8, damage: 6 },
     darkMoon: { name: 'Sulky moon', text: 'Your moon turns black and huge, and drags enemies in', halves: ['moon', 'well'], size: 2, reach: 1.2, pull: 1.5 },
-    pressGang: { name: 'Press gang', text: 'What your helper or allies break joins you', halves: ['mutiny', 'helper'], most: 6 },
+    pressGang: { name: 'Press gang', text: 'What your helper or allies break joins you', halves: ['mutiny', 'helper'] },
     // The cold trail's length and freeze once fused.
     comet: { name: 'Snowball', text: 'At full speed only a boss can stop you, and your ice lasts', halves: ['ram', 'coldTrail'], trail: 4.5, freeze: 2.5 },
-    spatBack: { name: 'Indigestion', text: 'The hole spits up what it ate, and it fights for you', halves: ['overfed', 'mutiny'], most: 4 },
+    spatBack: { name: 'Indigestion', text: 'When the hole bursts, what it ate fights for you', halves: ['bait', 'mutiny'], most: 4 },
     fishery: { name: 'Big catch', text: 'Loops pay double, and five at once cough up coins', halves: ['lasso', 'bait'], times: 2, big: 5, coins: 6 },
     // How often the volley swings back, and how much larger and harder it is each time after.
     bigBreath: { name: 'Windbag', text: 'A full held breath keeps coming back, bigger each time', halves: ['heldBreath', 'boomerang'], times: 3, grow: 1.35 },

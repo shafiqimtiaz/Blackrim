@@ -145,7 +145,6 @@ test('the metronome moves in ticks and strikes aimed bursts on the beat', () => 
 test('every boss can be beaten by the needle with two weapons in under 40 seconds or so', () => {
   for (const kind of bossKinds) {
     const world = new World(() => 0.4)
-    world.marks = 100
     world.waves.update = () => {}
     world.waves.wave = 7
     world['die'] = () => {}

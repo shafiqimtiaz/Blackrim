@@ -110,6 +110,8 @@ const gameOver = new GameOver({
   },
 })
 
+const orange = `#${palette.accent.toString(16)}`
+
 /** What a thing was worth, where it happened. */
 function popUp(event: GameEvent) {
   // The small fry only count up in the corner.
@@ -119,10 +121,10 @@ function popUp(event: GameEvent) {
   if (event.type === 'bait') {
     // What the hole ate may be off the screen, so it is written just above the rim.
     const at = { x: event.x, z: Math.min(event.z, flight.world.rimZ - 0.3) }
-    hud.popUp(at, `+${event.points}`, `#${palette.accent.toString(16)}`)
+    hud.popUp(at, `+${event.points}`, orange)
   }
   if (event.type === 'breath') hud.ring(event)
-  if (event.type === 'close') hud.popUp(event, `+${event.points}`, `#${palette.accent.toString(16)}`)
+  if (event.type === 'close') hud.popUp(event, `+${event.points}`, orange)
 }
 
 /** What the page itself says and saves. The view and the sound answer the same events on their own. */
@@ -138,14 +140,16 @@ function handle(event: GameEvent) {
       store(save)
       break
     case 'weapon':
+      hud.popUp(event, tuning.weapons[event.weapon].name, orange)
       // The coins it may have cost.
       store(save)
       break
-    case 'twist': {
-      const { name, text } = tuning.twists[event.twist]
-      hud.announce(name, event.more.length ? event.more.map((twist) => tuning.twists[twist].name).join(' and ') : text)
+    case 'twist':
+      hud.popUp(event, tuning.twists[event.twist].name, orange)
+      if (world.lobby || save.steals >= tuning.captain.hints) break
+      save.steals++
+      store(save)
       break
-    }
     case 'combo': {
       const { name, text } = tuning.combos[event.combo]
       const fresh = !save.found.includes(event.combo)
@@ -153,7 +157,7 @@ function handle(event: GameEvent) {
         save.found.push(event.combo)
         store(save)
       }
-      hud.announce(name, text, fresh ? 'New combo' : '')
+      if (fresh) hud.announce(name, text, 'New combo')
       break
     }
     case 'poor':
@@ -185,13 +189,7 @@ function handle(event: GameEvent) {
     case 'passed':
       save.coins += tuning.wreck.coins
       store(save)
-      hud.announce('Past your last ship', `+${tuning.wreck.coins} coins`)
-      break
-    case 'captain':
-      if (save.captainHints >= tuning.captain.hints) break
-      save.captainHints++
-      store(save)
-      hud.announce('Captain ahead', 'Break it and its pack goes too')
+      hud.popUp(world.player, `Past your last ship +${tuning.wreck.coins}`, orange)
       break
     case 'charged':
       if (save.stopHints >= tuning.tap.hints) break
@@ -203,8 +201,7 @@ function handle(event: GameEvent) {
       newBest = record(save, world.score, world.hard) || newBest
       leaveWreck(save, world, Math.random)
       logRun(save, {
-        at: lived, region: world.regionAt(world.player.z), cause: event.cause, picks: world.twists.size,
-        score: world.score, again: null,
+        at: lived, region: world.regionAt(world.player.z), cause: event.cause, score: world.score, again: null,
       })
       store(save)
   }
