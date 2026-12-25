@@ -85,16 +85,17 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
       coldTrail: world.enemies.items.slice(0, world.enemies.count).some((enemy) => enemy.frozen > 0),
     }
     for (const kind of world.twists) if (worked[kind]) met.add(kind)
+    if (saw('breath')) met.add('breath')
     world.events.length = 0
   }
 }
 
 const stateOf = (world: World) => {
-  const { player, horizonZ, travel, score, death, enemies, shots, bullets, pickups, obstacles, arsenal, allies } = world
-  const { pup, shave, twists, choice, picks, marks, breath, aim, trail, moon } = world
+  const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
+  const { obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, choice, picks, marks, rested, aim, trail, moon } = world
   return structuredClone({
-    player, horizonZ, travel, score, death, levels: arsenal.levels, pup, shave, twists, choice, picks, marks, breath, aim,
-    trail, moon,
+    route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath,
+    bestBreath, choice, picks, marks, rested, aim, trail, moon,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
@@ -103,11 +104,13 @@ const stateOf = (world: World) => {
 test('the replay ends exactly as the run did, and starts no further back than it should', () => {
   let long = 0
   const met = new Set<string>()
+  let forked = 0
   for (let seed = 1; seed <= 40; seed++) {
     const save = newSave()
     Object.assign(save, { wreck: { z: -12, character: 'nova', weapon: 'ice' }, won: [...characterKinds] })
     const flight = new Flight(save, seed)
     fly(flight, seed % 4 ? 0 : seed, met)
+    if (flight.world.route.length === 6) forked++
     const { seconds, pace } = tuning.replay
     const left = flight.world.stride - flight.past.stride
     assert.ok(left <= seconds * pace)
@@ -118,7 +121,8 @@ test('the replay ends exactly as the run did, and starts no further back than it
     assert.deepEqual(stateOf(flight.past), stateOf(flight.world))
   }
   assert.ok(long > 5, `only ${long} long runs`)
-  assert.deepEqual([...met].sort(), [...twistKinds].sort())
+  assert.ok(forked > 5, `only ${forked} runs took every fork`)
+  assert.deepEqual([...met].sort(), [...twistKinds, 'breath'].sort())
 })
 
 test('a replay costs nothing, and a rewind goes on from its end', () => {

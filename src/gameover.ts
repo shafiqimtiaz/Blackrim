@@ -1,6 +1,9 @@
+import { Color } from 'three'
+import { dares, type Tally } from './dares.ts'
 import { isBoss } from './enemies.ts'
-import { detailsOf, OPEN } from './goals.ts'
 import { element, write, writeNumber } from './hud.ts'
+import type { CharacterKind } from './lobby.ts'
+import { shipModels } from './models/ships.ts'
 import { bestOf, rewindRefusal, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
@@ -12,20 +15,38 @@ function reasonOf({ boss, collapse, collapsing, death }: World) {
   return death === 'hole' ? 'The hole has you' : 'You were hit'
 }
 
+/**
+ * A ship seen from above as it is flown, nose up, drawn from its own model. Its outline is one dark shape: stroked
+ * first and then filled over, so no seam between its parts shows. A won one is painted, lowest faces first.
+ */
+function drawShip(kind: CharacterKind, won: boolean) {
+  const { geometry } = shipModels[kind]()
+  const at = geometry.getAttribute('position')
+  const paint = geometry.getAttribute('color')
+  const color = new Color()
+  const faces = Array.from({ length: at.count / 3 }, (_, face) => {
+    const corners = [0, 1, 2].map((i) => face * 3 + i)
+    // Models face +z and are flown the other way round, up the screen.
+    const path = `M${corners.map((i) => `${(-at.getX(i)).toFixed(3)} ${(-at.getZ(i)).toFixed(3)}`).join('L')}Z`
+    return { path, height: Math.max(...corners.map((i) => at.getY(i))), style: color.fromBufferAttribute(paint, face * 3).getStyle() }
+  })
+  geometry.dispose()
+  if (won) return faces.sort((a, b) => a.height - b.height).map(({ path, style }) => `<path fill="${style}" d="${path}"/>`).join('')
+  const all = faces.map(({ path }) => path).join('')
+  // Each face by itself, or faces wound the other way would cut holes.
+  return `<path d="${all}"/>${faces.map(({ path }) => `<path stroke="none" d="${path}"/>`).join('')}`
+}
+
 /** The result at the top and the ways on at the bottom. The middle stays clear for the scene. */
 export class GameOver {
   private panel = element('gameover')
   private rewind = element('rewind') as HTMLButtonElement
   private share = element('share') as HTMLButtonElement
   private again = element('again') as HTMLButtonElement
-  private goals = element('goals')
+  private quarry = element('quarry')
+  private drawn = ''
 
   constructor(press: { rewind(): void; share(): Promise<void>; again(): void }) {
-    this.goals.replaceChildren(...Array.from({ length: OPEN }, () => {
-      const row = document.createElement('li')
-      row.append(...['span', 'b', 'i'].map((tag) => document.createElement(tag)))
-      return row
-    }))
     element('rewindPrice').textContent = String(tuning.revive.price)
     this.rewind.addEventListener('click', press.rewind)
     this.again.addEventListener('click', press.again)
@@ -38,7 +59,7 @@ export class GameOver {
   }
 
   /** Called every frame. Buttons stay dead for a moment, so a finger still dragging can't press one. */
-  update(world: World, save: Save, deadFor: number, newBest: boolean, replaying: boolean) {
+  update(world: World, save: Save, tally: Tally, deadFor: number, newBest: boolean, replaying: boolean) {
     const { death } = world
     this.panel.hidden = death === null
     if (!death) return
@@ -56,14 +77,26 @@ export class GameOver {
     element('finalHard').hidden = !world.hard
     write(element('statBest'), String(bestOf(save, world.hard)))
     write(element('statWave'), String(world.waves.wave))
-    write(element('statCombo'), `×${world.bestMultiplier}`)
+    write(element('statBreath'), String(world.bestBreath))
     write(element('statCharacter'), tuning.characters[world.character].name)
-    save.goals.slice(0, OPEN).forEach((goal, i) => {
-      const { text, amount, reward } = detailsOf(goal)
-      const [name, count, pays] = this.goals.children[i].children
-      write(name as HTMLElement, text)
-      write(count as HTMLElement, `${goal.count}/${amount}`)
-      write(pays as HTMLElement, String(reward))
-    })
+    this.showQuarry(save, tally)
+  }
+
+  private showQuarry(save: Save, tally: Tally) {
+    const kind = tally.nearest(save)
+    this.quarry.hidden = !kind
+    if (!kind) return
+    const won = save.won.includes(kind)
+    const { name } = tuning.characters[kind]
+    const { say, goal } = dares[kind]
+    write(element('quarryName'), won ? `Yours: ${name}` : name)
+    // Something done once has no half way.
+    const far = goal > 1 ? ` · ${Math.min(goal, Math.floor(tally.best[kind] ?? 0))} of ${goal}` : ''
+    write(element('quarryDare'), won ? tuning.characters[kind].attack : say + far)
+    this.quarry.classList.toggle('won', won)
+    const key = `${kind}${won}`
+    if (this.drawn === key) return
+    this.drawn = key
+    element('quarryShip').innerHTML = drawShip(kind, won)
   }
 }

@@ -64,6 +64,7 @@ i {
 #game,
 #vignette,
 #labels,
+#forks,
 #popups,
 #offers,
 #stopped {
@@ -80,6 +81,7 @@ i {
   opacity: 0;
 }
 #labels,
+#forks,
 #popups,
 #offers {
   overflow: hidden;
@@ -96,8 +98,9 @@ i {
   white-space: pre-line;
 }
 
-/* Names and prices under whatever stands on each spot. */
-#labels div {
+/* Names and prices under whatever stands on each spot, and where each way on leads. */
+#labels div,
+#forks div {
   position: absolute;
   left: 0;
   top: 0;
@@ -107,21 +110,30 @@ i {
   font-size: 13px;
   line-height: 1.15;
 }
-#labels b {
+#forks div {
+  font-size: 15px;
+  text-align: center;
+  text-shadow: var(--shade), var(--shade);
+}
+#labels b,
+#forks b {
   padding-top: 2px;
   border-top: 1px solid transparent;
   font-weight: 600;
 }
-#labels span {
+#labels span,
+#forks span {
   color: #c9ccd6;
 }
 #labels .near {
   z-index: 1;
 }
-#labels .near b {
+#labels .near b,
+#forks .near b {
   border-color: var(--accent);
 }
-#labels .near span {
+#labels .near span,
+#forks .near span {
   color: var(--ink);
 }
 #labels .price span::before {
@@ -160,6 +172,31 @@ i {
     opacity: 0;
     transform: translateY(-36px);
   }
+}
+
+/* The tally of a breath: the player's own pale and orange, larger for a larger count. */
+#breath {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  opacity: 0;
+  font-family: var(--display);
+  line-height: 1.1;
+  text-shadow: var(--shade), var(--shade);
+  pointer-events: none;
+}
+#breath b {
+  font-weight: 600;
+  font-size: calc(21px + var(--count, 3) * 1.1px);
+}
+#breath span {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: calc(17px + var(--count, 3) * 0.6px);
 }
 
 #hud {
@@ -396,6 +433,19 @@ body[data-place='run'] #prompt {
   font-size: 15px;
 }
 
+/* Quiet, at the very bottom, and big enough for a thumb. */
+#copyLog {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 4px);
+  min-height: 44px;
+  padding: 0 16px;
+  color: #c9ccd6;
+  font: 500 15px var(--text);
+  /* A ship can lie under it. */
+  background: radial-gradient(closest-side, var(--black) 70%, transparent);
+  pointer-events: auto;
+}
+
 #hint {
   position: fixed;
   bottom: calc(env(safe-area-inset-bottom) + 13%);
@@ -560,42 +610,44 @@ body[data-place='run'] #prompt {
   font: 600 22px/1.2 var(--display);
   white-space: nowrap;
 }
-#goals {
-  width: min(100%, 340px);
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 16px;
-}
-#goals li {
-  display: grid;
-  grid-template-columns: 1fr auto 44px;
-  align-items: baseline;
+/* The ship to go for next, or the one just won. */
+#quarry {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  line-height: 1.5;
+  width: min(100%, 320px);
+  line-height: 1.2;
   text-align: left;
 }
-#goals b {
+#quarry svg {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  fill: #1d222e;
+  stroke: var(--dim);
+  stroke-width: 0.05;
+  stroke-linejoin: round;
+}
+#quarry.won svg {
+  stroke: none;
+}
+#quarry b,
+#quarry span {
+  display: block;
+}
+#quarry b {
+  font: 600 22px/1.2 var(--display);
+}
+#quarry.won b {
+  color: var(--accent);
+}
+#quarry span {
   color: var(--dim);
-  font-weight: 600;
-}
-#goals i {
-  font-style: normal;
-  font-weight: 600;
-  text-align: right;
-}
-#goals i::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 4px;
-  border: 1.5px solid var(--accent);
-  border-radius: 50%;
+  font-size: 15px;
 }
 /* While the end plays again, only the score and the ways on. */
 #replay,
-.replaying :is(#newBest, #finalHard, #stats, #goals, #share, #rewindWhy) {
+.replaying :is(#newBest, #finalHard, #stats, #quarry, #share, #rewindWhy) {
   display: none;
 }
 .replaying #replay {

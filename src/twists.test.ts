@@ -280,7 +280,7 @@ test('a twist with a ship is drawn only once that ship is won, and the replay kn
   world.won = ['tether']
   assert.ok(twistPool(world).includes('lasso') && !twistPool(world).includes('moon'))
 
-  assert.deepEqual(read('{"coins":3}').won, [])
+  assert.deepEqual(read('{"coins":3}').won, ['needle'])
   const flight = new Flight({ ...newSave(), won: ['frost'] }, 5)
   flight.do((world) => world.drag(0, -0.05))
   while (flight.world.lobby) flight.do((world) => (world.drag(0, -0.05), world.update(FRAME)))
@@ -308,7 +308,7 @@ test('held breath: resting makes the next volley hit harder, but not while time 
   world.charge = 1
   world.stopTime()
   run(world, 3)
-  assert.equal(world.breath, 0)
+  assert.equal(world.rested, 0)
 })
 
 /** Flies straight lines from corner to corner. */

@@ -18,9 +18,11 @@
     <div id="vignette"></div>
     <div id="stopped" hidden><p>Time stopped</p><i id="stopLeft"></i></div>
     <div id="labels"></div>
+    <div id="forks"></div>
     <div id="popups"></div>
     <div id="offers"></div>
     <b id="combo" hidden></b>
+    <p id="breath" role="status"><b></b><span></span></p>
 
     <div id="hud">
       <div id="tally">
@@ -73,6 +75,7 @@
       <h1 id="title"></h1>
       <p id="prompt"></p>
       <p id="startBest" hidden></p>
+      <button id="copyLog" type="button" hidden>Copy run log</button>
     </div>
     <p id="hint" hidden>Tap to stop time</p>
 
@@ -86,16 +89,19 @@
         <dl id="stats">
           <div><dt>Best</dt><dd id="statBest"></dd></div>
           <div><dt>Wave</dt><dd id="statWave"></dd></div>
-          <div><dt>Most</dt><dd id="statCombo"></dd></div>
+          <div><dt>Breath</dt><dd id="statBreath"></dd></div>
           <div><dt>Ship</dt><dd id="statCharacter"></dd></div>
         </dl>
-        <ul id="goals" aria-label="Goals"></ul>
       </div>
       <div id="ways">
         <button id="rewind" type="button">Rewind<i class="coin"></i><span id="rewindPrice"></span></button>
         <p id="rewindWhy"></p>
         <button id="share" type="button">Share</button>
         <p id="shareFailed" role="status"></p>
+        <div id="quarry">
+          <svg id="quarryShip" viewBox="-0.55 -0.55 1.1 1.1" aria-hidden="true"></svg>
+          <p><b id="quarryName"></b><span id="quarryDare"></span></p>
+        </div>
         <button id="again" type="button">Fly again</button>
       </div>
     </section>

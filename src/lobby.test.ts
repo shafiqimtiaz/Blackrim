@@ -19,12 +19,11 @@ function drive(world: World, x: number, z: number, seconds = 1) {
   }
 }
 
-const everyRun = Object.fromEntries(characterKinds.map((kind) => [kind, 3]))
 const characterPads = (world: World) =>
   characterKinds.map((kind) => world.lobby!.pads.find((pad) => pad.kind === kind)!)
 
-test('with every ship owned, each has a pad of its own in rows behind the others, all within reach', () => {
-  const { world } = inLobby({ runs: everyRun })
+test('each ship has a pad of its own in rows behind the others, all within reach', () => {
+  const { world } = inLobby({ won: [...characterKinds] })
   const pads = characterPads(world)
   assert.equal(new Set(pads).size, characterKinds.length)
   const { characterSpacing, characterZ, reachX } = tuning.lobby
@@ -41,7 +40,7 @@ test('with every ship owned, each has a pad of its own in rows behind the others
 })
 
 test('flying back onto a ship picks it, and heading for the line passes through the rows', () => {
-  const { world } = inLobby({ runs: everyRun })
+  const { world } = inLobby({ won: [...characterKinds] })
   const [, second] = characterPads(world)
   Object.assign(world.player, { x: second.x, z: second.z - 1 })
   drive(world, 0, 1, 2.2)
@@ -109,8 +108,23 @@ test('a save from an earlier build keeps what it had and gains the new fields', 
 })
 
 test('a ship that no longer exists gives way to the starter instead of breaking the start area', () => {
-  const save = read(JSON.stringify({ character: 'gone', runs: { gone: 3, halo: 2, toString: 1 } }))
+  const save = read(JSON.stringify({ character: 'gone', won: ['gone', 'halo'] }))
   assert.equal(save.character, 'needle')
-  assert.deepEqual(save.runs, { halo: 2 })
-  assert.ok(new Lobby(save).pads.find((pad) => pad.kind === 'halo'))
+  assert.deepEqual(save.won, ['needle', 'halo'])
+  assert.equal(new Lobby(save).pads.count, new Lobby(newSave()).pads.count)
+})
+
+test('ships won stand in front, and flying onto one not yet won changes nothing', () => {
+  const { world } = inLobby({ won: ['needle', 'graviton'] })
+  const [needle, ...rest] = characterPads(world)
+  const graviton = rest.at(-1)!
+  assert.equal(graviton.z, needle.z)
+  const locked = rest[0]
+  Object.assign(world.player, { x: locked.x, z: locked.z - 0.7 })
+  drive(world, 0, 0.7)
+  assert.equal(world.character, 'needle')
+  Object.assign(world.player, { x: graviton.x, z: graviton.z - 0.7 })
+  drive(world, 0, 0.7)
+  assert.equal(world.character, 'graviton')
+  assert.ok(!world.events.some((event) => event.type === 'character' && event.character === locked.kind))
 })

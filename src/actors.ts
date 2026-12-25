@@ -10,7 +10,7 @@ import { type CharacterKind } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
 import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
-import { captainModel, guardModel, helperModel, padModels, pickupModels, type StandingPad, stands } from './models/items.ts'
+import { captainModel, guardModel, helperModel, padModels, pickupModels, type StandingPad, stands, wayModel } from './models/items.ts'
 import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
@@ -126,7 +126,7 @@ export class Actors {
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup' | 'moon', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup' | 'moon' | 'way', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
@@ -163,6 +163,7 @@ export class Actors {
       captain: new Cast(scene, glows, captainModel(), COMPANIONS),
       pup: new Cast(scene, glows, bulletModels.well(), 1),
       moon: new Cast(scene, glows, rockModels.asteroid(), 1),
+      way: new Cast(scene, glows, wayModel(), 2),
     }
     this.glows = glows
     this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
@@ -396,7 +397,7 @@ export class Actors {
     this.ribbons.instanceMatrix.needsUpdate = true
     this.ribbons.instanceColor!.needsUpdate = true
     if (hidden) return
-    const gathered = world.breath / tuning.twists.heldBreath.seconds
+    const gathered = world.rested / tuning.twists.heldBreath.seconds
     if (gathered > 0.05) {
       this.glows.add(player.x, 0.05, player.z, 0.5 + gathered * 1.1, palette.accent, 0.3 + gathered * 0.9)
       this.glows.add(player.x, 0.05, player.z, 0.2 + gathered * 0.4, palette.needle, gathered)
@@ -462,6 +463,9 @@ export class Actors {
       // Without its lights: those say what an enemy does.
       this.bodies[ally.kind].add(this.carry(ally.kind, ally, Math.atan2(ally.dx, ally.dz), travel), turned, travel, 1, 0)
     })
+    for (const { x } of world.fork?.ways ?? []) {
+      this.rest.way.add(this.stand({ x, z: world.borders[world.borders.length - 1] }, 0, 0, -1), plain, travel)
+    }
     if (world.pup) this.rest.pup.add(this.stand(world.pup), plain, travel)
     for (const guard of arsenal.guards) this.rest.guard.add(this.stand(guard), plain, travel)
     for (const helper of arsenal.helpers) {
@@ -471,7 +475,9 @@ export class Actors {
     lobby.pads.each((pad) => {
       if (!stands(pad.kind)) {
         this.carry(pad.kind, pad, Math.PI, 0, tuning.lobby.shelfSize)
-        return this.bodies[pad.kind].add(this.dummy, plain, 0, 0, 0.4)
+        // One not yet won is only its dark shape, with no lights.
+        const won = lobby.save.won.includes(pad.kind)
+        return this.bodies[pad.kind].add(this.dummy, won ? plain : dead, 0, 0, won ? 0.4 : 0)
       }
       this.stand(pad, 0, 0, 1, tuning.lobby.padSize)
       if (pad.kind === 'weapon') this.dummy.rotation.y = travel * 2.5

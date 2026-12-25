@@ -156,12 +156,11 @@ test('shooters wind up first, and never fire point blank', () => {
 })
 
 test('every region has four kinds or more, and every sort of behaviour', () => {
-  // The wave each region is first reached at. The first region is judged by the wave before it is left.
-  const reached = [3, 4, 7, 11, 15, 19]
-  worldKinds.forEach((room, i) => {
+  // A run can start in any of them, so each is judged by the wave before the first region is left.
+  worldKinds.forEach((room) => {
     const kinds = crowdKinds.filter((kind) => {
       const { fromWave, worlds } = tuning.enemies[kind]
-      return fromWave <= reached[i] && (worlds as string[]).includes(room)
+      return fromWave <= 3 && (worlds as string[]).includes(room)
     })
     assert.ok(kinds.length >= 4, room)
     const sorts = new Set(kinds.map((kind) => tuning.enemies[kind].behaviour))

@@ -96,7 +96,7 @@ export const tuning = {
     guard: { name: 'Orbiting guard', price: 35, every: 0.12 },
     helper: { name: 'Helper', price: 40, every: 0.4 },
   },
-  // Everyone but the starter comes from a pod. Each has its own attack in arsenal.ts, and its own hitbox.
+  // Everyone but the starter is won by a dare, see dares.ts. Each has its own attack in arsenal.ts, and its own hitbox.
   // The Needle keeps the size and gun the game was tuned with.
   characters: {
     needle: { name: 'Needle', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
@@ -119,7 +119,6 @@ export const tuning = {
   } satisfies Record<string, Character>,
   // The last ship adrift: what passing it pays, how far off the player's line it lies, and the least way ahead it shows.
   wreck: { coins: 10, aside: 0.7, nearest: 2 }, // by feel
-  pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel
   // The start area, by feel. The first line ahead is where a run begins.
   lobby: {
@@ -130,7 +129,7 @@ export const tuning = {
     firstRowZ: -0.55,
     rowSpacing: 0.95,
     hardZ: -1.45,
-    // Owned ships wait in rows behind the pads, clear of the hole's rim.
+    // All ships wait in rows behind the pads, clear of the hole's rim.
     characterZ: 2.05,
     characterSpacing: 0.78,
     characterRowSpacing: 1.15,
@@ -178,6 +177,9 @@ export const tuning = {
     maxLength: 20,
     bonusFromWave: 3,
     bonusStep: 10,
+    // In a run's first region, if it is one of these: hunters come one at a time, and this much as often. By feel: they
+    // were made for a ship already armed, and a bare one died to their hunters.
+    startHunters: { share: 0.35, where: ['belt', 'graveyard', 'hive', 'rim'] as WorldKind[] },
     startGap: 3, // by feel: forward cells between spawns
     gapStep: 0.2, // by feel: how much closer each wave brings them
     minGap: 2.3, // by feel
@@ -227,17 +229,18 @@ export const tuning = {
     geode: { behaviour: 'coins', width: 0.42, length: 0.46, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, mass: 1.5, fromWave: 1, weight: 0, worlds: [] },
     courier: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 2, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
   } satisfies Record<string, Crowd>,
-  // Every boss hunts the player. Hits, sizes and turns are by feel.
-  // Each world has one. What they do is in bosses.ts.
+  // Every boss hunts the player. Sizes and turns are by feel.
+  // Each world has one. What they do is in bosses.ts. Their hits go by place in the run, see `boss`.
   bosses: {
-    maul: { name: 'The Maul', width: 1.3, length: 1.3, hits: 30, points: 60, speedX: 1.1, turn: 0.9, world: 'drift' },
-    spear: { name: 'The Longspear', width: 1, length: 1.7, hits: 46, points: 70, speedX: 1.9, turn: 1.2, world: 'belt' },
-    eye: { name: 'The Undertow', width: 1.2, length: 1.5, hits: 62, points: 80, speedX: 0.55, turn: 0.7, world: 'nebula' },
-    ringkeeper: { name: 'The Ringkeeper', width: 1.6, length: 1.6, hits: 84, points: 90, speedX: 0.45, turn: 0.5, world: 'graveyard' },
-    matriarch: { name: 'The Matriarch', width: 1.1, length: 1.2, hits: 96, points: 100, speedX: 1.3, turn: 0.75, world: 'hive' },
-    metronome: { name: 'The Metronome', width: 1.4, length: 1.3, hits: 115, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
-  } satisfies Record<string, { name: string; width: number; length: number; hits: number; points: number; speedX: number; turn: number; world: WorldKind }>,
+    maul: { name: 'The Maul', width: 1.3, length: 1.3, points: 60, speedX: 1.1, turn: 0.9, world: 'drift' },
+    spear: { name: 'The Longspear', width: 1, length: 1.7, points: 70, speedX: 1.9, turn: 1.2, world: 'belt' },
+    eye: { name: 'The Undertow', width: 1.2, length: 1.5, points: 80, speedX: 0.55, turn: 0.7, world: 'nebula' },
+    ringkeeper: { name: 'The Ringkeeper', width: 1.6, length: 1.6, points: 90, speedX: 0.45, turn: 0.5, world: 'graveyard' },
+    matriarch: { name: 'The Matriarch', width: 1.1, length: 1.2, points: 100, speedX: 1.3, turn: 0.75, world: 'hive' },
+    metronome: { name: 'The Metronome', width: 1.4, length: 1.3, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
+  } satisfies Record<string, { name: string; width: number; length: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
+    hits: [30, 46, 62, 84, 96, 115], // by feel: of the first to the sixth a run meets
     arrivesAfterTravel: 4, // about 4 s after its banner at normal pace
     returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
@@ -346,6 +349,10 @@ export const tuning = {
   pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel, later for the heavy
   massGlide: 0.3,
   // Time powers, all by feel. The reasons are in docs/plan.md.
+  // One breath: what is done in one stroke. It is let out after `still` seconds without a drag, and from `from` kills
+  // and near misses it pays their number squared, up to `most`, times `pays`. So two long ones beat one endless one.
+  // `tick` is the seconds between two steps of its count, and `shown` how long it stays. All by feel.
+  breath: { still: 0.4, from: 3, most: 12, pays: 0.5, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
   close: { gap: 0.2, charge: 0.25, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long
@@ -353,10 +360,15 @@ export const tuning = {
   hard: { atBest: 10_000, speed: 1.2, hits: 1.5, startWave: 4, coins: 2 },
   // A region's boss comes after this many cells of forward progress, and the next region starts this far past where it fell.
   region: { bossAfter: 40, nextAhead: 6 }, // by feel
+  // When a boss falls two ways open at the border, this far each side of the player, see journey.ts. All by feel.
+  // `open` are the regions a run can start in from the beginning, and each other one once it has been flown into.
+  fork: { aside: 0.85, prizeAhead: 1.2, coins: 15, open: ['drift', 'belt', 'nebula'] as WorldKind[] },
   // Past the last region the hole gains on everyone: this many cells/s more after so many seconds.
   collapse: { speed: 8, after: 30 }, // by feel
   restartDelaySeconds: 0.8, // the crash itself, before the replay
   replay: { seconds: 10, pace: 3, skipAfter: 1.6 }, // by feel, pace in cells/s
+  // Runs the log on the phone remembers, and after how many it can be copied.
+  runLog: { kept: 200, offeredFrom: 3 },
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length
   maxFrameSeconds: 0.05,
 }

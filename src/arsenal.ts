@@ -188,8 +188,8 @@ export class Arsenal {
     if (this.untilVolley <= 0) {
       this.untilVolley += tuning.characters[world.character].every
       const { seconds, times } = tuning.twists.heldBreath
-      world.power = 1 + (world.breath / seconds) * (times - 1)
-      world.breath = 0
+      world.power = 1 + (world.rested / seconds) * (times - 1)
+      world.rested = 0
       this.volleys++
       this.volley(world, world.player)
       if (world.echo) this.volley(world, world.echo)

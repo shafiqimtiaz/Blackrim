@@ -39,6 +39,10 @@ const formations: Partial<Record<CrowdKind, (slot: number, spacing: number, coun
 /** Of the straight runners, those that also cross the screen from the side. */
 const crossers: CrowdKind[] = ['shard', 'dart', 'arrowhead']
 
+/** Whether hunters of this kind go easy, see `startHunters`. */
+const eased = ({ borders, route }: World, kind: CrowdKind) =>
+  !borders.length && tuning.waves.startHunters.where.includes(route[0]) && tuning.enemies[kind].behaviour === 'hunts'
+
 /** Starts a wave at each line and fills the space between lines. */
 export class Waves {
   wave = 0
@@ -118,15 +122,18 @@ export class Waves {
       const { fromWave, worlds } = tuning.enemies[kind]
       return fromWave <= this.wave && (worlds as string[]).includes(here)
     })
-    let roll = world.random() * open.reduce((sum, kind) => sum + tuning.enemies[kind].weight, 0)
-    return open.find((kind) => (roll -= tuning.enemies[kind].weight) < 0) ?? open[0]
+    const weight = (kind: CrowdKind) =>
+      tuning.enemies[kind].weight * (eased(world, kind) ? tuning.waves.startHunters.share : 1)
+    let roll = world.random() * open.reduce((sum, kind) => sum + weight(kind), 0)
+    return open.find((kind) => (roll -= weight(kind)) < 0) ?? open[0]
   }
 
   private spawnPack(world: World, kind: CrowdKind, coins = 0) {
     const { waves, sideStream, captain } = tuning
     const { random, player } = world
     const { pack, speed, spacing } = tuning.enemies[kind]
-    const count = pack[0] + Math.floor(random() * (pack[1] - pack[0] + 1))
+    const drawn = pack[0] + Math.floor(random() * (pack[1] - pack[0] + 1))
+    const count = eased(world, kind) ? 1 : drawn
     const faster = 1 + this.wave * waves.fasterStep
     const speedX = (speed[0] + random() * (speed[1] - speed[0])) * faster
     const side = random() < 0.5 ? -1 : 1
