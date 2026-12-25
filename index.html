@@ -28,6 +28,10 @@
       <div id="tally">
         <div id="scoreRow">
           <div id="score" class="number" role="img">0</div>
+          <svg id="ring" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="8" />
+            <circle id="ringFill" cx="10" cy="10" r="8" pathLength="1" />
+          </svg>
         </div>
         <div id="under">
           <span id="wave"></span>
@@ -58,6 +62,7 @@
       <button type="button"><b></b><span></span></button>
       <button type="button"><b></b><span></span></button>
       <button type="button"><b></b><span></span></button>
+      <button id="swap" type="button" hidden></button>
     </section>
 
     <div id="start">

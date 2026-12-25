@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { Bullet } from './arsenal.ts'
 import { Flight } from './flight.ts'
+import { characterKinds } from './lobby.ts'
 import { newSave, payRewind } from './save.ts'
 import { tuning } from './tuning.ts'
-import { twistKinds } from './twists.ts'
+import { type TwistKind, twistKinds } from './twists.ts'
 import type { World } from './world.ts'
 
 const FRAME = 1 / 60
 
 /**
  * Swings from side to side with a rest now and then, until it is lost. With `seed` it first can't be lost: it beats
- * five bosses, takes a twist after each and plays on a while with all of them. What the twists did goes into `met`.
+ * five bosses, takes every twist it can, flies loops and plays on a while with them. What the twists did goes into `met`.
  */
 function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   // Through the flight, so that the replay gets the same.
@@ -19,8 +21,14 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   let after = 0
   for (let frame = 0; !flight.world.death; frame++) {
     const { world } = flight
-    const { boss, choice, borders } = world
-    if (choice) flight.do((world) => world.choose((seed + borders.length) % choice.length))
+    const { boss, choice, borders, twists } = world
+    if (choice) {
+      if (world.canSwap && (seed + borders.length) % 3 === 0) flight.do((world) => world.swap())
+      // One it has not yet seen at work, if there is one.
+      const open = flight.world.choice!
+      const index = Math.max(0, open.findIndex((twist) => !met.has(twist)))
+      flight.do((world) => world.choose(index))
+    }
     if (safe) {
       if (boss) flight.do((world) => world.boss && world.damage(world.boss, Infinity))
       if (frame % 100 === 0) {
@@ -30,43 +38,77 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
           world.charge = 1
         })
       }
+      // Something for the ram to fly into, and something on the ice.
+      if (world.ramming && frame % 50 === 0) {
+        flight.do((world) => world.addEnemy('shard', world.player.x, world.player.z - 0.3, 0))
+      }
+      if (twists.has('coldTrail') && world.trail.length > 8 && frame % 150 === 0) {
+        flight.do((world) => {
+          const at = world.trail[world.trail.length - 8]
+          world.addEnemy('shard', at.x, at.z, 0)
+        })
+      }
       if (borders.length === 5 && !choice) after++
       if (after > 1500 || frame > 20_000) {
         safe = false
         flight.do((world) => Reflect.deleteProperty(world, 'die'))
       }
     }
-    const resting = frame % 200 > 150
-    if (!resting) flight.do((world) => world.drag(Math.sin(frame / 25) * 0.05, -0.04))
+    const circling = safe && frame % 500 < 80
+    const resting = !circling && frame % 200 > 150
+    const turn = (frame / 60) * Math.PI * 2
+    if (circling) flight.do((world) => world.drag(Math.cos(turn) * 0.08, Math.sin(turn) * 0.08))
+    else if (!resting) flight.do((world) => world.drag(Math.sin(frame / 25) * 0.05, -0.04))
     if (frame % 90 === 0) {
       const { count } = world.shots
       flight.do((world) => world.stopTime())
-      if (world.twists.has('turncoat') && world.shots.count < count) met.add('turncoat')
+      if (twists.has('turncoat') && world.shots.count < count) met.add('turncoat')
     }
     flight.do((world) => world.update(FRAME))
-    if (world.events.some((event) => event.type === 'throwUp')) met.add('overfed')
-    if (world.events.some((event) => event.type === 'breath')) met.add('breath')
-    if (world.allies.count) met.add('mutiny')
-    if (world.pup?.rest! > 0) met.add('pup')
-    if (resting && world.twists.has('lastWord') && world['lastWord'] > 0 && world.bullets.count) met.add('lastWord')
-    if (world.shave < 1) met.add('closeShave')
+    const saw = (type: string) => world.events.some((event) => event.type === type)
+    const shot = (test: (bullet: Bullet) => boolean) => world.bullets.items.slice(0, world.bullets.count).some(test)
+    const worked: Partial<Record<TwistKind, boolean>> = {
+      overfed: saw('throwUp'),
+      mutiny: world.allies.count > 0,
+      pup: world.pup !== null && world.pup.rest > 0,
+      lastWord: resting && world['lastWord'] > 0 && world.bullets.count > 0,
+      closeShave: world.shave < 1,
+      heldBreath: shot((bullet) => !bullet.back && bullet.power > 1),
+      lasso: saw('lasso'),
+      boomerang: shot((bullet) => bullet.back),
+      tailgater: saw('close'),
+      moon: world.moon !== null && world.moon.rest > 0,
+      bait: saw('bait'),
+      loan: world.horizonZ - world.player.z <= tuning.hole.maxBehind[0] * tuning.twists.loan.lead,
+      ram: world.ramming && saw('kill'),
+      looseCannon: world.aim !== 0,
+      coldTrail: world.enemies.items.slice(0, world.enemies.count).some((enemy) => enemy.frozen > 0),
+    }
+    for (const kind of world.twists) if (worked[kind]) met.add(kind)
+    if (saw('breath')) met.add('breath')
     world.events.length = 0
   }
 }
 
-const stateOf = ({ route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath }: World) =>
-  structuredClone({
-    route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath, bestBreath,
+const stateOf = (world: World) => {
+  const { route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups } = world
+  const { obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath, choice, picks, marks, rested, aim, trail, moon } = world
+  return structuredClone({
+    route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath,
+    bestBreath, choice, picks, marks, rested, aim, trail, moon,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
+}
 
 test('the replay ends exactly as the run did, and starts no further back than it should', () => {
   let long = 0
   const met = new Set<string>()
   let forked = 0
   for (let seed = 1; seed <= 40; seed++) {
-    const flight = new Flight({ ...newSave(), wreck: { z: -12, character: 'nova', weapon: 'ice' } }, seed)
+    const save = newSave()
+    Object.assign(save, { wreck: { z: -12, character: 'nova', weapon: 'ice' }, won: [...characterKinds] })
+    const flight = new Flight(save, seed)
     fly(flight, seed % 4 ? 0 : seed, met)
     if (flight.world.route.length === 6) forked++
     const { seconds, pace } = tuning.replay

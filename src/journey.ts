@@ -1,7 +1,7 @@
 import type { WeaponKind } from './arsenal.ts'
 import type { Save } from './save.ts'
 import { tuning } from './tuning.ts'
-import { offerTwists, twistKinds } from './twists.ts'
+import { twistPool } from './twists.ts'
 import type { World } from './world.ts'
 import { type WorldKind, worldKinds } from './worlds.ts'
 
@@ -31,7 +31,7 @@ export function openFork(world: World) {
   const useful: Partial<Record<PrizeKind, boolean>> = {
     shield: !world.shield,
     weapon: weapons.length > 0,
-    pick: twistKinds.some((kind) => !world.twists.has(kind)),
+    pick: twistPool(world).length > 0,
   }
   const prizes = draw(world, prizeKinds.filter((kind) => useful[kind] ?? true), regions.length)
   const mid = world.player.x
@@ -55,7 +55,7 @@ export function crossFork(world: World) {
   world.route.push(region)
   world.events.push({ type: 'region', kind: region })
   const at = { x: player.x, z: player.z - tuning.fork.prizeAhead }
-  if (prize === 'pick') offerTwists(world)
+  if (prize === 'pick') world.picks++
   else if (prize === 'shield' || prize === 'hourglass') world.drop(prize, at)
   // The boss's own weapons may have filled the ship since the way was offered. Then it pays coins.
   else if (weapon && world.arsenal.offers().includes(weapon)) world.drop('weapon', at, 0, weapon)

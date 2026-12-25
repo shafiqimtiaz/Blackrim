@@ -48,7 +48,14 @@ function copyByHand(text: string) {
 let flight = new Flight(save)
 let tally = new Tally()
 const view = new View(element('game') as HTMLCanvasElement, flight.world)
-const hud = new Hud(save, view, (index) => flight.do((world) => world.choose(index)))
+/** Other twists for the open pick. Paid for here, so that the replay doesn't pay again. */
+function swap() {
+  if (!flight.world.canSwap || save.coins < tuning.twist.swap) return
+  save.coins -= tuning.twist.swap
+  store(save)
+  flight.do((world) => world.swap())
+}
+const hud = new Hud(save, view, (index) => flight.do((world) => world.choose(index)), swap)
 
 const resize = () => view.resize(innerWidth, innerHeight)
 resize()
@@ -115,6 +122,11 @@ function popUp(event: GameEvent) {
   // The small fry only count up in the corner.
   if (event.type === 'kill' && enemyStats[event.kind].points >= 4) {
     hud.popUp(event, `+${event.points}`, `#${enemyColor(event.kind).toString(16).padStart(6, '0')}`)
+  }
+  if (event.type === 'bait') {
+    // What the hole ate may be off the screen, so it is written just above the rim.
+    const at = { x: event.x, z: Math.min(event.z, flight.world.rimZ - 0.3) }
+    hud.popUp(at, `+${event.points}`, `#${palette.accent.toString(16)}`)
   }
   if (event.type === 'breath') hud.ring(event)
   if (event.type === 'close') hud.popUp(event, `+${event.points}`, `#${palette.accent.toString(16)}`)

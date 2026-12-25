@@ -41,7 +41,7 @@ const crossers: CrowdKind[] = ['shard', 'dart', 'arrowhead']
 
 /** Whether hunters of this kind go easy, see `startHunters`. */
 const eased = ({ borders, route }: World, kind: CrowdKind) =>
-  !borders.length && route[0] !== 'drift' && tuning.enemies[kind].behaviour === 'hunts'
+  !borders.length && tuning.waves.startHunters.where.includes(route[0]) && tuning.enemies[kind].behaviour === 'hunts'
 
 /** Starts a wave at each line and fills the space between lines. */
 export class Waves {
@@ -123,7 +123,7 @@ export class Waves {
       return fromWave <= this.wave && (worlds as string[]).includes(here)
     })
     const weight = (kind: CrowdKind) =>
-      tuning.enemies[kind].weight * (eased(world, kind) ? tuning.waves.startHunters : 1)
+      tuning.enemies[kind].weight * (eased(world, kind) ? tuning.waves.startHunters.share : 1)
     let roll = world.random() * open.reduce((sum, kind) => sum + weight(kind), 0)
     return open.find((kind) => (roll -= weight(kind)) < 0) ?? open[0]
   }

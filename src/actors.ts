@@ -1,6 +1,6 @@
 import {
   type BufferGeometry, Color, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, Object3D, type Scene, SphereGeometry, TorusGeometry, Vector3,
+  MeshLambertMaterial, Object3D, PlaneGeometry, type Scene, SphereGeometry, TorusGeometry, Vector3,
 } from 'three'
 import { type BulletKind } from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
@@ -15,6 +15,7 @@ import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
 import { palette } from './palette.ts'
+import { moonSize, pointsIn } from './paths.ts'
 import { painted, Troop } from './rig.ts'
 import { hardOpen } from './save.ts'
 import { triangles } from './shape.ts'
@@ -44,6 +45,14 @@ const markFull = new Color(palette.accent)
 const markReady = new Color(0xf0a81f)
 const markStopped = new Color(0x2f7fd0)
 const charging = new Color()
+/** What the twists add: pale with orange, as all that is the player's. */
+const heavy = new Color(0.95, 0.6, 0.35)
+const mooned = new Color(2.6, 1.6, 0.8)
+const lassoLine = new Color(0x70482e)
+const rope = new Color(0x6a6f80)
+const trailIce = new Color(palette.ice).multiplyScalar(0.25)
+/** Room for the lasso's path, the ice and the moon's line. */
+const RIBBONS = 100
 /** How each boss gathers itself, at a full wind-up. A turn goes all the way round, so it ends where it began. */
 const POSES: Record<BossKind, { crouch?: number; bow?: number; swell?: number; shake?: number; turn?: number }> = {
   maul: { crouch: 0.3, swell: 0.08, shake: 0.03 },
@@ -111,18 +120,21 @@ class Cast {
 /** Places every body, bullet and item where the world says it is, and makes it carry itself. */
 export class Actors {
   private scene: Scene
+  private glows: Glows
   private dummy = new Object3D()
   private bodies: Record<BodyKind, Cast>
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup' | 'way', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup' | 'moon' | 'way', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
   private shield = new Group()
   private marks: InstancedMesh
   private crystals: InstancedMesh
+  /** Flat strips on the floor, under all that flies. */
+  private ribbons: InstancedMesh
   private postures = new WeakMap<Enemy, Posture>()
   private axis = new Vector3()
   private color = new Color()
@@ -150,8 +162,10 @@ export class Actors {
       shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
       captain: new Cast(scene, glows, captainModel(), COMPANIONS),
       pup: new Cast(scene, glows, bulletModels.well(), 1),
+      moon: new Cast(scene, glows, rockModels.asteroid(), 1),
       way: new Cast(scene, glows, wayModel(), 2),
     }
+    this.glows = glows
     this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
       Object.values<Cast>(casts).map(({ troop }) => troop))
 
@@ -171,11 +185,15 @@ export class Actors {
       color: palette.ice, transparent: true, opacity: 0.4, depthWrite: false, flatShading: true,
     })
     this.crystals = new InstancedMesh(new IcosahedronGeometry(1, 0), ice, CRYSTALS)
-    for (const mesh of [this.marks, this.crystals]) {
+    const strip = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+    // Solid: see-through strips would show a rung at every joint.
+    this.ribbons = new InstancedMesh(strip, new MeshBasicMaterial(), RIBBONS)
+    this.ribbons.setColorAt(0, plain)
+    for (const mesh of [this.marks, this.crystals, this.ribbons]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
       mesh.frustumCulled = false
     }
-    scene.add(this.shield, this.marks, this.crystals)
+    scene.add(this.shield, this.marks, this.crystals, this.ribbons)
   }
 
   get kinds() {
@@ -203,10 +221,11 @@ export class Actors {
     this.crystals.count = 0
     this.recoil(step)
     if (!hidden) this.placePlayer(world, step)
-    if (world.echo) this.placeEcho(world.echo, world.character, world.stride - tuning.echo.behind)
+    if (world.echo) this.placeEcho(world.echo, world.character, world.stride - tuning.echo.behind, world.aim)
     this.placeShield(world, hidden)
     this.placeClock(world, seconds, hidden)
     world.enemies.each((enemy) => this.placeEnemy(enemy))
+    this.placeTwists(world, hidden)
     this.placeRest(world)
     for (const troop of this.troops) troop.flush()
     this.echo?.troop.flush()
@@ -238,13 +257,13 @@ export class Actors {
     return this.dummy
   }
 
-  private placePlayer({ player, velocity, character, stride, shave }: World, step: number) {
+  private placePlayer({ player, velocity, character, stride, shave, aim }: World, step: number) {
     // It settles with travel, not time, so a stopped ship hangs in the middle of its turn.
     const settling = stride ? Math.min(1, step * 4) : 1
     this.pace += (Math.hypot(velocity.x, velocity.z) - this.pace) * settling
     this.slip += (velocity.x - this.slip) * settling
-    // Turning is small on purpose: the player always fires up the screen.
-    const yaw = Math.atan2(clamp(this.slip * 0.12, 0.45), -1)
+    // Turning is small on purpose: the player fires up the screen, unless a twist turns the ship.
+    const yaw = aim ? Math.PI - aim : Math.atan2(clamp(this.slip * 0.12, 0.45), -1)
     const dummy = this.carry(character, { x: player.x, z: player.z + this.kickBack }, yaw, stride, shave)
     dummy.rotation.x -= clamp(this.pace * 0.03, 0.15)
     dummy.rotation.z += clamp(this.slip * 0.13, 0.6)
@@ -252,7 +271,7 @@ export class Actors {
     this.bodies[character].add(dummy, plain, stride, 1, 0.6 + 0.4 * burn, burn)
   }
 
-  private placeEcho(at: Point, character: CharacterKind, stride: number) {
+  private placeEcho(at: Point, character: CharacterKind, stride: number, aim: number) {
     if (this.echo?.kind !== character) {
       if (this.echo) {
         const { mesh } = this.echo.troop
@@ -265,7 +284,7 @@ export class Actors {
       this.echo = { kind: character, troop }
     }
     ghostClock.value = stride
-    this.carry(character, at, Math.PI, stride, 1.06)
+    this.carry(character, at, Math.PI - aim, stride, 1.06)
     this.dummy.updateMatrix()
     this.echo.troop.add(this.dummy.matrix, plain, stride)
   }
@@ -357,6 +376,52 @@ export class Actors {
     this.bodies[kind].add(this.dummy, tint === plain ? charging.setScalar(1 + windup * 0.15) : tint, stride, 1 + windup, 1 + windup)
   }
 
+  /** The paths, the moon, and the light the ship gathers or burns at its nose. */
+  private placeTwists(world: World, hidden: boolean) {
+    const { player, twists, trail, moon, size, travel, aim } = world
+    this.ribbons.count = 0
+    const path = (cells: number, width: number, color: Color) => {
+      for (let i = Math.max(1, trail.length - pointsIn(cells)); i < trail.length; i++) {
+        this.ribbon(trail[i - 1], trail[i], width, color)
+      }
+    }
+    if (twists.has('coldTrail')) path(tuning.twists.coldTrail.length, tuning.twists.coldTrail.width * 0.45, trailIce)
+    if (twists.has('lasso')) path(tuning.twists.lasso.length, 0.025, lassoLine)
+    if (moon) {
+      this.ribbon(player, moon, 0.02, rope)
+      this.stand(moon, 0, 0, 1, moonSize(moon) / tuning.obstacles.asteroid.width).rotation.set(travel, travel * 2, 0)
+      this.rest.moon.add(this.dummy, mooned, travel)
+      this.glows.add(moon.x, 0, moon.z, moonSize(moon) * 1.6, palette.accent, 0.5)
+    }
+    this.ribbons.visible = this.ribbons.count > 0
+    this.ribbons.instanceMatrix.needsUpdate = true
+    this.ribbons.instanceColor!.needsUpdate = true
+    if (hidden) return
+    const gathered = world.rested / tuning.twists.heldBreath.seconds
+    if (gathered > 0.05) {
+      this.glows.add(player.x, 0.05, player.z, 0.5 + gathered * 1.1, palette.accent, 0.3 + gathered * 0.9)
+      this.glows.add(player.x, 0.05, player.z, 0.2 + gathered * 0.4, palette.needle, gathered)
+    }
+    if (!world.ramming) return
+    // Just past the nose and over it, or the hull would hide the light.
+    const nose = size.length / 2 + 0.06
+    const [x, z] = [player.x + Math.sin(aim) * nose, player.z - Math.cos(aim) * nose]
+    this.glows.add(x, FLIGHT + 0.25, z, 0.8, palette.flame, 3)
+    this.glows.add(x, FLIGHT + 0.25, z, 0.34, palette.needle, 3)
+  }
+
+  /** One strip from a spot to the next. */
+  private ribbon(from: Point, to: Point, width: number, color: Color) {
+    if (this.ribbons.count === RIBBONS) return
+    const [x, z] = [to.x - from.x, to.z - from.z]
+    this.dummy.position.set((from.x + to.x) / 2, 0.06, (from.z + to.z) / 2)
+    this.dummy.rotation.set(0, Math.atan2(x, z), 0, 'YXZ')
+    this.dummy.scale.set(width, 1, Math.hypot(x, z) + width * 0.3)
+    this.dummy.updateMatrix()
+    this.ribbons.setColorAt(this.ribbons.count, color)
+    this.ribbons.setMatrixAt(this.ribbons.count++, this.dummy.matrix)
+  }
+
   /** Cut ice round a frozen body. */
   private encase(enemy: Enemy) {
     if (this.crystals.count === CRYSTALS) return
@@ -378,7 +443,9 @@ export class Actors {
     })
     world.bullets.each((bullet) => {
       poseBullet(this.stand(bullet, 0, bullet.dx, bullet.dz), bullet)
-      this.bullets[bullet.kind].add(this.dummy, quiet, travel, 1, 0.5)
+      const weighty = bullet.power > 1
+      if (weighty) this.dummy.scale.multiplyScalar(1 + Math.min(3, bullet.power - 1) * 0.3)
+      this.bullets[bullet.kind].add(this.dummy, weighty ? heavy : quiet, travel, 1, weighty ? 1 : 0.5)
     })
     world.shots.each((shot) => this.rest.shot.add(this.stand(shot), plain, travel))
     world.pickups.each((pickup) => {

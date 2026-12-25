@@ -245,6 +245,17 @@ export class Effects {
     this.light(x, UNDER, z, 0.8, palette.accent, 0.8, STREAK_TRAVEL, 0, true)
   }
 
+  /** The loop of a lasso lights up as it closes. */
+  loop(points: Point[]) {
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % points.length]
+      const length = Math.hypot(b.x - a.x, b.z - a.z)
+      // A splinter that all but stays put: its way is only which side it points to.
+      this.splinter((a.x + b.x) / 2, 0.2, (a.z + b.z) / 2, (b.x - a.x) * 1e-3, 0, (b.z - a.z) * 1e-3,
+        palette.accent, length * 2.5, 0.05, 0.6, 0, true)
+    })
+  }
+
   muzzle(x: number, z: number) {
     this.light(x, 0.2, z, 0.34, palette.flame, 1.3, MUZZLE_TRAVEL, 0, true)
     this.light(x, 0.2, z, 0.16, palette.needle, 1.5, MUZZLE_TRAVEL, 0, true)

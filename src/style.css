@@ -221,6 +221,21 @@ i {
   align-items: baseline;
   gap: 10px;
 }
+/* How far the score has come towards the next pick. */
+#ring {
+  flex: none;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  rotate: -90deg;
+  fill: none;
+  stroke: rgba(238, 241, 246, 0.22);
+  stroke-width: 2.5;
+}
+#ringFill {
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+}
 #score {
   font: 300 clamp(58px, 9vmin, 76px)/0.95 var(--display);
 }
@@ -524,6 +539,18 @@ body[data-place='run'] #prompt {
   color: var(--dim);
   font: 500 16px/1.2 var(--text);
   text-wrap: balance;
+}
+
+#twists #swap {
+  width: auto;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 22px;
+  font: 600 19px/1 var(--display);
+  letter-spacing: 0.04em;
+}
+#twists #swap[hidden] {
+  display: none;
 }
 
 #gameover {

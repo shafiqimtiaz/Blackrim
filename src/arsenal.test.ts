@@ -26,7 +26,7 @@ function run(world: World, seconds: number, x = 0, z = 1) {
 /** One volley and nothing after it, so a single attack can be watched. */
 function volley(character: CharacterKind) {
   const world = arena(character)
-  world.arsenal['fireVolley'](world, world.player)
+  world.arsenal['volley'](world, world.player)
   world.arsenal.update = () => {}
   return world
 }
@@ -70,7 +70,7 @@ test('each volley is heard once, and the echo fires from where it is', () => {
     const world = volley(character)
     assert.equal(world.events.filter((event) => event.type === 'shoot').length, 1, character)
     const count = world.bullets.count
-    world.arsenal['fireVolley'](world, { x: 5, z: 3 })
+    world.arsenal['volley'](world, { x: 5, z: 3 })
     for (const bullet of world.bullets.items.slice(count, world.bullets.count)) {
       const near = Math.abs(bullet.x - 5) <= 0.5 && bullet.z <= 3.01 && bullet.z > 1
       assert.ok(near, `${character} ${bullet.x} ${bullet.z}`)

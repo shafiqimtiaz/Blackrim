@@ -118,9 +118,14 @@ export class View {
     const { player, character, size } = world
     for (const event of events) {
       switch (event.type) {
-        case 'shoot':
+        case 'shoot': {
           this.actors.kick(tuning.characters[character].every)
-          this.effects.muzzle(player.x, player.z - size.length / 2 - 0.08)
+          const nose = size.length / 2 + 0.08
+          this.effects.muzzle(player.x + Math.sin(world.aim) * nose, player.z - Math.cos(world.aim) * nose)
+          break
+        }
+        case 'lasso':
+          this.effects.loop(event.points)
           break
         case 'spark':
           this.effects.spark(event, sparkColor(event.from))

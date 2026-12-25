@@ -445,6 +445,10 @@ export class SoundEngine {
         return
       case 'throwUp':
         return this.sound('boom', 0.45)
+      case 'lasso':
+        return this.sound('swallow', 0.3)
+      case 'bait':
+        // The swallow is already heard.
       // The gates give it its sound.
       case 'prize':
         return

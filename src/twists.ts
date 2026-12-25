@@ -1,5 +1,6 @@
-import { nearestEnemy } from './arsenal.ts'
+import { type Bullet, moveBullet, nearestEnemy } from './arsenal.ts'
 import { type CrowdKind, type Enemy, enemyStats, isBoss } from './enemies.ts'
+import type { CharacterKind } from './lobby.ts'
 import { gather } from './physics.ts'
 import { seek, turnTowards } from './steer.ts'
 import { tuning } from './tuning.ts'
@@ -10,9 +11,22 @@ export const twistKinds = Object.keys(tuning.twists) as TwistKind[]
 /** One of a pack that has changed sides. It is no enemy, so nothing that looks at those sees it. */
 export type Ally = Point & { kind: CrowdKind; dx: number; dz: number; life: number; untilHit: number }
 
-/** Opens a pick among those not yet held. */
-export function offerTwists(world: World) {
-  const left = twistKinds.filter((kind) => !world.twists.has(kind))
+/** The score at which the pick of this number opens, from 0. */
+export function pickAt(number: number) {
+  const { at } = tuning.twist
+  return number < at.length ? at[number] : at[at.length - 1] * 2 ** (number - at.length + 1)
+}
+
+/** What can still be drawn: not held, and open to this run. */
+export const twistPool = (world: World) =>
+  twistKinds.filter((kind) => {
+    const { ship } = tuning.twists[kind] as { ship?: CharacterKind }
+    return !world.twists.has(kind) && (!ship || world.won.includes(ship))
+  })
+
+/** Opens a pick among those not yet held, and none of `except`. */
+export function offerTwists(world: World, except: TwistKind[] = []) {
+  const left = twistPool(world).filter((kind) => !except.includes(kind))
   if (!left.length) return
   world.choice = Array.from({ length: Math.min(tuning.twist.offered, left.length) }, () =>
     left.splice(Math.floor(world.random() * left.length), 1)[0])
@@ -103,4 +117,23 @@ export function turnCoats(world: World) {
     world.events.push({ type: 'spark', x: shot.x, z: shot.z, from: 'player' })
     return false
   })
+}
+
+/** Moves one of the player's bullets on. With Nothing wasted a miss swings round and comes back, once. */
+export function flyBullet(world: World, bullet: Bullet, travel: number) {
+  if (!world.twists.has('boomerang')) return moveBullet(world, bullet, travel)
+  const { away, turn, times } = tuning.twists.boomerang
+  const { speedX, lob, pull, life } = tuning.bullets[bullet.kind]
+  const { player } = world
+  const x = player.x - bullet.x
+  const z = player.z - bullet.z
+  // It turns until it has come down past the player, and then flies on.
+  if (bullet.back && z > 0) turnTowards(bullet, x, z, turn * travel)
+  const flying = moveBullet(world, bullet, travel)
+  if (bullet.back || bullet.struck.length || !speedX || lob || pull || bullet.kind === 'mine') return flying
+  if (flying && Math.hypot(x, z) < away) return true
+  bullet.back = true
+  bullet.life = life
+  bullet.power *= times
+  return true
 }

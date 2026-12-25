@@ -94,6 +94,10 @@ test('a way pays its prize once, and no shield is offered to a ship that has one
     const { prize } = fork.ways[0]
     seen.add(prize)
     world.choice = null
+    // The boss's own pick, and the score's, are not what is looked at here.
+    world.picks = 0
+    world.marks = 100
+    world['pickWait'] = 0
     world.pickups.count = 0
     const dropped: string[] = []
     const drop = world.drop.bind(world)

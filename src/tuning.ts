@@ -150,7 +150,7 @@ export const tuning = {
     chaseAtPlayerSpeed: 1.6,
     startBehind: 4.5, // by feel
     dangerBehind: 2.4, // closer than this it is on screen, and the warning fades in
-    maxBehind: [6, 3.5], // by feel: a quick run can't shake it off for good, and less so further on
+    maxBehind: [4.5, 3.5], // by feel: close enough that the multiplier matters, and closer further on
     // How many times as much everything pays, by how near it is. By feel.
     pays: [{ within: 1.2, times: 5 }, { within: 2.4, times: 3 }, { within: 3.5, times: 2 }],
     // It is shown where it is up to `trueUntil`, and beyond that nearer than it is, so it never leaves the screen.
@@ -177,9 +177,9 @@ export const tuning = {
     maxLength: 20,
     bonusFromWave: 3,
     bonusStep: 10,
-    // In a run's first region, unless it is the drift: hunters come one at a time, and this much as often. By feel:
-    // the other regions were made for a ship already armed, and a bare one died to their hunters.
-    startHunters: 0.35,
+    // In a run's first region, if it is one of these: hunters come one at a time, and this much as often. By feel: they
+    // were made for a ship already armed, and a bare one died to their hunters.
+    startHunters: { share: 0.35, where: ['belt', 'graveyard', 'hive', 'rim'] as WorldKind[] },
     startGap: 3, // by feel: forward cells between spawns
     gapStep: 0.2, // by feel: how much closer each wave brings them
     minGap: 2.3, // by feel
@@ -311,9 +311,11 @@ export const tuning = {
   // Shield, bomb and hourglass, adrift ahead.
   crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
-  // Rule-benders, one picked after each boss but the last, see twists.ts. All by feel.
-  // The pick opens this many cells after the boss falls, so that it is seen to go up. Its cards are dead at first.
-  twist: { after: 1, offered: 3, safeTravel: 0.5, deadSeconds: 0.4 },
+  // Rule-benders, see twists.ts. One is picked as a run starts, one for each boss but the last, and one each time the
+  // score reaches the next of `at`, which doubles past its end. All by feel.
+  // A boss's pick opens `after` cells past its fall, so that it is seen to go up, and no two within `apart` cells.
+  // Its cards are dead at first, and `swap` is the coins it takes to draw others.
+  twist: { at: [20, 80, 200, 500], after: 1, apart: 6, offered: 3, swap: 10, safeTravel: 0.5, deadSeconds: 0.4 },
   twists: {
     // The rim throws rocks up, no nearer the player's line than `aside` radians round the hole.
     overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [5, 7], aside: 0.3, apart: 0.075 },
@@ -323,7 +325,25 @@ export const tuning = {
     // How far from the player a shot still counts as on screen.
     turncoat: { name: 'Turncoats', text: 'A Full Stop turns enemy shots into yours', across: 1.7, ahead: 4.5, behind: 2.5 },
     lastWord: { name: 'Last word', text: 'Your shots fly on for a second after you stop', seconds: 1, speed: 2 },
-    closeShave: { name: 'Close shave', text: 'Near misses shrink your ship until a shield breaks', step: 0.05, least: 0.6 },
+    // One with a `ship` is not drawn until that ship is won.
+    closeShave: { name: 'Close shave', text: 'Near misses shrink your ship until a shield breaks', step: 0.05, least: 0.6, ship: 'halo' },
+    // Seconds of rest for the full weight, and how many times as hard the volley then hits.
+    heldBreath: { name: 'Held breath', text: 'Rest your finger, and your next volley hits much harder', seconds: 3, times: 4 },
+    // Points of the path are `step` apart and it keeps `length` cells of them. A loop closes within `near` of itself.
+    lasso: { name: 'Lasso', text: 'Fly a loop, and the small things inside it drop into the hole', step: 0.1, length: 6, near: 0.2, area: 0.5, mass: 2, ship: 'tether' },
+    // A miss turns back this far from the player, or when it is spent.
+    boomerang: { name: 'Nothing wasted', text: 'Shots that miss come back once, and hit twice as hard', away: 2.4, turn: 9, times: 2 },
+    tailgater: { name: 'Tailgater', text: 'A near miss fires one of your volleys from that spot' },
+    // It hangs `line` behind on a spring, `pull` stiff and `drag` damped, and can stretch to one and a half of that.
+    moon: { name: 'Wrecking moon', text: 'A rock swings behind you and grows with every kill', size: 0.3, line: 1, pull: 14, drag: 1.2, damage: 3, every: 0.3, grow: 0.03, most: 2, ship: 'graviton' },
+    bait: { name: 'Bait', text: 'What the hole swallows pays you like a kill' },
+    // The share of its usual lead the hole is left.
+    loan: { name: 'Loan', text: 'Two more picks now, but the hole stays closer', picks: 2, lead: 0.75 },
+    // Slow frames top out near 3.8 cells/s, so no higher than that.
+    ram: { name: 'Battering ram', text: 'Fly fast to break small enemies with your nose', speed: 3.5, mass: 2.5, ship: 'corsair' },
+    looseCannon: { name: 'Loose cannon', text: 'You fire the way you fly', ship: 'helix' },
+    // The newest `gap` cells don't freeze, or it would be a shield at the tail.
+    coldTrail: { name: 'Cold trail', text: 'You leave ice behind you that freezes enemies', length: 2, gap: 0.3, width: 0.24, freeze: 1.5, ship: 'frost' },
   },
   hitTintTravel: 0.12,
   pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel, later for the heavy
@@ -333,7 +353,7 @@ export const tuning = {
   // and near misses it pays their number squared, up to `most`, times `pays`. So two long ones beat one endless one.
   // `tick` is the seconds between two steps of its count, and `shown` how long it stays. All by feel.
   breath: { still: 0.4, from: 3, most: 12, pays: 0.5, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
-  close: { gap: 0.2, charge: 0.125, points: 10 }, // a near miss, and how much of the clock it fills
+  close: { gap: 0.2, charge: 0.25, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long
   revive: { price: 10, safeSeconds: 3, clears: 2.4 },
