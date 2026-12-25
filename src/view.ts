@@ -55,7 +55,7 @@ export class View {
   private world: World
   private seenTravel = 0
   private seenStride = 0
-  /** 0 is the view from above, 1 is down on the floor beside a fallen player. */
+  /** 0 is the view from above, 1 is down low beside a fallen player. */
   private low = 0
   private fallen: Point = { x: 0, z: 0 }
   private deadSeconds = 0
@@ -228,6 +228,7 @@ export class View {
     this.breaking = false
     this.low = 0
     this.effects.clear()
+    this.scenery.calm()
   }
 
   private addShake(amount: number) {
@@ -242,7 +243,7 @@ export class View {
     const down = MathUtils.smoothstep(this.low, 0, 1)
     const { height } = tuning.camera
 
-    // The play camera, told as a spot on the floor and the way back from it.
+    // The play camera, told as a spot in the plane and the way back from it.
     const shake = this.shake ** 2 * 0.12
     const above = height / Math.sin(this.pitch)
     this.target.set(player.x, 0, player.z + this.cameraBehind - height / Math.tan(this.pitch))

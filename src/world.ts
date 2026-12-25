@@ -198,7 +198,13 @@ export class World {
     const extra = Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep
     const { hard } = tuning
     const toughened = hits === 1 ? 1 : Math.round(hits * (1 + extra) * (this.hard ? hard.hits : 1))
-    return Object.assign(this.enemies.spawn(), {
+    const enemy = this.enemies.spawn()
+    // The pool hands old bodies out again. A bullet that went through the last one has not hit this one.
+    this.bullets.each(({ struck }) => {
+      const i = struck.indexOf(enemy)
+      if (i >= 0) struck[i] = null
+    })
+    return Object.assign(enemy, {
       kind, x, z, dx, dz, speedX: speedX * (this.hard ? hard.speed : 1), age: 0, untilShot: 0.5, tint: 0, frozen: 0,
       coins: 0, hits: toughened, fullHits: toughened, pack: 0, slot: 0, act: 0, timer: 0, windup: 0, pushX: 0, pushZ: 0,
       close: false,
