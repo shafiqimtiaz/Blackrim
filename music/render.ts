@@ -113,7 +113,26 @@ function pad(out: Stereo, tone: PadTone, bar: number) {
   })
 }
 
-function bass(out: Stereo, pattern: string, plucked: boolean, bar: number) {
+/**
+ * A phone's speaker gives up below 400 Hz, so these rooms also carry their chords an octave up: a soft held tone and a
+ * comb of plucks. Neither draws on `random`, which would shift the timing of every stem after it.
+ */
+function shine(out: Stereo, instrument: Instrument, bar: number) {
+  const { notes } = chords[bar]
+  notes.forEach((note, n) => {
+    const [tone, octave, slow] = [sine(), sine(), sine(n / 4)]
+    const pitch = hz(note + 12)
+    const seconds = BAR + 0.5
+    place(out, bar * BAR, seconds, 0.043, n % 2 ? 0.6 : -0.6,
+      (t) => (tone(pitch) + octave(pitch * 2) * 0.35) * (1 + 0.25 * slow(0.5)) * swell(t, seconds, 0.5, 0.5))
+  })
+  for (let step = 0; step < 16; step += 2) {
+    const [ring, voice] = instruments[instrument](notes[[0, 2, 1, 3, 2, 3, 1, 2][step / 2]] + 12, STEP * 2)
+    place(out, bar * BAR + step * STEP, ring, step % 8 === 0 ? 0.11 : 0.08, step % 4 ? 0.4 : -0.4, voice)
+  }
+}
+
+function bass(out: Stereo, pattern: string, plucked: boolean, level: number, bar: number) {
   const struckAt = hits(pattern)
   struckAt.forEach(([step, strength], i) => {
     const seconds = ((struckAt[i + 1]?.[0] ?? 16) - step) * STEP + 0.08
@@ -124,7 +143,7 @@ function bass(out: Stereo, pattern: string, plucked: boolean, bar: number) {
     const voice: Voice = plucked
       ? (t) => string(t) * 1.2 + root(hz(note)) * 0.4 * struck(t, 0.9)
       : (t) => (root(hz(note)) + second(hz(note) * 2) * 0.25) * (0.6 + 0.4 * struck(t, 1.2))
-    place(out, human(bar * BAR + step * STEP), seconds, force(0.34 * strength), 0, (t) => voice(t) * swell(t, seconds, 0.008, 0.1))
+    place(out, human(bar * BAR + step * STEP), seconds, force(level * strength), 0, (t) => voice(t) * swell(t, seconds, 0.008, 0.1))
   })
 }
 
@@ -169,11 +188,12 @@ function play(out: Stereo, instrument: Instrument, at: number, note: number, sec
 }
 
 function bed(world: WorldKind): Stereo {
-  const { pad: tone, bass: line, plucked = false, figure, drum } = worldScores[world]
+  const { pad: tone, bass: line, plucked = false, comb, figure, drum } = worldScores[world]
   const out = stereo(LOOP)
   for (let bar = 0; bar < BARS; bar++) {
     pad(out, tone, bar)
-    bass(out, line, plucked, bar)
+    bass(out, line, plucked, comb ? 0.2 : 0.34, bar)
+    if (comb) shine(out, comb, bar)
     if (drum) {
       for (const [step, strength] of hits(drum.pattern)) {
         kits[drum.sound](out, human(bar * BAR + step * STEP), step, strength, bar * 16 + step)
@@ -211,7 +231,7 @@ function pulse(): Stereo {
     const at = (step: number) => bar * BAR + step * STEP
     for (const [step, strength] of hits('x.......x.o.....')) {
       const body = sine()
-      place(out, at(step), 0.4, 0.5 * strength, 0, (t) => body(48 + 90 * struck(t, 0.09)) * struck(t, 0.3))
+      place(out, at(step), 0.4, 0.32 * strength, 0, (t) => body(48 + 90 * struck(t, 0.09)) * struck(t, 0.3))
     }
     for (const [step, strength] of hits('x...o...x...o...')) {
       const tock = step % 8 === 4
@@ -221,6 +241,11 @@ function pulse(): Stereo {
       const thin = filter('high')
       const grain = noise(bar * 16 + step)
       place(out, human(at(step)), 0.09, force(0.11 * strength), 0.25, (t) => thin(grain(), 7000) * struck(t, 0.07, 0.012))
+    }
+    // A wooden tick on every beat, where a small speaker can carry the clock.
+    for (const step of [0, 4, 8, 12]) {
+      place(out, at(step), 0.25, step % 8 ? 0.22 : 0.3, step % 8 ? 0.15 : -0.15,
+        modal(step % 8 ? 660 : 880, [[1, 1, 0.14], [2.57, 0.4, 0.06], [4.6, 0.15, 0.02]]))
     }
     for (const step of [4, 12]) {
       const rim = filter('band', 4)
@@ -305,7 +330,7 @@ function dark(): Stereo {
   const out = stereo(seconds)
   // Whole cycles in the loop, so the hum never steps at the seam.
   const whole = (frequency: number) => Math.round(frequency * seconds) / seconds
-  for (const [frequency, pan, gain] of [[36.71, -0.5, 0.3], [37.21, 0.5, 0.3], [73.42, 0, 0.14], [77.78, 0.2, 0.05]]) {
+  for (const [frequency, pan, gain] of [[36.71, -0.5, 0.14], [37.21, 0.5, 0.14], [73.42, 0, 0.09], [77.78, 0.2, 0.035]]) {
     const [tone, rough] = [sine(), sine()]
     place(out, 0, seconds, gain, pan, () => tone(whole(frequency), rough(whole(frequency) * 2) * 0.8))
   }
@@ -315,6 +340,16 @@ function dark(): Stereo {
   place(out, 0, seconds, 0.09, -0.2, (t) => edge(buzz(), 1500) * (stutter(whole(1.75)) + stutter(0) > 0.3 ? 1 : 0.35) * swell(t, seconds, 0.3, 0.3))
   for (const [at, pitch, gain] of [[0.4, 2800, 0.5], [1.9, 3500, 0.25], [2.1, 3100, 0.15], [3.6, 2500, 0.4], [5.3, 3800, 0.3], [6.1, 2900, 0.5], [6.25, 2700, 0.2], [7.4, 3300, 0.2]]) {
     place(out, at, 0.25, gain * 0.3, Math.sin(at * 5), modal(pitch, [[1, 1, 0.12], [1.73, 0.4, 0.06], [0.31, 0.3, 0.02]]))
+  }
+  // Something drags across the boards, and breathes.
+  for (const [at, from, to, pan] of [[0.6, 700, 1500, -0.5], [4.4, 1700, 800, 0.5]]) {
+    const band = filter('band', 5)
+    const grain = noise(at * 10)
+    place(out, at, 3, 0.5, pan, (t) => band(grain(), from + (to - from) * (t / 3)) * swell(t, 3, 1.2, 1.4) * (0.7 + 0.3 * Math.sin(t * 23)))
+  }
+  // A music box somewhere, run down and out of tune.
+  for (const [at, note] of [[0, 74], [1.5, 69.6], [3, 75.3], [5, 73.7], [6.5, 68.8]]) {
+    place(out, at, 1.8, 0.3, Math.sin(at * 2), modal(hz(note), [[1, 1, 1.6], [1.012, 0.7, 1.4], [2, 0.15, 0.5], [5.43, 0.15, 0.1]]))
   }
   // And under it all, a slow knock like a heart.
   for (let beat = 0; beat < 16; beat += 2) {
@@ -405,11 +440,11 @@ function write(name: string, [left, right]: Stereo, kilobits = 80) {
 // Levels are RMS in dBFS.
 for (const world of worldKinds) {
   // Plucked strings and tin measure louder than they read in RMS, so those beds sit a little lower.
-  const trim = world === 'kitchen' || world === 'garden' ? -2 : 0
+  const trim = world === 'kitchen' || world === 'garden' ? -2 : -1.2
   write(`bed-${world}`, master(reverb(bed(world), 0.5, 1.8), -20 + trim), 72)
   write(`lead-${world}`, master(reverb(lead(world), 0.8, 2.2), -23), 72)
 }
 write('pulse', master(reverb(pulse(), 0.2, 0.7), -23))
 write('drive', master(reverb(drive(), 0.4, 1.2), -25))
 write('boss', master(reverb(boss(), 0.4, 1.6), -20), 88)
-write('dark', master(reverb(dark(), 0.3, 2), -22), 64)
+write('dark', master(reverb(dark(), 0.3, 2), -23.6), 64)

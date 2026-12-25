@@ -71,6 +71,8 @@ type World = {
   /** How the bass moves through a bar, and what plays it. */
   bass: Pattern
   plucked?: boolean
+  /** Steady plucks above the pad, for rooms whose bed would be lost on a phone's speaker. */
+  comb?: Instrument
   /** A figure on the chord's own notes that gives the bed its colour, and how high it sits. */
   figure?: { with: Instrument; pattern: Pattern; octave: number }
   /** Quiet percussion that belongs to the place. */
@@ -79,7 +81,7 @@ type World = {
 
 export const worldScores: Record<WorldKind, World> = {
   bedroom: {
-    pad: 'felt', lead: 'musicBox', bass: 'x.......o.......',
+    pad: 'felt', lead: 'musicBox', comb: 'musicBox', bass: 'x.......o.......',
     figure: { with: 'feltPiano', pattern: 'o...o...o...o...', octave: 0 },
   },
   kitchen: {
@@ -87,7 +89,7 @@ export const worldScores: Record<WorldKind, World> = {
     drum: { sound: 'pans', pattern: 'x.o.o.x.o.o.x.oo' },
   },
   bathroom: {
-    pad: 'water', lead: 'marimba', bass: 'x...........o...',
+    pad: 'water', lead: 'marimba', comb: 'marimba', bass: 'x...........o...',
     figure: { with: 'marimba', pattern: 'o..o..o...o..o..', octave: 0 },
     drum: { sound: 'bubbles', pattern: '..o....x.....o.o' },
   },
@@ -97,12 +99,12 @@ export const worldScores: Record<WorldKind, World> = {
     drum: { sound: 'blocks', pattern: '..x...o...x..o.o' },
   },
   attic: {
-    pad: 'dust', lead: 'bowedSaw', bass: 'x...............',
+    pad: 'dust', lead: 'bowedSaw', comb: 'celesta', bass: 'x...............',
     figure: { with: 'celesta', pattern: '....o.......o.o.', octave: 2 },
     drum: { sound: 'creaks', pattern: '......o.........' },
   },
   workshop: {
-    pad: 'oil', lead: 'keys', bass: 'x..x..x...x.x...',
+    pad: 'oil', lead: 'keys', comb: 'keys', bass: 'x..x..x...x.x...',
     figure: { with: 'keys', pattern: '..x...x...x...x.', octave: 0 },
     drum: { sound: 'clockwork', pattern: 'x.o.x.o.x.o.x.oo' },
   },

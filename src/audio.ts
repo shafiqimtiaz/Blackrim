@@ -113,6 +113,8 @@ class Music {
     this.context = context
     this.output = output
     this.input = context.createGain()
+    // Room for every layer at once, so the limiter doesn't pump.
+    this.input.gain.value = 0.75
     // A tired spring can't hold its speed: two slow waves on a short delay bend the pitch.
     const delay = context.createDelay(0.1)
     delay.delayTime.value = 0.02
@@ -367,7 +369,10 @@ export class SoundEngine {
       limiter.attack.value = 0.003
       limiter.release.value = 0.2
       this.master = context.createGain()
-      this.master.connect(limiter).connect(context.destination)
+      // The limiter lets the start of a hit through, and lifts what it squashes, so the last word is a trim.
+      const trim = context.createGain()
+      trim.gain.value = 0.88
+      this.master.connect(limiter).connect(trim).connect(context.destination)
       this.music = new Music(context, this.master)
       void this.music.preload()
     }
