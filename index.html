@@ -25,6 +25,7 @@
         height: 100%;
       }
       #score,
+      #banner,
       #message {
         position: fixed;
         left: 0;
@@ -36,6 +37,17 @@
         font-size: 44px;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
+      }
+      #banner {
+        top: 14%;
+        opacity: 0;
+        font-size: 28px;
+        font-weight: 800;
+      }
+      #banner small {
+        display: block;
+        font-size: 20px;
+        color: #14808a;
       }
       #message {
         top: 22%;
@@ -53,6 +65,7 @@
   <body>
     <canvas id="game"></canvas>
     <div id="score">0</div>
+    <div id="banner" role="status"></div>
     <div id="message">
       <div id="reason"></div>
       <div id="prompt"></div>

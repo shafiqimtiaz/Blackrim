@@ -1,47 +1,29 @@
 import {
-  BoxGeometry, BufferGeometry, Color, ConeGeometry, DirectionalLight, DynamicDrawUsage, Fog,
-  Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer,
-  Float32BufferAttribute, TorusGeometry,
+  type BufferGeometry, Color, ConeGeometry, DirectionalLight, DynamicDrawUsage, Fog, Group,
+  HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Object3D, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer,
 } from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { type EnemyKind, enemyKinds } from './enemies.ts'
+import { box, enemyColor, enemyModel, obstacleModels, palette, playerModel } from './models.ts'
 import type { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
-import type { World } from './world.ts'
+import type { Obstacle, Piece, World } from './world.ts'
 
-// Colour tells you behaviour: coral always means "comes straight at you".
-const palette = {
-  floor: 0xe8e4db,
-  mark: 0xcbc5b8,
-  player: 0x14808a,
-  playerTrim: 0x7cc4c0,
-  brass: 0x5b6670,
-  basic: 0xf0603f,
-  basicTrim: 0x7c2415,
-  bullet: 0x23303a,
-  darkness: 0x15121f,
-}
-const pieceColor = {
-  player: new Color(palette.player),
-  enemy: new Color(palette.basic),
-  bullet: new Color(palette.bullet),
-}
+const pieceColor = Object.fromEntries(
+  Object.entries({
+    ...enemyColor,
+    player: palette.player,
+    bullet: palette.ink,
+    shot: palette.shoots,
+    obstacle: palette.obstacle,
+  }).map(([from, color]) => [from, new Color(color)]),
+) as Record<Piece['from'], Color>
+// Instance colours multiply the model's own, so above 1 brightens it.
+const plain = new Color(1, 1, 1)
+const struck = new Color(2.6, 2.6, 2.6)
 const MARK_SPACING = 1.5
 const MARK_REACH = 6
 const SPIKES = 26
-
-function part(geometry: BufferGeometry, color: number, x: number, y: number, z: number) {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry
-  flat.computeVertexNormals()
-  flat.translate(x, y, z)
-  const { r, g, b } = new Color(color)
-  const count = flat.getAttribute('position').count
-  flat.setAttribute(
-    'color',
-    new Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3),
-  )
-  return flat
-}
 
 const painted = new MeshLambertMaterial({ vertexColors: true })
 
@@ -59,7 +41,10 @@ export class View {
   private feet: Mesh[] = []
   private key: Mesh
   private bullets: InstancedMesh
-  private enemies: InstancedMesh
+  private enemies: Record<EnemyKind, InstancedMesh>
+  private obstacles: Record<Obstacle['kind'], InstancedMesh>
+  private shots: InstancedMesh
+  private line: Mesh
   private debris: InstancedMesh
   private darkness = new Group()
   private spikes: InstancedMesh
@@ -83,58 +68,45 @@ export class View {
 
     this.marks = this.createMarks()
 
-    const { width, length } = tuning.player
-    const box = (w: number, h: number, l: number) => new BoxGeometry(w, h, l)
-    const body = new Mesh(
-      mergeGeometries([
-        part(box(width * 0.8, 0.2, length * 0.62), palette.player, 0, 0.2, 0.05),
-        part(box(width * 0.66, 0.18, length * 0.34), palette.playerTrim, 0, 0.25, -length * 0.33),
-        part(box(0.05, 0.06, 0.02), palette.bullet, -0.06, 0.29, -length * 0.5),
-        part(box(0.05, 0.06, 0.02), palette.bullet, 0.06, 0.29, -length * 0.5),
-      ]),
-      painted,
-    )
-    this.key = new Mesh(
-      mergeGeometries([
-        part(box(0.04, 0.16, 0.04), palette.brass, 0, 0, 0),
-        part(new TorusGeometry(0.07, 0.022, 4, 8).rotateX(Math.PI / 2), palette.brass, -0.08, 0.09, 0),
-        part(new TorusGeometry(0.07, 0.022, 4, 8).rotateX(Math.PI / 2), palette.brass, 0.08, 0.09, 0),
-      ]),
-      painted,
-    )
+    this.line = new Mesh(new PlaneGeometry(40, 0.12), new MeshBasicMaterial({ color: palette.line }))
+    this.line.rotation.x = -Math.PI / 2
+    this.scene.add(this.line)
+
+    const model = playerModel()
+    const body = new Mesh(model.body, painted)
+    this.key = new Mesh(model.key, painted)
     this.key.position.set(0, 0.36, 0.08)
     for (const side of [-1, 1]) {
-      const foot = new Mesh(part(box(0.12, 0.08, 0.2), palette.bullet, 0, 0.04, 0), painted)
-      foot.position.x = side * width * 0.36
+      const foot = new Mesh(model.foot, painted)
+      foot.position.x = side * tuning.player.width * 0.36
       this.feet.push(foot)
     }
     this.runner.add(body, this.key, ...this.feet)
     for (const mesh of [body, this.key, ...this.feet]) mesh.castShadow = true
     this.scene.add(this.runner)
 
-    const enemy = tuning.enemy
-    this.enemies = this.instanced(
-      mergeGeometries([
-        part(box(enemy.width * 0.9, 0.24, enemy.length * 0.8), palette.basic, 0, 0.18, 0),
-        part(new ConeGeometry(0.06, 0.16, 4), palette.basicTrim, -0.12, 0.36, 0.04),
-        part(new ConeGeometry(0.06, 0.16, 4), palette.basicTrim, 0.12, 0.36, 0.04),
-        part(box(0.24, 0.05, 0.03), palette.basicTrim, 0, 0.22, enemy.length * 0.41),
-      ]),
-      painted,
-      world.enemies,
+    this.enemies = Object.fromEntries(
+      enemyKinds.map((kind) => [kind, this.instanced(enemyModel(kind), painted, world.enemies)]),
+    ) as unknown as Record<EnemyKind, InstancedMesh>
+    this.obstacles = {
+      rock: this.instanced(obstacleModels.rock, painted, world.obstacles),
+      wall: this.instanced(obstacleModels.wall, painted, world.obstacles),
+    }
+    this.shots = this.instanced(
+      new OctahedronGeometry(tuning.shot.width * 0.75),
+      new MeshLambertMaterial({ color: palette.shoots }),
+      world.shots,
     )
     const { bullet } = tuning
     this.bullets = this.instanced(
       box(bullet.width, bullet.width, bullet.length),
-      new MeshLambertMaterial({ color: palette.bullet }),
+      new MeshLambertMaterial({ color: palette.ink }),
       world.bullets,
     )
     this.debris = this.instanced(box(1, 1, 1), new MeshLambertMaterial(), world.debris)
-    this.debris.setColorAt(0, pieceColor.enemy)
-    this.debris.instanceColor!.setUsage(DynamicDrawUsage)
 
     const shade = new MeshBasicMaterial({ color: palette.darkness, fog: false })
-    const mass = new Mesh(new BoxGeometry(20, 0.6, 12), shade)
+    const mass = new Mesh(box(20, 0.6, 12), shade)
     mass.position.set(0, 0.3, 6.55)
     this.spikes = new InstancedMesh(new ConeGeometry(0.34, 1, 4).rotateX(-Math.PI / 2), shade, SPIKES)
     this.spikes.frustumCulled = false
@@ -181,6 +153,8 @@ export class View {
       Math.round(player.z / MARK_SPACING) * MARK_SPACING,
     )
 
+    this.line.position.set(player.x, 0.006, world.waves.lineZ)
+
     this.runner.visible = !world.death
     this.runner.position.set(player.x, Math.abs(Math.sin(travel * 9)) * 0.03, player.z)
     this.key.rotation.y = -travel * 5
@@ -189,8 +163,19 @@ export class View {
     this.place(this.bullets, world.bullets, (bullet) => {
       this.dummy.position.set(bullet.x, 0.22, bullet.z)
     })
-    this.place(this.enemies, world.enemies, (enemy) => {
-      this.dummy.position.set(enemy.x, Math.abs(Math.sin(enemy.z * 6)) * 0.08, enemy.z)
+    this.place(this.shots, world.shots, (shot) => {
+      this.dummy.position.set(shot.x, 0.24, shot.z)
+    })
+    this.placeByKind(this.enemies, world.enemies, (enemy) => {
+      const hop = enemy.kind === 'turret' || enemy.kind === 'vehicle' ? 0 : 0.08
+      this.dummy.position.set(enemy.x, Math.abs(Math.sin(enemy.age * 6)) * hop, enemy.z)
+      this.dummy.rotation.set(0, Math.atan2(enemy.dx, enemy.dz), 0)
+    })
+    this.placeByKind(this.obstacles, world.obstacles, (obstacle) => {
+      const { width, length } = tuning.obstacles[obstacle.kind]
+      this.dummy.position.set(obstacle.x, 0, obstacle.z)
+      this.dummy.rotation.set(0, 0, 0)
+      this.dummy.scale.set(width, 1, length)
     })
     this.place(this.debris, world.debris, (piece, i) => {
       this.dummy.position.set(piece.x, piece.y, piece.z)
@@ -224,6 +209,9 @@ export class View {
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     mesh.frustumCulled = false
     mesh.castShadow = true
+    mesh.setColorAt(0, plain)
+    mesh.instanceColor!.array.fill(1)
+    mesh.instanceColor!.setUsage(DynamicDrawUsage)
     this.scene.add(mesh)
     return mesh
   }
@@ -238,6 +226,28 @@ export class View {
     }
     mesh.count = pool.count
     mesh.instanceMatrix.needsUpdate = true
+  }
+
+  private placeByKind<Kind extends string, T extends { kind: Kind; tint: number }>(
+    meshes: Record<Kind, InstancedMesh>,
+    pool: Pool<T>,
+    pose: (item: T) => void,
+  ) {
+    for (const kind in meshes) meshes[kind].count = 0
+    for (let i = 0; i < pool.count; i++) {
+      const item = pool.items[i]
+      const mesh = meshes[item.kind]
+      this.dummy.scale.setScalar(1)
+      pose(item)
+      this.dummy.updateMatrix()
+      mesh.setMatrixAt(mesh.count, this.dummy.matrix)
+      mesh.setColorAt(mesh.count, item.tint > 0 ? struck : plain)
+      mesh.count++
+    }
+    for (const kind in meshes) {
+      meshes[kind].instanceMatrix.needsUpdate = true
+      meshes[kind].instanceColor!.needsUpdate = true
+    }
   }
 
   private createMarks() {

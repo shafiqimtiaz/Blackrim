@@ -7,6 +7,7 @@ const score = element('score')
 const message = element('message')
 const reason = element('reason')
 const prompt = element('prompt')
+const banner = element('banner')
 
 let world = new World()
 const view = new View(element('game') as HTMLCanvasElement, world)
@@ -54,6 +55,18 @@ function showStatus() {
   show(prompt, world.death ? 'Tap to run again' : 'Time moves when you do')
 }
 
+function announce(title: string, detail: string) {
+  banner.replaceChildren(title, Object.assign(document.createElement('small'), { textContent: detail }))
+  banner.getAnimations().forEach((animation) => animation.cancel())
+  banner.animate({ opacity: [0, 1, 1, 0] }, { duration: 1600, easing: 'linear' })
+}
+function handleEvents() {
+  for (const event of world.events) {
+    if (event.type === 'wave') announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
+  }
+  world.events.length = 0
+}
+
 let previous = performance.now()
 function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, tuning.maxFrameSeconds)
@@ -63,6 +76,7 @@ function frame(now: number) {
     if (world.death) deadFor += seconds
     view.render(world, now / 1000)
     showStatus()
+    handleEvents()
   }
   requestAnimationFrame(frame)
 }
