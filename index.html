@@ -59,6 +59,23 @@
         pointer-events: none;
         overflow: hidden;
       }
+      #labels {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #labels div {
+        position: absolute;
+        width: 84px;
+        padding-top: 20px;
+        font-size: 12px;
+        font-weight: 800;
+        line-height: 1.2;
+        white-space: pre-line;
+        -webkit-text-stroke: 3px rgba(242, 238, 230, 0.85);
+        paint-order: stroke fill;
+      }
       .popup {
         position: fixed;
         left: 0;
@@ -211,7 +228,7 @@
 
       #message {
         position: fixed;
-        top: 12.5%;
+        top: 15.5%;
         left: 0;
         right: 0;
         padding: 0 24px;
@@ -319,6 +336,7 @@
   <body>
     <canvas id="game"></canvas>
     <div id="vignette"></div>
+    <div id="labels"></div>
     <div id="popups"></div>
 
     <div id="hud">

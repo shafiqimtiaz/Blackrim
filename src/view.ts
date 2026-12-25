@@ -8,9 +8,10 @@ import { type BulletKind, bulletKinds } from './arsenal.ts'
 import { type EnemyKind, enemyKinds, isBoss } from './enemies.ts'
 import {
   box, bulletColor, bulletModel, enemyColor, enemyModel, guardModel, helperModel, obstacleModels,
-  palette, pickupColor, pickupModels, playerModel,
+  padModels, palette, pickupColor, pickupModels, playerParts,
 } from './models.ts'
-import type { Pool } from './pool.ts'
+import type { Pad } from './lobby.ts'
+import { Pool } from './pool.ts'
 import { Scenery } from './scenery.ts'
 import { tuning } from './tuning.ts'
 import type { Obstacle, Pickup, Piece, Point, World } from './world.ts'
@@ -32,6 +33,8 @@ const plain = new Color(1, 1, 1)
 const struck = new Color(2.6, 2.6, 2.6)
 const iced = new Color(0.5, 1.2, 2)
 const COMPANIONS = 40
+const MAX_PADS = 16
+const noPads = new Pool<Pad>(0, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
 const RINGS = 6
 const RING_TRAVEL = 0.7
 const RECOIL_TRAVEL = 0.14
@@ -56,11 +59,14 @@ export class View {
   private pose = new Group()
   private flash = new Mesh(new OctahedronGeometry(0.13), new MeshBasicMaterial({ color: palette.coins }))
   private shield = new Mesh(new TorusGeometry(0.42, 0.025, 4, 24).rotateX(Math.PI / 2), see(palette.player, 0.8))
+  private body = new Mesh(padModels.sprocket, painted)
   private feet: Mesh[] = []
   private key: Mesh
   private bullets: Record<BulletKind, InstancedMesh>
   private pickups: Record<Pickup['kind'], InstancedMesh>
   private pickupRings: InstancedMesh
+  private pads: Record<Pad['kind'], InstancedMesh>
+  private padRings: InstancedMesh
   private guards: InstancedMesh
   private helpers: InstancedMesh
   private enemies: Record<EnemyKind, InstancedMesh>
@@ -89,8 +95,7 @@ export class View {
     this.line.rotation.x = -Math.PI / 2
     this.scene.add(this.line)
 
-    const model = playerModel()
-    const body = new Mesh(model.body, painted)
+    const model = playerParts()
     this.key = new Mesh(model.key, painted)
     this.key.position.set(0, 0.36, 0.08)
     for (const side of [-1, 1]) {
@@ -100,9 +105,9 @@ export class View {
     }
     this.flash.position.set(0, 0.24, -tuning.player.length * 0.66)
     this.shield.position.y = 0.2
-    this.pose.add(body, this.key, this.flash, ...this.feet)
+    this.pose.add(this.body, this.key, this.flash, ...this.feet)
     this.runner.add(this.pose, this.shield)
-    for (const mesh of [body, this.key, ...this.feet]) mesh.castShadow = true
+    for (const mesh of [this.body, this.key, ...this.feet]) mesh.castShadow = true
     this.scene.add(this.runner)
 
     this.enemies = Object.fromEntries(
@@ -128,6 +133,10 @@ export class View {
       bomb: this.instanced(pickupModels.bomb, painted, world.pickups),
     }
     this.pickupRings = this.instanced(flatRing(0.3, 0.35), see(0xffffff, 0.8), world.pickups, false)
+    this.pads = Object.fromEntries(
+      Object.entries(padModels).map(([kind, model]) => [kind, this.instanced(model, painted, MAX_PADS)]),
+    ) as unknown as Record<Pad['kind'], InstancedMesh>
+    this.padRings = this.instanced(flatRing(0.26, 0.3), see(palette.player, 0.8), MAX_PADS, false)
     this.guards = this.instanced(guardModel, painted, COMPANIONS)
     this.helpers = this.instanced(helperModel, painted, COMPANIONS)
     this.debris = this.instanced(box(1, 1, 1), new MeshLambertMaterial(), world.debris)
@@ -186,9 +195,9 @@ export class View {
     ring.mesh.material.color.set(color)
   }
 
-  /** Where a point just above the floor is on screen, from 0 to 1. */
-  project({ x, z }: Point) {
-    this.point.set(x, 0.5, z).project(this.camera)
+  /** Where a point is on screen, from 0 to 1. */
+  project({ x, z }: Point, up: number) {
+    this.point.set(x, up, z).project(this.camera)
     return { x: (this.point.x + 1) / 2, y: (1 - this.point.y) / 2 }
   }
 
@@ -210,6 +219,7 @@ export class View {
     this.line.position.set(player.x, 0.006, world.waves.lineZ)
 
     this.runner.visible = !world.death
+    this.body.geometry = padModels[world.character]
     this.runner.position.set(player.x, Math.abs(Math.sin(travel * 9)) * 0.03, player.z)
     this.key.rotation.y = -travel * 5
     this.feet.forEach((foot, i) => (foot.position.z = Math.sin(travel * 9 + i * Math.PI) * 0.16))
@@ -234,6 +244,14 @@ export class View {
       this.pickupRings.setColorAt(i, pickupRingColor[pickup.kind])
     })
     this.pickupRings.instanceColor!.needsUpdate = true
+    const pads = world.lobby?.pads ?? noPads
+    this.placeByKind(this.pads, pads, (pad) => {
+      this.dummy.position.set(pad.x, 0.02, pad.z)
+      this.dummy.rotation.set(0, pad.kind === 'weapon' ? travel * 2.5 : 0, 0)
+    })
+    this.place(this.padRings, pads.items, pads.count, (pad) => {
+      this.dummy.position.set(pad.x, 0.01, pad.z)
+    })
     const { guards, helpers } = world.arsenal
     this.place(this.guards, guards, guards.length, (guard) => {
       this.dummy.position.set(guard.x, 0, guard.z)

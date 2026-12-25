@@ -1,0 +1,117 @@
+import { type WeaponKind, weaponKinds } from './arsenal.ts'
+import { Pool } from './pool.ts'
+import type { Save } from './save.ts'
+import { tuning } from './tuning.ts'
+import { overlaps, type Point, type World } from './world.ts'
+
+export type CharacterKind = keyof typeof tuning.characters
+export const characterKinds = Object.keys(tuning.characters) as CharacterKind[]
+export const starter: CharacterKind = 'sprocket'
+const podKinds = characterKinds.filter((kind) => kind !== starter)
+
+export const padKinds = ['weapon', 'pod', 'gift', ...characterKinds] as const
+export type Pad = Point & {
+  kind: (typeof padKinds)[number]
+  weapon: WeaponKind
+  /** The player is on it, so it has done its work until they leave and come back. */
+  pressed: boolean
+}
+
+/** The floor before the first line. Driving onto a pad uses it, crossing the line starts the run. */
+export class Lobby {
+  pads = new Pool<Pad>(16, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
+  readonly save: Save
+
+  constructor(save: Save, random: () => number = Math.random) {
+    this.save = save
+    const { weaponPads, sideX, firstRowZ, rowSpacing } = tuning.lobby
+    const offers = [...weaponKinds]
+    for (let i = 0; i < weaponPads; i++) {
+      const [weapon] = offers.splice(Math.floor(random() * offers.length), 1)
+      this.addPad('weapon', -sideX, firstRowZ + i * rowSpacing, weapon)
+    }
+    this.addPad('pod', sideX, firstRowZ)
+    if (Date.now() >= save.giftAt) this.addPad('gift', sideX, firstRowZ + rowSpacing)
+    this.lineUpCharacters()
+  }
+
+  update(world: World) {
+    const { player } = world
+    const { reachX, reachBack, pad: size } = tuning.lobby
+    player.x = Math.max(-reachX, Math.min(reachX, player.x))
+    player.z = Math.min(reachBack, player.z)
+    world.darknessZ = player.z + tuning.darkness.startBehind
+    this.pads.filter((pad) => {
+      const pressed = overlaps(player, tuning.player, pad, size)
+      const entered = pressed && !pad.pressed
+      pad.pressed = pressed
+      return !entered || this.use(world, pad)
+    })
+    if (player.z <= world.waves.lineZ) this.startRun(world)
+  }
+
+  /** Returns whether the pad stays. */
+  private use(world: World, pad: Pad): boolean {
+    const { save } = this
+    switch (pad.kind) {
+      case 'weapon':
+        if (!this.pay(world, tuning.weapons[pad.weapon].price)) return true
+        world.arm(pad.weapon)
+        return false
+      case 'gift':
+        save.coins += tuning.gift.coins
+        save.giftAt = Date.now() + tuning.gift.everyHours * 3_600_000
+        world.events.push({ type: 'gift' })
+        return false
+      case 'pod': {
+        if (!this.pay(world, tuning.pod.price)) return true
+        const kind = podKinds[Math.floor(world.random() * podKinds.length)]
+        save.runs[kind] = (save.runs[kind] ?? 0) + tuning.pod.runs
+        this.lineUpCharacters()
+        this.become(world, kind)
+        return true
+      }
+      default:
+        if (world.character !== pad.kind) this.become(world, pad.kind)
+        return true
+    }
+  }
+
+  private pay(world: World, price: number) {
+    const enough = this.save.coins >= price
+    if (enough) this.save.coins -= price
+    else world.events.push({ type: 'poor', price })
+    return enough
+  }
+
+  private become(world: World, character: CharacterKind) {
+    world.character = this.save.character = character
+    world.events.push({ type: 'character', character })
+  }
+
+  private startRun(world: World) {
+    const { save } = this
+    const { weapon } = tuning.characters[world.character]
+    if (weapon) world.arm(weapon)
+    const runs = save.runs[world.character]
+    if (runs) save.runs[world.character] = runs - 1
+    if (runs === 1) save.character = starter
+    world.lobby = null
+    world.events.push({ type: 'start' })
+  }
+
+  private lineUpCharacters() {
+    const { characterSpacing, characterZ } = tuning.lobby
+    const ready = characterKinds.filter((kind) => kind === starter || this.save.runs[kind])
+    ready.forEach((kind, i) => {
+      const x = (i - (ready.length - 1) / 2) * characterSpacing
+      const pad = this.pads.find((pad) => pad.kind === kind)
+      if (pad) pad.x = x
+      else this.addPad(kind, x, characterZ)
+    })
+  }
+
+  private addPad(kind: Pad['kind'], x: number, z: number, weapon: WeaponKind = 'twin') {
+    Object.assign(this.pads.spawn(), { kind, weapon, x, z, pressed: false })
+  }
+}

@@ -1,5 +1,6 @@
 import { Arsenal, type Bullet, type BulletKind, moveBullet, type WeaponKind, weaponKinds } from './arsenal.ts'
 import { type BossKind, type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy } from './enemies.ts'
+import type { CharacterKind, Lobby } from './lobby.ts'
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
 import { Waves } from './waves.ts'
@@ -24,6 +25,10 @@ export type GameEvent =
   | { type: 'bomb' }
   | { type: 'weapon'; weapon: WeaponKind }
   | { type: 'death'; cause: Death }
+  | { type: 'start' }
+  | { type: 'poor'; price: number }
+  | { type: 'gift' }
+  | { type: 'character'; character: CharacterKind }
 export type Piece = Point & {
   y: number
   vx: number
@@ -70,14 +75,19 @@ export class World {
   /** Travel left during which nothing but the darkness can end the run. */
   safeTravel = 0
   bestMultiplier = 1
+  character: CharacterKind
+  /** The start area, until the player crosses the first line. */
+  lobby: Lobby | null
   private combo = 0
   private comboTravel = 0
 
   private pending: Point = { x: 0, z: 0 }
   readonly random: () => number
 
-  constructor(random: () => number = Math.random) {
+  constructor(random: () => number = Math.random, lobby: Lobby | null = null) {
     this.random = random
+    this.lobby = lobby
+    this.character = lobby?.save.character ?? 'sprocket'
   }
 
   get multiplier() {
@@ -127,7 +137,7 @@ export class World {
       this.movePlayer(moveX / steps, moveZ / steps)
       this.runWorld(travel / steps)
     }
-    if (!this.death) this.moveDarkness(seconds, travel / seconds)
+    if (!this.death && !this.lobby) this.moveDarkness(seconds, travel / seconds)
   }
 
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
@@ -168,6 +178,10 @@ export class World {
 
   private runWorld(travel: number) {
     this.travel += travel
+    if (this.lobby) {
+      this.arsenal.follow(this, travel)
+      return this.lobby.update(this)
+    }
     this.safeTravel -= travel
     this.comboTravel -= travel
     if (this.comboTravel <= 0) this.combo = 0

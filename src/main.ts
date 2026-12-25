@@ -1,7 +1,8 @@
 import { SoundEngine } from './audio.ts'
 import { isBoss } from './enemies.ts'
 import { enemyColor, palette } from './models.ts'
-import { save, store } from './save.ts'
+import { Lobby, type Pad } from './lobby.ts'
+import { load, store } from './save.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
 import { type GameEvent, type Point, World } from './world.ts'
@@ -28,17 +29,22 @@ const statBest = element('statBest')
 const statWave = element('statWave')
 const statCombo = element('statCombo')
 
-const sound = new SoundEngine()
+const save = load()
+const sound = new SoundEngine(save)
 const showMute = () => mute.setAttribute('aria-pressed', String(save.muted))
 showMute()
 mute.addEventListener('pointerdown', (event) => event.stopPropagation())
 mute.addEventListener('click', () => {
   sound.unlock()
-  sound.toggleMute()
+  save.muted = !save.muted
+  store(save)
   showMute()
 })
 
-let world = new World()
+const labels = element('labels')
+
+const newWorld = () => new World(Math.random, new Lobby(save))
+let world = newWorld()
 const view = new View(element('game') as HTMLCanvasElement, world)
 
 const resize = () => view.resize(innerWidth, innerHeight)
@@ -53,7 +59,7 @@ let deadFor = 0
 addEventListener('pointerdown', (event) => {
   sound.unlock()
   if (world.death && deadFor > tuning.restartDelaySeconds) {
-    world = new World()
+    world = newWorld()
     deadFor = 0
     newBest.hidden = true
     finger = null
@@ -94,12 +100,13 @@ function showStatus() {
   vignette.style.opacity = world.danger.toFixed(2)
   sound.setDanger(world.danger)
 
+  showLabels()
   message.hidden = world.started && !death
   if (message.hidden) return
   message.classList.toggle('is-dead', death !== null)
   title.hidden = death !== null
-  show(reason, { none: 'Drag to run', enemy: 'You were hit', darkness: 'The dark caught you' }[death ?? 'none'])
-  show(prompt, death ? 'Tap to run again' : 'Time moves when you do')
+  show(reason, { none: 'Cross the line', enemy: 'You were hit', darkness: 'The dark caught you' }[death ?? 'none'])
+  show(prompt, death ? 'Tap to run again' : 'Drag to run. Time moves when you do')
   prompt.classList.toggle('waiting', death !== null && deadFor <= tuning.restartDelaySeconds)
   bestChip.hidden = death !== null || save.best === 0
   show(bestChip, `BEST ${save.best}`)
@@ -107,6 +114,26 @@ function showStatus() {
   show(statBest, String(save.best))
   show(statWave, String(world.waves.wave))
   show(statCombo, `×${world.bestMultiplier}`)
+}
+
+function labelOf({ kind, weapon }: Pad): [string, string] {
+  if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
+  if (kind === 'pod') return ['Mystery pod', String(tuning.pod.price)]
+  if (kind === 'gift') return ['Gift', 'Free']
+  const runs = save.runs[kind]
+  return [tuning.characters[kind].name, runs ? `${runs} left` : '']
+}
+
+/** Names and prices that stay on their pads as the floor moves. */
+function showLabels() {
+  const pads = world.lobby?.pads
+  while (labels.childElementCount > (pads?.count ?? 0)) labels.lastElementChild!.remove()
+  for (let i = 0; pads && i < pads.count; i++) {
+    const label = labels.children[i] ?? labels.appendChild(document.createElement('div'))
+    show(label as HTMLElement, labelOf(pads.items[i]).join('\n').trim())
+    const { x, y } = view.project(pads.items[i], 0)
+    ;(label as HTMLElement).style.transform = `translate(${x * innerWidth}px, ${y * innerHeight}px) translate(-50%, 0)`
+  }
 }
 
 function announce(title: string, detail: string) {
@@ -117,7 +144,7 @@ function announce(title: string, detail: string) {
 
 function popUp(at: Point, text: string, color: number) {
   if (popups.childElementCount > 12) return
-  const { x, y } = view.project(at)
+  const { x, y } = view.project(at, 0.5)
   const popup = Object.assign(document.createElement('div'), { className: 'popup', textContent: text })
   popup.style.left = `${x * 100}%`
   popup.style.top = `${y * 100}%`
@@ -145,11 +172,29 @@ function handle(event: GameEvent) {
       break
     case 'coin':
       save.coins++
-      store()
+      store(save)
       break
     case 'weapon':
+      store(save)
       announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
       view.ring(player, palette.weapon, 1.6)
+      break
+    case 'poor':
+      announce(`${event.price} coins`, `You have ${save.coins}`)
+      break
+    case 'gift':
+      announce(`+${tuning.gift.coins} coins`, 'A free gift')
+      store(save)
+      break
+    case 'character': {
+      const { name, weapon } = tuning.characters[event.character]
+      announce(name, weapon ? tuning.weapons[weapon].name : '')
+      view.ring(player, palette.player, 1.6)
+      store(save)
+      break
+    }
+    case 'start':
+      store(save)
       break
     case 'shield':
       announce('Shield', 'Takes one hit')
@@ -169,7 +214,7 @@ function handle(event: GameEvent) {
       view.ring(player, event.cause === 'darkness' ? palette.darkness : palette.player, 2.8)
       if (world.score > save.best) {
         save.best = world.score
-        store()
+        store(save)
         newBest.hidden = false
       }
   }
