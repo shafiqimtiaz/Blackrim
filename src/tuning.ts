@@ -19,7 +19,7 @@ type Bullet = {
   weave: number; weaveRate: number
   /** Height of its arc in cells. A lobbed one hits nothing until it lands. */
   lob: number
-  /** Cells it flies before it stops, and how hard it then drags in whatever is within reach. It hits nothing itself. */
+  /** Cells it flies before it stops, and the share of the way it draws in whatever is within reach, per cell and mass. It hits nothing itself. */
   fly: number; pull: number; reach: number
 }
 // What an ordinary straight shot does none of.
@@ -74,7 +74,7 @@ export const tuning = {
     helix: { ...flat, width: 0.14, length: 0.18, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.5, push: 0.3, weave: 0.3, weaveRate: 7 },
     wave: { ...flat, width: 0.5, length: 0.24, speedX: 2.4, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: true, life: 1.1, push: 2.2, widen: 1.6 },
     // Flies out, stops, and drags in whatever is near until it bursts.
-    well: { ...flat, width: 0.5, length: 0.5, speedX: 1.8, damage: 3, turn: 0, splash: 0.8, freeze: 0, pierce: false, life: 2.6, push: 2, fly: 0.9, pull: 16, reach: 1.7 },
+    well: { ...flat, width: 0.5, length: 0.5, speedX: 3, damage: 1, turn: 0, splash: 0.8, freeze: 0, pierce: false, life: 1.8, push: 2, fly: 0.9, pull: 4, reach: 1.7 },
     shell: { ...flat, width: 0.22, length: 0.22, speedX: 2.2, damage: 1, turn: 0, splash: 0.55, freeze: 0, pierce: false, life: 1, push: 1.2, lob: 0.7 },
   } satisfies Record<string, Bullet>,
   bulletRange: 4.5,
@@ -90,12 +90,12 @@ export const tuning = {
     beam: { name: 'Piercing beam', price: 45, every: 1.1 },
     missile: { name: 'Homing missiles', price: 50, every: 1.3 },
     mine: { name: 'Mine bots', price: 30, every: 1.6 },
-    well: { name: 'Gravity well', price: 50, every: 3.2 },
+    well: { name: 'Gravity well', price: 50, every: 1.6 },
     guard: { name: 'Orbiting guard', price: 35, every: 0.12 },
     helper: { name: 'Helper', price: 40, every: 0.4 },
   },
   // Everyone but the starter comes from a pod. Each has its own attack in arsenal.ts, and its own hitbox.
-  // The robot keeps the size and gun the game was tuned with.
+  // The Needle keeps the size and gun the game was tuned with.
   characters: {
     needle: { name: 'Needle', attack: 'Straight shot', width: 0.39, length: 0.6, every: 0.3 },
     halo: { name: 'Halo', attack: 'Ricochet rings', width: 0.5, length: 0.52, every: 0.75 },
@@ -113,7 +113,7 @@ export const tuning = {
     breaker: { name: 'Breaker', attack: 'Shock wave', width: 0.42, length: 0.62, every: 1.48 },
     mortar: { name: 'Mortar', attack: 'Lobbed shells', width: 0.66, length: 0.4, every: 1.26 },
     trident: { name: 'Trident', attack: 'Three lanes', width: 0.5, length: 0.7, every: 0.6 },
-    graviton: { name: 'Graviton', attack: 'Gravity wells', width: 0.46, length: 0.6, every: 1.9 },
+    graviton: { name: 'Graviton', attack: 'Gravity wells', width: 0.46, length: 0.6, every: 0.55 },
   } satisfies Record<string, Character>,
   pod: { price: 100, runs: 3 },
   gift: { coins: 30, everyHours: 4 }, // by feel
@@ -151,6 +151,7 @@ export const tuning = {
     trueUntil: 1.8,
     beyondShare: 0.25,
     radius: 2.6,
+    sideDrop: 0.5, // how far the round rim has dropped at the edge of the screen
     pull: 3.2, // by feel: at the rim, in cells per cell squared
     reach: 1.1, // by feel: how far off it is still a third as strong
   },
