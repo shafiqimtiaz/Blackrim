@@ -6,7 +6,7 @@ type Triple = [x: number, y: number, z: number]
 export type Chunk = { positions: Float32Array; colors: Float32Array; centre: Triple; half: Triple }
 /** A chunk as the pool needs it: whatever the drawing calls it, where it sat in the body, and its size. */
 export type Cut = Pick<Chunk, 'centre' | 'half'> & { id: number }
-export type Shard = {
+type Shard = {
   id: number
   x: number; y: number; z: number
   vx: number; vy: number; vz: number

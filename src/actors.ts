@@ -47,7 +47,7 @@ ghost.onBeforeCompile = (shader, renderer) => {
     /* glsl */ `
     vec2 cell = floor(gl_FragCoord.xy / 2.0);
     if (mod(cell.x + cell.y, 2.0) < 0.5) discard;
-    float band = step(0.72, fract(gl_FragCoord.y / 26.0 - ghostClock * 2.0));
+    float band = step(0.84, fract(gl_FragCoord.y / 26.0 - ghostClock * 2.0));
     float light = dot(gl_FragColor.rgb, vec3(0.33));
     gl_FragColor.rgb = mix(vec3(0.36, 0.38, 0.72), vec3(0.8, 0.84, 1.0), clamp(light * 0.9 + band, 0.0, 1.0));
     `,
@@ -351,7 +351,7 @@ export class Actors {
     dummy.rotation.z += posture.bank
 
     // A toy winding up its trick rears back and crouches.
-    const windup = (enemy as Enemy & { windup?: number }).windup ?? 0
+    const { windup } = enemy
     dummy.rotation.x -= windup * 0.3
     dummy.scale.y *= 1 - windup * 0.18
 
