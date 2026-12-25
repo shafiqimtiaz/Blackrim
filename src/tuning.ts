@@ -65,7 +65,7 @@ export const tuning = {
     chime: { ...flat, width: 0.08, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 0.5, push: 0.3 },
     card: { ...flat, width: 0.14, length: 0.3, speedX: 3.2, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.3, push: 0.3 },
     slash: { ...flat, width: 0.8, length: 0.3, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.45, push: 2.4, widen: 1.2 },
-    marble: { ...flat, width: 0.22, length: 0.22, speedX: 1.7, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2.4, push: 1.8, widen: 0.2, swell: 0.2, through: 2.5 },
+    marble: { ...flat, width: 0.22, length: 0.22, speedX: 1.7, damage: 1.9, turn: 0, splash: 0, freeze: 0, pierce: false, life: 2.4, push: 1.8, widen: 0.12, swell: 0.12, through: 2.5 },
     string: { ...flat, width: 0.2, length: 2.2, speedX: 0, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: true, life: 0.22, push: 0.3 },
     cannonball: { ...flat, width: 0.24, length: 0.22, speedX: 3, damage: 1.5, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1.2, push: 0.6 },
     pincer: { ...flat, width: 0.13, length: 0.28, speedX: 3, damage: 1, turn: 0, splash: 0, freeze: 0, pierce: false, life: 1, push: 0.4, bend: 1.6 },

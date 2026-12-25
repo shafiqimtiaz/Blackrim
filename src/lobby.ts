@@ -6,10 +6,10 @@ import { overlaps, type Point, type World } from './world.ts'
 
 export type CharacterKind = keyof typeof tuning.characters
 export const characterKinds = Object.keys(tuning.characters) as CharacterKind[]
-export const starter: CharacterKind = 'robot'
+const starter: CharacterKind = 'robot'
 const podKinds = characterKinds.filter((kind) => kind !== starter)
 
-export const padKinds = ['weapon', 'pod', 'gift', 'hard', ...characterKinds] as const
+const padKinds = ['weapon', 'pod', 'gift', 'hard', ...characterKinds] as const
 export type Pad = Point & {
   kind: (typeof padKinds)[number]
   weapon: WeaponKind

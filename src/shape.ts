@@ -40,7 +40,7 @@ export function loft(sides: number, rings: Ring[]): BufferGeometry {
 }
 
 /** Turns a shape inside out, for one mirrored with a negative scale. */
-export function flip(geometry: BufferGeometry): BufferGeometry {
+function flip(geometry: BufferGeometry): BufferGeometry {
   const at = geometry.getAttribute('position')
   for (let i = 0; i < at.count; i += 3) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)]

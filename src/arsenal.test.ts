@@ -99,7 +99,7 @@ test('a marble grows, hits harder, and only goes through light enemies', () => {
   assert.ok(bulletSize(world.bullets.items[0]).width > tuning.bullets.marble.width)
   run(world, 2)
   assert.ok(!world.enemies.items.slice(0, world.enemies.count).includes(light))
-  assert.ok(hurt(near) > tuning.bullets.marble.damage * 1.5)
+  assert.ok(hurt(near) > tuning.bullets.marble.damage * 1.3)
   assert.equal(hurt(behind), 0)
 })
 
