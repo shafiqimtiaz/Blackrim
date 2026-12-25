@@ -7,6 +7,9 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 android {
     namespace = "io.github.shafiqimtiaz.timesprint"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        resValues = true
+    }
     defaultConfig {
         applicationId "io.github.shafiqimtiaz.timesprint"
         minSdkVersion rootProject.ext.minSdkVersion

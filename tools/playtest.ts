@@ -13,9 +13,11 @@ const [mode, out = 'shots'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
 
 const phones = [
+  { width: 360, height: 640 },
   { width: 360, height: 740 },
   { width: 412, height: 915 },
   { width: 430, height: 932 },
+  { width: 768, height: 1024 },
 ]
 
 const failures: string[] = []
@@ -170,13 +172,13 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
     console.log(`  info ${name.source} button ${button ? 'present' : 'not on the page'}`)
   }
 
-  // Start again: Run again if the page has it, otherwise a tap on the screen.
-  const again = await optionalButton(page, /run again/i)
+  // Start again: Fly again if the page has it, otherwise a tap on the screen.
+  const again = await optionalButton(page, /fly again/i)
   if (again) await again.click()
   else await tap()
   const restarted = await read(page)
   check(scope, 'start again begins a new run in the start area', restarted.lobby && restarted.death === null,
-    again ? 'Run again button' : 'tap on the screen')
+    again ? 'Fly again button' : 'tap on the screen')
   await page.waitForTimeout(300)
   await shot('restarted')
   await drag(0, -60)

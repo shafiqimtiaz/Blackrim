@@ -1,7 +1,6 @@
 import {
-  type BufferGeometry, Color, DynamicDrawUsage, EdgesGeometry, Group, IcosahedronGeometry,
-  InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
-  type Scene, Vector3,
+  type BufferGeometry, Color, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, Object3D, type Scene, SphereGeometry, TorusGeometry, Vector3,
 } from 'three'
 import { type BulletKind } from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
@@ -146,13 +145,11 @@ export class Actors {
     this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
       Object.values<Cast>(casts).map(({ troop }) => troop))
 
-    // A painted glass shell with its edges drawn.
-    const shell = new IcosahedronGeometry(1, 0)
-    const glass = new MeshLambertMaterial({
-      color: palette.accent, transparent: true, opacity: 0.2, depthWrite: false, flatShading: true,
-    })
-    const edges = new LineBasicMaterial({ color: palette.accent, transparent: true, opacity: 0.85 })
-    this.shield.add(new Mesh(shell, glass), new LineSegments(new EdgesGeometry(shell), edges))
+    // A smooth bubble with a bright rim, and a second ring that tumbles round the ship like a gyroscope's.
+    const glass = new MeshBasicMaterial({ color: palette.accent, transparent: true, opacity: 0.1, depthWrite: false })
+    const line = new MeshBasicMaterial({ color: palette.rim })
+    const round = new TorusGeometry(1, 0.014, 6, 72).rotateX(Math.PI / 2)
+    this.shield.add(new Mesh(new SphereGeometry(1, 32, 16), glass), new Mesh(round, line), new Mesh(round.clone().rotateX(0.9), line))
 
     // One mark of the clock, at twelve o'clock on a ring of radius 1.
     const mark = triangles(
