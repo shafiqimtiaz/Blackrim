@@ -2,7 +2,7 @@
   "appId": "io.github.shafiqimtiaz.timesprint",
   "appName": "Time Stop Run",
   "webDir": "dist",
-  "backgroundColor": "#0B1F27",
+  "backgroundColor": "#07070C",
   "plugins": {
     "SystemBars": { "hidden": true, "initialViewportFitValueHint": "cover" }
   }
