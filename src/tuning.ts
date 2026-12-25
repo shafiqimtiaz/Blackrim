@@ -118,11 +118,19 @@ export const tuning = {
     sideX: 0.98,
     firstRowZ: -0.55,
     rowSpacing: 0.95,
-    characterZ: 2.15,
-    characterSpacing: 0.62,
+    hardZ: -1.45,
+    // Owned toys stand in rows behind the pads, every other one set back so their names don't touch.
+    characterZ: 2.35,
+    characterSpacing: 0.56,
+    characterRowSpacing: 1.15,
+    characterStagger: 0.32,
+    perRow: 5,
+    shelfSize: 0.7, // toys waiting in the rows are drawn smaller, so wide ones don't run into each other
     reachX: 1.8,
-    reachBack: 2.5,
+    reachBack: 2.5, // at least; more rows reach further
   },
+  // Down and up again this quickly and this still is a tap, which stops time.
+  tap: { seconds: 0.22, pixels: 10, hints: 3 },
   guard: { width: 0.26, length: 0.26, orbit: 0.8, spin: 3.2, damage: 1 }, // by feel
   helper: { width: 0.24, length: 0.3, beside: 0.5, respawnTravel: 5 }, // by feel
   mineSight: 2.5, // by feel
@@ -271,7 +279,7 @@ export const tuning = {
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long
   revive: { price: 10, safeSeconds: 3, clears: 2.4 },
-  hard: { atBest: 10_000, speed: 1.2, hits: 1.5, startWave: 4 },
+  hard: { atBest: 10_000, speed: 1.2, hits: 1.5, startWave: 4, coins: 2 },
   worldEvery: 55, // cells of forward progress, about four waves
   restartDelaySeconds: 0.5,
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length

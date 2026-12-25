@@ -5,6 +5,7 @@ import { type BulletKind, bulletKinds } from './arsenal.ts'
 import { type BossKind, bossKinds, leapHeight } from './bosses.ts'
 import { crowdKinds, type Enemy, type EnemyKind, isBoss } from './enemies.ts'
 import { type CharacterKind, characterKinds } from './lobby.ts'
+import { hardOpen } from './save.ts'
 import { bossModels } from './models/bosses.ts'
 import { characterModels } from './models/characters.ts'
 import { crowdModels } from './models/crowd.ts'
@@ -23,6 +24,7 @@ const plain = new Color(1, 1, 1)
 const struck = new Color(2.6, 2.6, 2.6)
 const iced = new Color(0.5, 1.2, 2)
 const ghostly = new Color(1.5, 1.9, 1.9)
+const dim = new Color(0.4, 0.4, 0.4)
 const COMPANIONS = 40
 const MAX_PADS = 24
 const SHOT_HEIGHT = 0.24
@@ -212,10 +214,10 @@ export class Actors {
     }
     if (!lobby) return
     each(lobby.pads, (pad) => {
-      if (!stands(pad.kind)) return this.body(pad.kind, pad, 0, 1, 0, 0)
+      if (!stands(pad.kind)) return this.body(pad.kind, pad, 0, 1, 0, 0, plain, tuning.lobby.shelfSize)
       this.stand(pad, 0.02)
       if (pad.kind === 'weapon') this.dummy.rotation.y = travel * 2.5
-      put(this.pads[pad.kind])
+      put(this.pads[pad.kind], pad.kind === 'hard' && !hardOpen(lobby.save) ? dim : plain)
     })
   }
 }

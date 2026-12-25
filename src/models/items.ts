@@ -3,7 +3,7 @@ import { type Bullet, type BulletKind, bulletSize } from '../arsenal.ts'
 import type { Pad } from '../lobby.ts'
 import { behaviourColor, palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, boulder, gem, loft, pair, part, plate } from '../shape.ts'
+import { assemble, boulder, gem, loft, pair, part, plate, spike } from '../shape.ts'
 import { tuning } from '../tuning.ts'
 import type { Pickup } from '../world.ts'
 
@@ -271,7 +271,7 @@ function toyBox() {
 }
 
 /** What stands on a pad in the start area. The characters stand on theirs in person. */
-export const padModels: Record<'weapon' | 'gift' | 'pod', BufferGeometry> = {
+export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', BufferGeometry> = {
   // A turned wooden stand with the parcel on it.
   weapon: assemble([
     part(turned(8, [[0, 0.42], [0.04, 0.42], [0.07, 0.24], [0.11, 0.3]]), bone),
@@ -285,6 +285,13 @@ export const padModels: Record<'weapon' | 'gift' | 'pod', BufferGeometry> = {
     cogCoin(0.11).rotateX(1.2).translate(0.17, 0.09, 0.13),
   ]),
   pod: toyBox(),
+  // A horned stake, for hard mode.
+  hard: assemble([
+    part(spike(0.2, 0.2, 5), ink),
+    part(gem(0.14).translate(0, 0.33, 0), behaviourColor.straight),
+    part(spike(0.055, 0.2).rotateZ(0.75).translate(-0.08, 0.36, 0), behaviourColor.straight),
+    part(spike(0.055, 0.2).rotateZ(-0.75).translate(0.08, 0.36, 0), behaviourColor.straight),
+  ]),
 }
 export type StandingPad = keyof typeof padModels
 export const stands = (kind: Pad['kind']): kind is StandingPad => kind in padModels
