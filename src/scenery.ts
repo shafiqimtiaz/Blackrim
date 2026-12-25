@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { Darkness } from './darkness.ts'
 import { createFloor } from './floor.ts'
+import { createHorizon } from './horizon.ts'
 import { roomProps } from './models/props.ts'
 import { palette, rooms } from './palette.ts'
 import { Troop } from './rig.ts'
@@ -38,6 +39,7 @@ export class Scenery {
   private fog = new Fog(0, 6.4, 11.5)
   private sky = new HemisphereLight(0xffffff, 0, 1.4)
   private floor = createFloor()
+  private horizon = createHorizon()
   private darkness = new Darkness()
   private props: Record<WorldKind, { small: Troop[]; big: Troop[] }>
   private motes: InstancedMesh
@@ -70,18 +72,20 @@ export class Scenery {
     this.bubbles = new InstancedMesh(new RingGeometry(0.78, 1, 9).rotateX(-Math.PI / 2), mote, MOTES)
     for (const mesh of [this.motes, this.bubbles]) mesh.frustumCulled = false
 
-    scene.add(this.sky, this.floor.mesh, this.line, this.motes, this.bubbles, this.darkness.group)
+    scene.add(this.sky, this.floor.mesh, this.horizon.mesh, this.line, this.motes, this.bubbles, this.darkness.group)
   }
 
-  update({ player, travel, darknessZ, waves }: World, seconds: number) {
+  /** `low` is how far the camera has dropped after a fall, when it can see past the floor. */
+  update({ player, travel, darknessZ, waves }: World, seconds: number, low: number) {
     this.light(player)
     this.floor.mesh.position.set(player.x, 0, player.z)
     this.floor.travel.value = travel % 1000
     this.layProps(player, travel, darknessZ)
     this.drift(player, travel)
     this.line.position.set(Math.round(player.x / DASH / 5) * DASH * 5, 0.008, waves.lineZ)
+    this.horizon.show(worldAt(player.z), player, this.fog.color, low > 0)
     // Out of sight it costs nothing.
-    this.darkness.group.visible = darknessZ - player.z < 4
+    this.darkness.group.visible = darknessZ - player.z < 4 || low > 0
     this.darkness.update(player.x, darknessZ, seconds)
   }
 

@@ -19,7 +19,6 @@ export const palette = {
   playerDeep: 0x0c5660,
   cream: 0xfff6e3,
   bone: 0xe6d8bd,
-  stone: 0x9a958a,
   brass: 0xc49a48,
   ink: 0x23303a,
   ice: 0x58b7e8,

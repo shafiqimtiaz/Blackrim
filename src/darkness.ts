@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CircleGeometry, Color, ConeGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh,
+  BufferGeometry, CircleGeometry, Color, ConeGeometry, Float32BufferAttribute, Group, InstancedMesh,
   Mesh, MeshBasicMaterial, Object3D,
 } from 'three'
 import { palette } from './palette.ts'
@@ -30,7 +30,7 @@ export class Darkness {
   private shade = new Color()
 
   constructor() {
-    const material = new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide })
+    const material = new MeshBasicMaterial({ vertexColors: true, fog: false })
     material.onBeforeCompile = (shader) => {
       shader.uniforms.time = this.time
       shader.vertexShader = 'uniform float time;\nattribute vec2 loose;\n' + shader.vertexShader
@@ -58,7 +58,7 @@ export class Darkness {
   private rise(seconds: number) {
     for (let i = 0; i < EMBERS; i++) {
       const life = (seconds * (0.35 + jitter(i, 1) * 0.4) + jitter(i, 2)) % 1
-      this.dummy.position.set((jitter(i, 3) - 0.5) * 6, 0.5 + life * 0.8, 1 - life * (0.3 + jitter(i, 4) * 0.45))
+      this.dummy.position.set((jitter(i, 3) - 0.5) * 6, 0.12 + life * 0.5, 1 - life * (0.3 + jitter(i, 4) * 0.45))
       this.dummy.rotation.set(0, Math.sin(seconds * 3 + i) * 1.6, 0)
       this.dummy.scale.setScalar(Math.sin(life * Math.PI))
       this.dummy.updateMatrix()
@@ -115,14 +115,15 @@ function bank() {
       loose.push(stirs, flickers)
     }
   }
-  const rows: [z: number, y: number, stirs: number][] = [[0.2, 0.05, 1], [0.7, 0.45, 0.7], [1.6, 0.6, 0.3], [3.2, 0.62, 0], [16, 0.62, 0]]
+  // Flat on the floor, so the low camera after a fall never looks under it or cuts it open.
+  const rows: [z: number, y: number, stirs: number][] = [[0.2, 0.04, 1], [0.7, 0.07, 0.7], [1.6, 0.08, 0.3], [3.2, 0.08, 0], [16, 0.08, 0]]
   const corner = (column: number, row: number): Corner => {
     const [z, y, stirs] = rows[row]
     const seed = column * 7 + row
     const rough = row < 4 ? 1 : 0
     return [
       (column - COLUMNS / 2) * COLUMN + (jitter(seed, 1) - 0.5) * 0.2 * rough,
-      y + (jitter(seed, 2) - 0.5) * 0.14 * rough,
+      y + (jitter(seed, 2) - 0.5) * 0.02 * rough,
       z + (jitter(seed, 3) - 0.5) * (row ? 0.5 : 0.34) * rough,
       stirs,
     ]
@@ -143,7 +144,7 @@ function bank() {
     const reach = 0.25 + jitter(c, 7) * 0.45
     const middle = (a[0] + b[0]) / 2 + (jitter(c, 8) - 0.5) * 0.2
     face(palette.darknessBack, 0.8 + jitter(c, 9) * 0.6,
-      [a[0], 0.03, 0.45, 0.5], [middle, 0.03, 0.3 - reach, 1.8], [b[0], 0.03, 0.45, 0.5])
+      [a[0], 0.03, 0.45, 0.5], [b[0], 0.03, 0.45, 0.5], [middle, 0.03, 0.3 - reach, 1.8])
   }
   return new BufferGeometry()
     .setAttribute('position', new Float32BufferAttribute(at, 3))

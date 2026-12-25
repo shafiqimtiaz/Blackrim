@@ -205,7 +205,7 @@ export class View {
     const { player } = world
     this.sun.target.position.set(player.x, 0, player.z)
     this.sun.target.updateMatrixWorld()
-    this.scenery.update(world, now)
+    this.scenery.update(world, now, this.low)
     this.actors.update(world, playerStep, seconds, death !== null || this.rewound !== null)
     this.effects.update(step, playerStep)
 
