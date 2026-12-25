@@ -232,7 +232,7 @@ export const tuning = {
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
     coins: 10,
     attackWithin: 2.8, // by feel: no attack starts from off the screen
-    laterRest: 0.7, // by feel: from the second round of the rooms they rest this much less
+    laterRest: 0.7, // by feel: from the second round of the regions they rest this much less
   },
   // What each boss does, in cells of travel. Shot speeds are "x". All by feel.
   attacks: {
@@ -241,7 +241,7 @@ export const tuning = {
       speed: 1, rest: 2.8,
     },
     spear: {
-      trot: 0.3, windup: 1, lock: 0.6, past: 1.6, brake: 0.4, rest: 2.6, shortRest: 0.5, coals: 4, coalSpeed: 1, gap: 0.8,
+      prowl: 0.3, windup: 1, lock: 0.6, past: 1.6, brake: 0.4, rest: 2.6, shortRest: 0.5, embers: 4, emberSpeed: 1, gap: 0.8,
     },
     eye: { interval: 1.2, windup: 0.8, strike: 2.4, every: 0.2, spin: 1.5, arms: 2, speed: 1, rest: 2 },
     ringkeeper: {
@@ -250,7 +250,7 @@ export const tuning = {
     },
     matriarch: {
       interval: 2.2, radius: 2, across: 1.1, circling: 0.9, swing: 1.7, windup: 0.8, lock: 0.6, dash: 1.4, past: 1.2,
-      rest: 1.8, call: 1, teeth: 3,
+      rest: 1.8, call: 1, fangs: 3,
     },
     metronome: {
       tick: 0.5, step: 0.16, near: 1.8, interval: 1.5, windup: 1, strikes: 3, shots: 3, gap: 0.3, speed: 1.6, rest: 2,
@@ -279,7 +279,7 @@ export const tuning = {
     beacon: { period: 1.3, surge: 0.4, speedX: 2.6 },
     mote: { scatter: 1.9, scatterTravel: 0.6 },
   },
-  homingTurn: 0.9, // by feel: radians per cell travelled, for whirligigs
+  homingTurn: 0.9, // by feel: radians per cell travelled, for wisps
   sideStream: { every: 0.24, speedX: 1.7, burst: 1.6, rest: 1.5, sideOffset: 1.5 }, // by feel
   shot: { width: 0.13, length: 0.13, lifeTravel: 5 },
   obstacles: {
@@ -294,7 +294,7 @@ export const tuning = {
   },
   coins: { minPerWave: 2, maxPerWave: 14, perCarrier: 5 },
   weaponChance: 0.5, // a wave without a weapon is always followed by one with
-  // Shield and bomb crates hang in space.
+  // Shield, bomb and hourglass, adrift ahead.
   crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
   combo: { windowTravel: 1.2, killsPerTier: 10, maxMultiplier: 3 }, // by feel, one pitch per step in audio.ts
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel

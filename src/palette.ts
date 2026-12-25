@@ -35,7 +35,6 @@ export const palette = {
   garnet: 0x9b1d38,
   umber: 0x39222f,
   ice: 0xc9f1ff,
-  rock: 0x45434f,
   /** The burning gas round the hole, from its rim outwards. */
   rim: 0xffdba0,
   flame: 0xff7324,

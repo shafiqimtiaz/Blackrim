@@ -242,6 +242,17 @@ test('ice holds an enemy still for its freeze time', () => {
   assert.ok(Math.abs(world.enemies.items[0].z - z) < 0.001)
 })
 
+test('a beam hits a new enemy that the pool made out of one it already went through', () => {
+  const world = withoutWaves()
+  const first = world.addEnemy('monolith', 0, -3, 0)
+  const beam = world.launch('beam', 0, -0.3, 0)
+  beam.struck.push(first)
+  world.enemies.remove(first)
+  const next = world.addEnemy('monolith', 0, -3, 0)
+  assert.equal(next, first)
+  assert.ok(!beam.struck.includes(next))
+})
+
 test('a beam passes through and hits each enemy once', () => {
   const world = withoutWaves()
   world.arsenal.update = () => {}

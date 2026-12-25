@@ -45,6 +45,11 @@ export class Scenery {
     this.nextBlast = (this.nextBlast + 1) % RIPPLES
   }
 
+  /** A new run's travel starts over, so the last one's waves would come back. */
+  calm() {
+    for (const blast of this.blasts) blast.born = -Infinity
+  }
+
   update(world: World, seconds: number) {
     const { player, rimZ, waves, death } = world
     const { radius } = tuning.hole

@@ -5,7 +5,7 @@ import { tuning } from './tuning.ts'
 import { World } from './world.ts'
 import { worldKinds } from './worlds.ts'
 
-/** A floor with no spawns of its own, where nothing ends the run. */
+/** A field with no spawns of its own, where nothing ends the run. */
 function empty(random = () => 0.5) {
   const world = new World(random)
   world.waves.update = () => {}
@@ -57,26 +57,26 @@ test('flankers come in from both sides and close from both sides', () => {
   assert.ok(Math.abs(left.x) < 2 && Math.abs(right.x) < 2)
 })
 
-test('punchers wind up in plain sight before the strike', () => {
+test('stalkers wind up in plain sight before the strike', () => {
   const world = empty()
-  const [puncher] = pack(world, 'stalker', [[0, -3]])
+  const [stalker] = pack(world, 'stalker', [[0, -3]])
   let wound = 0
   let last = world.travel
   run(world, 6, () => {
-    if (puncher.act === 1 && puncher.windup > 0) wound += world.travel - last
+    if (stalker.act === 1 && stalker.windup > 0) wound += world.travel - last
     last = world.travel
-    if (puncher.act === 2 && wound < 0.35) assert.fail(`struck after ${wound}`)
+    if (stalker.act === 2 && wound < 0.35) assert.fail(`struck after ${wound}`)
   })
   assert.ok(wound >= 0.35)
 })
 
-test('chattering teeth lunge one at a time', () => {
+test('fangs lunge one at a time', () => {
   const world = empty()
-  const teeth = pack(world, 'fang', [[-1, -2], [0, -2.2], [1, -2]])
+  const fangs = pack(world, 'fang', [[-1, -2], [0, -2.2], [1, -2]])
   let most = 0
   let lunged = 0
   run(world, 8, () => {
-    const now = teeth.filter(striking).length
+    const now = fangs.filter(striking).length
     most = Math.max(most, now)
     lunged += now
   })
@@ -84,7 +84,7 @@ test('chattering teeth lunge one at a time', () => {
   assert.equal(most, 1)
 })
 
-test('the next kite takes the lead when the first is gone', () => {
+test('the next vane takes the lead when the first is gone', () => {
   const world = empty()
   const [lead, second, third] = pack(world, 'vane', [[0, -4], [-0.5, -4.4], [0.5, -4.4]])
   run(world, 0.5)
@@ -95,10 +95,10 @@ test('the next kite takes the lead when the first is gone', () => {
   assert.ok(Math.abs(Math.abs(third.x - second.x) - spacing) < 0.1)
 })
 
-test('marbles scatter when one is knocked out, then close again', () => {
+test('motes scatter when one is knocked out, then close again', () => {
   const world = empty()
   const places: [number, number][] = Array.from({ length: 8 }, (_, i) => [(i % 3) * 0.3, -5 + i * 0.1])
-  const marbles = pack(world, 'mote', places)
+  const motes = pack(world, 'mote', places)
   const spread = () => {
     const alive = world.enemies.items.slice(0, world.enemies.count)
     const x = alive.reduce((sum, m) => sum + m.x, 0) / alive.length
@@ -107,7 +107,7 @@ test('marbles scatter when one is knocked out, then close again', () => {
   }
   run(world, 1)
   const tight = spread()
-  world.damage(marbles[3], 99)
+  world.damage(motes[3], 99)
   run(world, 0.5)
   assert.ok(spread() > tight * 1.35)
   run(world, 1)
@@ -154,8 +154,8 @@ test('shooters wind up first, and never fire point blank', () => {
   assert.equal(close.shots.count, 0)
 })
 
-test('every room has four kinds or more, and every sort of behaviour', () => {
-  // The wave each room is first reached at. The first room is judged by the wave before it is left.
+test('every region has four kinds or more, and every sort of behaviour', () => {
+  // The wave each region is first reached at. The first region is judged by the wave before it is left.
   const reached = [3, 4, 7, 11, 15, 19]
   worldKinds.forEach((room, i) => {
     const kinds = crowdKinds.filter((kind) => {

@@ -60,7 +60,7 @@ test('every boss shows each attack for at least half a cell before it comes', ()
   }
 })
 
-test('the jack-in-the-box leaps over you to where you were, and rings the floor with two ways through', () => {
+test('the Maul leaps over you to where you were, and throws a ring with two ways through', () => {
   const { world, boss, tick, until } = fight('maul', 0, -2)
   until(() => leapHeight(boss) > 0.8)
   world.player.x = 1.5
@@ -82,7 +82,7 @@ test('the jack-in-the-box leaps over you to where you were, and rings the floor 
   assert.equal(gaps.length, 2)
 })
 
-test('the train charges in a dead straight line past you, then spills coals and rests', () => {
+test('the Longspear charges in a dead straight line past you, then spills embers and rests', () => {
   const { world, boss, until } = fight('spear', 1, -2.5)
   until(() => boss.act === 2)
   const [dx, dz] = [boss.dx, boss.dz]
@@ -91,16 +91,16 @@ test('the train charges in a dead straight line past you, then spills coals and 
   until(() => boss.act === 3)
   assert.ok(Math.abs((boss.x - from.x) * dz - (boss.z - from.z) * dx) < 0.01)
   assert.ok((boss.x - from.x) * dx + (boss.z - from.z) * dz > 3)
-  assert.equal(world.shots.count, tuning.attacks.spear.coals)
+  assert.equal(world.shots.count, tuning.attacks.spear.embers)
   assert.ok(world.shots.items.slice(0, world.shots.count).every((shot) => Math.hypot(shot.vx, shot.vz) <= 1.001))
 })
 
-test('the steamboat breathes a spiral with room between its arms', () => {
+test('the Undertow breathes a spiral with room between its arms', () => {
   const { world, boss, until } = fight('eye')
   until(() => boss.act === 3)
   const { strike, every, arms, spin, speed } = tuning.attacks.eye
   assert.ok(world.shots.count >= (strike / every - 1) * arms)
-  // Between one arm passing a place and the next there is this much open floor.
+  // Between one arm passing a place and the next there is this much open space.
   assert.ok(((Math.PI * 2) / arms / spin) * speed > 1)
 })
 
@@ -117,12 +117,12 @@ test('the carousel throws three rings with ways through, and swings its arms onl
   assert.ok(widestGap(angles) > 3, `${widestGap(angles)}`)
 })
 
-test('the nutcracker dashes twice, then calls the chattering teeth', () => {
+test('the Matriarch dashes twice, then calls her fangs', () => {
   const { world, boss, until } = fight('matriarch')
-  const teeth = () => world.enemies.items.slice(0, world.enemies.count).filter((e) => e.kind === 'fang').length
-  until(() => teeth() > 0, 40)
+  const fangs = () => world.enemies.items.slice(0, world.enemies.count).filter((e) => e.kind === 'fang').length
+  until(() => fangs() > 0, 40)
   assert.equal(boss.slot, 3)
-  assert.equal(teeth(), tuning.attacks.matriarch.teeth)
+  assert.equal(fangs(), tuning.attacks.matriarch.fangs)
 })
 
 test('the metronome moves in ticks and strikes aimed bursts on the beat', () => {
@@ -138,7 +138,7 @@ test('the metronome moves in ticks and strikes aimed bursts on the beat', () => 
   until(() => boss.act === 3)
   const { strikes, shots, gap } = tuning.attacks.metronome
   assert.equal(world.shots.count, strikes * shots)
-  // At two cells off, neighbouring blades leave room for a toy and a shot.
+  // At two cells off, neighbouring blades leave room for a ship and a shot.
   assert.ok(gap * 2 > tuning.characters.needle.width + tuning.shot.width)
 })
 

@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, ConeGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry,
+  BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry,
   SphereGeometry, TorusGeometry,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -38,8 +38,13 @@ export function hull(stations: Station[]): BufferGeometry {
   return triangles(corners)
 }
 
+/** A four-sided splinter from tail to nose, widest at `mid`: seams, canopies, muzzles, eyes. */
+export const splinter = (tail: number, mid: number, nose: number, width: number, up = width / 2, x = 0, y = 0) => hull([
+  { z: tail, width: 0, up: 0, x, y }, { z: mid, width, up, x, y }, { z: nose, width: 0, up: 0, x, y },
+])
+
 /**
- * A closed faceted body through a row of rings that run roughly along z.  Six sides or eight look like toys: take `hull` for sharp things and 20 sides for round ones.
+ * A closed faceted body through a row of rings that run roughly along z, for what is round: give it many sides.
  * A ring of width 0 makes a point.
  */
 export function loft(sides: number, rings: Ring[]): BufferGeometry {
@@ -94,7 +99,7 @@ function arrange(outline: Spot[]) {
 }
 
 /**
- * A flat plate with a raised middle, lying on the floor plane: wings, fins, ears, shells, leaves.
+ * A flat plate with a raised middle, lying flat: wings, fins, ears, shells, leaves.
  * The outline goes round once in either direction, and `peak` is the raised point.
  */
 export function plate(outline: Spot[], thickness: number, peak?: Spot) {
@@ -109,22 +114,13 @@ export function plate(outline: Spot[], thickness: number, peak?: Spot) {
   return triangles(corners)
 }
 
-/** A turned post: rings of [height, width, depth] stacked over a spot on the floor. */
-export const post = (sides: number, rings: [y: number, width: number, depth?: number][], x = 0, z = 0) =>
-  loft(sides, rings.map(([y, width, depth = width]) => ({ at: [0, 0, y], width, height: depth })))
-    .rotateX(-Math.PI / 2)
-    .translate(x, 0, z)
-
-/** An outline of so many sides round a middle. */
-export const round = (radius: number, sides = 8, x = 0, z = 0, long = radius): Spot[] =>
+/** An outline of so many sides round the middle. */
+export const round = (radius: number, sides: number): Spot[] =>
   Array.from({ length: sides }, (_, i) => {
     const angle = ((i + 0.5) / sides) * Math.PI * 2
-    return [x + Math.sin(angle) * radius, z + Math.cos(angle) * long]
+    return [Math.sin(angle) * radius, Math.cos(angle) * radius]
   })
 
-/** A cone standing on its base, for horns, teeth, quills and beaks. */
-export const spike = (radius: number, height: number, sides = 4) =>
-  new ConeGeometry(radius, height, sides).translate(0, height / 2, 0)
 export const gem = (radius: number) => new OctahedronGeometry(radius)
 export const boulder = (radius: number, detail = 0) => new IcosahedronGeometry(radius, detail)
 

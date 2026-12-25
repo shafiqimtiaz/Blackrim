@@ -2,10 +2,10 @@ import { ConeGeometry } from 'three'
 import type { Pad } from '../lobby.ts'
 import { behaviourColor, palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, ball, band, gem, hull, part, plate, round, type Spot, spike, triangles } from '../shape.ts'
+import { assemble, ball, band, gem, hull, part, plate, round, splinter, type Spot, triangles } from '../shape.ts'
 import { tuning } from '../tuning.ts'
 import type { Pickup } from '../world.ts'
-import { annulus, spin, splinter } from './bullets.ts'
+import { annulus, spin } from './bullets.ts'
 import type { Light, Model } from './model.ts'
 
 const { accent, white, ice, needle: cream, silver, iron, night, rim } = palette
@@ -34,7 +34,7 @@ const core = (s: number) => [
     { z: s, width: 0, up: 0 },
   ]), white, {}, 0.3),
   ...[-0.33, 0.33].map((z) => part(band(s * 0.42, s * 0.1, 12).rotateX(Math.PI / 2).translate(0, 0, s * z), accent, {}, 0.6)),
-  part(splinter(-s * 0.2, 0, s * 0.2, s * 0.2, 0, s * 0.5), rim, {}, 1.4),
+  part(splinter(-s * 0.2, 0, s * 0.2, s * 0.2, s * 0.5), rim, {}, 1.4),
 ]
 
 /** Two cones of glass touching at their points, with light running through. */
@@ -99,8 +99,8 @@ export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', () => Model> 
     part(ball(0.1, 6), night),
     part(annulus(0.13, 0.17, 24), red, {}, 0.9),
     ...around(7, (a) => part(splinter(0.14, 0.18, 0.36, 0.085).rotateY(a), red, {}, 0.6)),
-    ...around(7, (a) => part(spike(0.022, 0.13).translate(Math.sin(a + 0.45) * 0.15, 0, Math.cos(a + 0.45) * 0.15), red, {}, 0.9)),
-    part(splinter(-0.08, 0.02, 0.08, 0.05, 0, 0.14), red, {}, 1.3),
+    ...around(7, (a) => part(new ConeGeometry(0.022, 0.13, 4).translate(0, 0.065, 0).translate(Math.sin(a + 0.45) * 0.15, 0, Math.cos(a + 0.45) * 0.15), red, {}, 0.9)),
+    part(splinter(-0.08, 0.02, 0.08, 0.05, 0.14), red, {}, 1.3),
   ], halo(0.8, red)),
 }
 export type StandingPad = keyof typeof padModels
@@ -128,7 +128,7 @@ export const helperModel = (): Model => {
     ...[1, -1].map((s) =>
       part(plate([[s * 0.02, l * 0.1], [s * w * 0.65, -l * 0.5], [s * w * 0.3, -l * 0.3], [s * 0.02, -l * 0.25]], 0.025),
         silver, {}, 0.15)),
-    ...[1, -1].map((s) => part(splinter(-l * 0.45, -l * 0.2, l * 0.05, w * 0.1, s * w * 0.18), accent, {}, 0.9)),
-    part(splinter(-l * 0.1, l * 0.05, l * 0.22, w * 0.16, 0, 0.07), iron),
+    ...[1, -1].map((s) => part(splinter(-l * 0.45, -l * 0.2, l * 0.05, w * 0.1, undefined, s * w * 0.18), accent, {}, 0.9)),
+    part(splinter(-l * 0.1, l * 0.05, l * 0.22, w * 0.16, 0.07), iron),
   ], halo(0.28, accent, [0, 0, -l * 0.5]))
 }

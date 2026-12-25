@@ -40,7 +40,7 @@ const formations: Partial<Record<CrowdKind, (slot: number, spacing: number, coun
 /** Of the straight runners, those that also cross the screen from the side. */
 const crossers: CrowdKind[] = ['shard', 'dart', 'arrowhead']
 
-/** Starts a wave at each line and fills the floor between lines. */
+/** Starts a wave at each line and fills the space between lines. */
 export class Waves {
   wave = 0
   lineZ = -tuning.waves.firstLineAhead
@@ -70,7 +70,7 @@ export class Waves {
     this.nextSpawnZ = world.player.z - Math.max(waves.minGap, waves.startGap - this.wave * waves.gapStep)
     const { obstacles } = tuning
     if (this.wave >= obstacles.fromWave && world.random() < obstacles.chance) this.spawnObstacle(world)
-    // A boss gets the floor mostly to itself.
+    // A boss gets the space mostly to itself.
     const packs = this.coming || world.boss ? 1 : 1 + Math.floor(this.wave / waves.extraPackEvery)
     for (let i = 0; i < packs; i++) this.spawnPack(world, this.pickKind(world))
     const carrier = this.carriers.pop()

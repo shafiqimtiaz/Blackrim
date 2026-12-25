@@ -373,7 +373,7 @@ export class Effects {
     return body
   }
 
-  /** Draws `matrix` out along a direction on the floor plane, and thins it across. */
+  /** Draws `matrix` out along a direction in the plane, and thins it across. */
   private pullOut(dx: number, dz: number, along: number, across: number) {
     const more = along - across
     this.matrix.premultiply(this.stretch.set(
