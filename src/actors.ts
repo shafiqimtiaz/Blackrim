@@ -1,5 +1,6 @@
-import { Color, type Mesh, MeshBasicMaterial, Object3D, type Scene } from 'three'
-import { Mesh as SceneMesh, RingGeometry, TorusGeometry } from 'three'
+import {
+  type BufferGeometry, Color, Mesh, MeshBasicMaterial, Object3D, RingGeometry, type Scene, TorusGeometry,
+} from 'three'
 import { type BulletKind, bulletKinds } from './arsenal.ts'
 import { bossKinds } from './bosses.ts'
 import { crowdKinds, type Enemy, type EnemyKind } from './enemies.ts'
@@ -90,9 +91,9 @@ export class Actors {
     for (const troops of everything) for (const kind in troops) troops[kind].flush()
   }
 
-  private halo(shape: RingGeometry | TorusGeometry, y: number) {
+  private halo<Shape extends BufferGeometry>(shape: Shape, y: number) {
     const material = new MeshBasicMaterial({ color: palette.player, transparent: true, opacity: 0.8, depthWrite: false })
-    const mesh = new SceneMesh(shape as RingGeometry, material)
+    const mesh = new Mesh(shape, material)
     mesh.position.y = y
     this.scene.add(mesh)
     return mesh
