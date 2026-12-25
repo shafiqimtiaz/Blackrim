@@ -220,11 +220,11 @@ const shapes: Record<BulletKind, Shapes> = {
   shell: (w, l) => ({
     parts: [
       part(hull([
-        { z: -l * 0.45, width: w * 0.4, up: w * 0.2 }, { z: l * 0.05, width: w * 0.75, up: w * 0.38 },
-        { z: l * 0.6, width: 0, up: 0 },
+        { z: -l * 0.6, width: w * 0.15, up: w * 0.1 }, { z: -l * 0.05, width: w * 0.55, up: w * 0.3 },
+        { z: l * 0.95, width: 0, up: 0 },
       ]), cream, {}, 0.45),
-      part(splinter(-l * 0.35, -l * 0.08, l * 0.2, w * 0.82, w * 0.4), accent, {}, 0.6),
-      ...fins([[0.02, -l * 0.3], [w * 0.5, -l * 0.65], [w * 0.1, -l * 0.55]], accent, 0.8),
+      part(splinter(-l * 0.4, l * 0.05, l * 0.7, w * 0.2, w * 0.32), accent, {}, 1.2),
+      ...fins([[0.02, -l * 0.25], [w * 0.55, -l * 0.95], [w * 0.05, -l * 0.6]], accent, 0.8),
     ],
   }),
 }
