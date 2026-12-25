@@ -111,6 +111,7 @@ export class Lobby {
     world.hard = save.hard
     if (world.hard) world.waves.wave = tuning.hard.startWave
     world.wreck = save.wreck && { ...save.wreck }
+    world.rival = save.rival && { ...save.rival }
     save.lastStart = this.region
     world.lobby = null
     world.events.push({ type: 'start' }, { type: 'region', kind: this.region })

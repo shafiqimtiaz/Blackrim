@@ -206,6 +206,18 @@ export const tuning = {
   // more than `most` about. Only kinds of up to `leads` hits lead. `partner` is how often it carries what would make a
   // combo, if anything would. By feel.
   captain: { first: 5, apart: [9, 15], most: 2, leads: 4, hits: 2, atLeast: 4, share: 0.5, partner: 0.5, hints: 3 },
+  // Whatever got you comes back once, crowned: so many forward cells into the next run, or as its first boss. Its hits and
+  // bounty go by how often it has won, the third time and on alike. `names` are for the results, bosses have their own.
+  // By feel.
+  rival: {
+    after: [12, 18], hits: [1.5, 2, 2.5], bounty: [15, 25, 35], bossHits: 1.25,
+    names: {
+      shard: 'Shard', dart: 'Dart', stalker: 'Stalker', tendril: 'Tendril', monolith: 'Monolith', hauler: 'Hauler',
+      arrowhead: 'Arrowhead', mote: 'Mote', orbiter: 'Orbiter', beacon: 'Beacon', flanker: 'Flanker', aegis: 'Aegis',
+      gunner: 'Gunner', skipper: 'Skipper', twister: 'Twister', vane: 'Vane', diver: 'Diver', wisp: 'Wisp',
+      strafer: 'Strafer', fang: 'Fang', ram: 'Ram', turret: 'Turret', geode: 'Geode', courier: 'Courier',
+    },
+  },
   /** How far shots and dashes reach ahead of the player, from 0 at where it is to 1 at where it will be. */
   foresight: { share: 0.75, most: 1.6 }, // by feel, `most` in cells of travel
   // Colour tells behaviour, see palette.ts. Speeds are "x". Mass resists being shoved. Weights are by feel.

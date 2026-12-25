@@ -4,7 +4,7 @@ import { isBoss } from './enemies.ts'
 import { element, write, writeNumber } from './hud.ts'
 import type { CharacterKind } from './lobby.ts'
 import { shipModels } from './models/ships.ts'
-import { bestOf, rewindRefusal, type Save } from './save.ts'
+import { bestOf, byWins, type Rival, rewindRefusal, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
 
@@ -13,6 +13,12 @@ function reasonOf({ boss, collapse, collapsing, death }: World) {
   if (collapsing) return `You lasted ${Math.floor(collapse)} seconds in the collapse`
   if (boss && isBoss(boss.kind)) return `${tuning.bosses[boss.kind].name} had ${Math.ceil(boss.hits)} hits left`
   return death === 'hole' ? 'The hole has you' : 'You were hit'
+}
+
+/** Who is waiting, for the next run. */
+function waitingFor({ kind, wins }: Rival) {
+  const name = isBoss(kind) ? tuning.bosses[kind].name : `The ${tuning.rival.names[kind]}`
+  return `${name} that got you waits, ${byWins(tuning.rival.bounty, wins)} coins on its head`
 }
 
 /**
@@ -72,6 +78,8 @@ export class GameOver {
     this.rewind.disabled = waiting || refusal !== ''
     write(element('rewindWhy'), refusal)
     write(element('reason'), reasonOf(world))
+    element('rival').hidden = !save.rival
+    if (save.rival) write(element('rival'), waitingFor(save.rival))
     writeNumber(element('finalScore'), world.score)
     element('newBest').hidden = !newBest
     element('finalHard').hidden = !world.hard

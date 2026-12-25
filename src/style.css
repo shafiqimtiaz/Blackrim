@@ -667,6 +667,10 @@ svg.unknown {
   color: var(--dim);
   font-size: 20px;
 }
+#rival {
+  color: var(--accent);
+  font-size: 16px;
+}
 #finalScore {
   font: 300 112px/1 var(--display);
 }
@@ -739,7 +743,7 @@ svg.unknown {
 }
 /* While the end plays again, only the score and the ways on. */
 #replay,
-.replaying :is(#newBest, #finalHard, #stats, #quarry, #share, #rewindWhy) {
+.replaying :is(#rival, #newBest, #finalHard, #stats, #quarry, #share, #rewindWhy) {
   display: none;
 }
 .replaying #replay {

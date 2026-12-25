@@ -1,7 +1,9 @@
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
 import type { ComboKind } from './combos.ts'
+import type { EnemyKind } from './enemies.ts'
 import type { CharacterKind } from './lobby.ts'
 import { tuning } from './tuning.ts'
+import type { TwistKind } from './twists.ts'
 import type { Death, World } from './world.ts'
 import { type WorldKind, worldKinds } from './worlds.ts'
 
@@ -9,6 +11,9 @@ const KEY = 'time-sprint'
 
 /** Where the last ship died, what it flew and one weapon it still holds. */
 export type Wreck = { z: number; character: CharacterKind; weapon: WeaponKind }
+
+/** Whatever got the player: how often running, and the power the ship held the last time. */
+export type Rival = { kind: EnemyKind; wins: number; twist: TwistKind | null }
 
 /** One run as it went, for the player to copy and hand on. It never leaves the phone by itself. */
 export type Run = {
@@ -39,6 +44,7 @@ export type Save = {
   /** Powers stolen, up to where the label on a captain need not say how any more. */
   steals: number
   wreck: Wreck | null
+  rival: Rival | null
   /** Regions flown into, which runs can then start in, and where the last run started. */
   regions: WorldKind[]
   lastStart: WorldKind | null
@@ -49,7 +55,7 @@ export type Save = {
 
 export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'needle', won: ['needle'], giftAt: 0, hard: false, bestHard: 0, stopHints: 0, steals: 0,
-  wreck: null, regions: [], lastStart: null, log: [], found: [],
+  wreck: null, rival: null, regions: [], lastStart: null, log: [], found: [],
 })
 
 /** Characters from older builds, and who took their place. */
@@ -77,6 +83,14 @@ export function read(stored: string | null): Save {
   if (wreck) {
     save.wreck = Object.hasOwn(tuning.weapons, wreck.weapon) ? { ...wreck, character: current(wreck.character) } : null
   }
+  const { rival } = save
+  if (rival) {
+    const { kind, wins, twist } = rival
+    const enemy = Object.hasOwn(tuning.enemies, kind) || Object.hasOwn(tuning.bosses, kind)
+    save.rival = enemy
+      ? { kind, wins: Math.floor(wins) || 1, twist: Object.hasOwn(tuning.twists, twist ?? '') ? twist : null }
+      : null
+  }
   // A ship still rented, or last flown, is kept.
   const rented = Object.keys(runs).filter((kind) => runs[kind] > 0)
   save.won = [...new Set(['needle', ...save.won, ...rented, save.character].map(current))]
@@ -100,6 +114,15 @@ export function leaveWreck(save: Save, { player, character, arsenal }: World, ra
   const from = carried.length ? carried : weaponKinds
   save.wreck = { z: player.z, character, weapon: from[Math.floor(random() * from.length)] }
 }
+
+/** What got the player waits for the next run. The same kind again has won once more. */
+export function noteKiller(save: Save, kind: EnemyKind, { twists }: World) {
+  const wins = save.rival?.kind === kind ? save.rival.wins + 1 : 1
+  save.rival = { kind, wins, twist: [...twists].at(-1) ?? null }
+}
+
+/** The step of `tuning.rival` for so many wins. */
+export const byWins = (steps: number[], wins: number) => steps[Math.max(0, Math.min(wins, steps.length) - 1)]
 
 export const logRun = (save: Save, run: Run) => (save.log = [...save.log, run].slice(-tuning.runLog.kept))
 

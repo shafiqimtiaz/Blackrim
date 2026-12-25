@@ -1,5 +1,6 @@
 import { type BossKind, bossKinds } from './bosses.ts'
-import { type CrowdKind, crowdKinds, type Enemy } from './enemies.ts'
+import { type CrowdKind, crowdKinds, type Enemy, isBoss } from './enemies.ts'
+import { byWins } from './save.ts'
 import { ball, type Place, ranks, vee } from './steer.ts'
 import { tuning } from './tuning.ts'
 import { deal, twistPool } from './twists.ts'
@@ -57,10 +58,13 @@ export class Waves {
   private captainZ = -tuning.captain.first
   private bosses = 0
   coming: { boss: BossKind; travel: number } | null = null
+  /** The forward cells at which a crowd rival comes in, drawn once there is one. */
+  private rivalAt: number | null = null
 
   update(world: World, travel: number) {
     const { waves } = tuning
     this.updateBoss(world, travel)
+    this.updateRival(world)
     if (world.player.z <= this.lineZ) {
       this.wave++
       this.nextSpawnZ = this.lineZ
@@ -89,16 +93,40 @@ export class Waves {
       if (this.coming.travel > 0) return
       const { boss } = this.coming
       const { x, z } = player
-      world.addEnemy(boss, x, z - returnsBeyond + 0.2, tuning.bosses[boss].speedX).coins = coins
+      const enemy = world.addEnemy(boss, x, z - returnsBeyond + 0.2, tuning.bosses[boss].speedX)
+      enemy.coins = coins
+      const { rival } = world
+      if (rival?.kind === boss && !borders.length) {
+        enemy.hits = enemy.fullHits = enemy.hits * tuning.rival.bossHits
+        enemy.bounty = byWins(tuning.rival.bounty, rival.wins)
+        enemy.coins += enemy.bounty
+      }
       this.coming = null
     } else if (this.bosses === borders.length && player.z <= (borders.at(-1) ?? 0) - tuning.region.bossAfter &&
       !world.collapsing && !world.rush) {
       const here = world.regionAt(player.z)
-      const boss = bossKinds.find((kind) => tuning.bosses[kind].world === here)!
+      // A boss that got you is the next run's first, wherever it starts.
+      const rival = !this.bosses && world.rival && isBoss(world.rival.kind) ? world.rival.kind : null
+      const boss = rival ?? bossKinds.find((kind) => tuning.bosses[kind].world === here)!
       this.bosses++
       this.coming = { boss, travel: arrivesAfterTravel }
       world.events.push({ type: 'boss', boss })
     }
+  }
+
+  /** A crowd rival comes once, alone, led in as a captain is, and never with a boss. */
+  private updateRival(world: World) {
+    const { rival, player, random } = world
+    if (!rival || isBoss(rival.kind)) return
+    const [least, most] = tuning.rival.after
+    this.rivalAt ??= least + random() * (most - least)
+    if (-player.z < this.rivalAt || this.coming || world.boss) return
+    this.rivalAt = Infinity
+    const enemy = this.spawnPack(world, rival.kind, 0, true)
+    const own = Math.max(tuning.captain.atLeast, enemy.hits)
+    world.promote(enemy, rival.twist ?? deal(world, twistPool(world)))
+    enemy.hits = enemy.fullHits = own * byWins(tuning.rival.hits, rival.wins)
+    enemy.coins = enemy.bounty = byWins(tuning.rival.bounty, rival.wins)
   }
 
   private planCarriers(world: World) {
@@ -124,12 +152,13 @@ export class Waves {
     return open.find((kind) => (roll -= weight(kind)) < 0) ?? open[0]
   }
 
-  private spawnPack(world: World, kind: CrowdKind, coins = 0) {
+  /** Returns the last one in. One that comes `alone` has no company and no captain. */
+  private spawnPack(world: World, kind: CrowdKind, coins = 0, alone = false): Enemy {
     const { waves, sideStream } = tuning
     const { random, player } = world
     const { pack, speed, spacing } = tuning.enemies[kind]
     const drawn = pack[0] + Math.floor(random() * (pack[1] - pack[0] + 1))
-    const count = eased(world, kind) ? 1 : drawn
+    const count = alone || eased(world, kind) ? 1 : drawn
     const faster = 1 + this.wave * waves.fasterStep
     const speedX = (speed[0] + random() * (speed[1] - speed[0])) * faster
     const side = random() < 0.5 ? -1 : 1
@@ -138,10 +167,10 @@ export class Waves {
     const group = ++this.packs
     const place = formations[kind] ?? loose
     const loot = kind === 'courier' ? deal(world, world.arsenal.offers()) : null
-    const led = this.ledBy(world, kind)
+    const led = !alone && this.ledBy(world, kind)
+    let enemy!: Enemy
     for (let slot = 0; slot < count; slot++) {
       const { x: across, back } = place(slot, spacing, count)
-      let enemy: Enemy
       if (fromSide) {
         // Side packs aim to cross the player's line as the player gets there.
         const x = player.x + side * (waves.fromSideDistance + back)
@@ -161,6 +190,7 @@ export class Waves {
       // The last one in, so that the rest are in the way.
       if (led && slot === count - 1) world.promote(enemy, deal(world, twistPool(world)))
     }
+    return enemy
   }
 
   /** Whether this pack comes in behind a captain. A boss gets no such company. */

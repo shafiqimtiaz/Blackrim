@@ -10,7 +10,7 @@ import { type CharacterKind } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
 import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
-import { captainModel, gateModel, guardModel, helperModel, padModels, pickupModels, powerModel, type StandingPad, stands, wayModel } from './models/items.ts'
+import { captainModel, crownModel, gateModel, guardModel, helperModel, padModels, pickupModels, powerModel, type StandingPad, stands, wayModel } from './models/items.ts'
 import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
@@ -135,7 +135,7 @@ export class Actors {
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'power' | 'pup' | 'moon' | 'way' | 'gate', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'crown' | 'power' | 'pup' | 'moon' | 'way' | 'gate', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
@@ -172,6 +172,7 @@ export class Actors {
       guard: new Cast(scene, glows, guardModel(), COMPANIONS), helper: new Cast(scene, glows, helperModel(), COMPANIONS),
       shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
       captain: new Cast(scene, glows, captainModel(), COMPANIONS),
+      crown: new Cast(scene, glows, crownModel(), 1),
       power: new Cast(scene, glows, powerModel(), COMPANIONS),
       pup: new Cast(scene, glows, bulletModels.well(), 1),
       moon: new Cast(scene, glows, rockModels.asteroid(), 1),
@@ -350,6 +351,9 @@ export class Actors {
     const stride = age * Math.max(0.6, speedX)
     if (isBoss(kind)) {
       this.placeBoss(enemy, kind, shade === struck ? bossStruck : shade, stride)
+      // A boss's top is mostly off the screen, so its crown sits below it.
+      const under = { x: enemy.x, z: enemy.z + enemyStats[kind].length / 2 + 0.6 }
+      if (enemy.bounty) this.crown(under, 0.8, leapHeight(enemy) + 0.6)
       if (frozen > 0) this.encase(enemy)
       return
     }
@@ -383,10 +387,17 @@ export class Actors {
     if (push > 0.02) dummy.rotateOnWorldAxis(this.axis.set(pushZ / push, 0, -pushX / push), Math.min(0.55, push * 1.6))
     this.bodies[kind].add(dummy, shade, stride, 1 + windup, 1 + windup)
     if (frozen > 0) this.encase(enemy)
-    if (!enemy.captain) return
     const { width, length } = enemyStats[kind]
-    this.rest.captain.add(this.stand(enemy, 0, 0, 1, Math.max(width, length) + 0.25), plain, stride)
+    const ring = Math.max(width, length) + 0.25
+    if (enemy.bounty) this.crown(enemy, ring, 0.1)
+    if (!enemy.captain) return
+    this.rest.captain.add(this.stand(enemy, 0, 0, 1, ring), plain, stride)
     if (enemy.loot) this.rest.power.add(this.stand(enemy, 0.3, 0, 1, 1.5), plain, stride)
+  }
+
+  /** The rival's mark, `size` cells across like a captain's ring round the same spot. */
+  private crown(at: Point, size: number, up: number) {
+    this.rest.crown.add(this.stand(at, up, 0, 1, size), plain, 0)
   }
 
   /** A boss leans, crouches, shakes or spins up as its attack comes near, and glows with it. */
