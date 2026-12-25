@@ -312,10 +312,9 @@ class Music {
 
 /** Kinds of shot that sound like something other than the pop-gun. */
 const shots: Partial<Record<string, SoundName>> = {
-  homing: 'zip', quill: 'zip', feather: 'zip', card: 'zip', beam: 'zap', ray: 'zap', ice: 'glint', frost: 'glint',
-  claw: 'twang', tongue: 'twang', yoyo: 'twang', plate: 'twang', blade: 'twang', rocket: 'whoosh', missile: 'whoosh',
-  bomb: 'whoosh', wave: 'whoosh', snowball: 'thump', shell: 'thump', roar: 'thump', mine: 'thump', marble: 'thump',
-  ball: 'thump', drum: 'thump',
+  homing: 'zip', card: 'zip', beam: 'zap', ice: 'glint', chime: 'glint', disc: 'twang', string: 'twang', pincer: 'twang',
+  slash: 'whoosh', rocket: 'whoosh', missile: 'whoosh', torpedo: 'whoosh', bomb: 'whoosh', marble: 'thump',
+  cannonball: 'thump', drumbeat: 'thump', mine: 'thump',
 }
 
 /** The least time between two of a sound, so a big fight stays clean. */
