@@ -30,6 +30,7 @@ export class Waves {
       world.score += bonus
       world.events.push({ type: 'wave', wave: this.wave, bonus })
       this.planCarriers(world)
+      if (world.random() < tuning.crates.chance) this.placeCrate(world)
     }
     if (world.player.z > this.nextSpawnZ) return
     this.nextSpawnZ = world.player.z - Math.max(waves.minGap, waves.startGap - this.wave * waves.gapStep)
@@ -57,6 +58,12 @@ export class Waves {
       this.coming = { boss, travel: arrivesAfterTravel }
       world.events.push({ type: 'boss', boss })
     }
+  }
+
+  private placeCrate(world: World) {
+    const kind = world.shield || world.random() < 0.5 ? 'bomb' : 'shield'
+    const x = world.player.x + (world.random() * 2 - 1) * tuning.waves.sideSpread
+    world.drop(kind, { x, z: world.player.z - tuning.waves.spawnAhead })
   }
 
   private planCarriers(world: World) {

@@ -118,7 +118,7 @@ test('bullets do not pass through enemies at top speed and a low frame rate', ()
   const world = withoutWaves()
   for (let i = 0; i < 10; i++) addEnemy(world, 0, -4 - i * 3, tuning.enemies.vehicle.speed[1])
   run(world, 4, { x: 0, z: -100 }, tuning.maxFrameSeconds)
-  assert.equal(world.score, 10)
+  assert.equal(world.events.filter((event) => event.type === 'kill').length, 10)
   assert.equal(world.death, null)
 })
 
@@ -345,4 +345,43 @@ test('ice cannot hold a boss for good', () => {
     if (world.boss!.frozen > 0) frozen++
   }
   assert.ok(frozen < 300, `${frozen}`)
+})
+
+test('a shield takes one hit, clears what is close, and is gone', () => {
+  const world = withoutWaves()
+  world.drop('shield', { x: 0.5, z: 0 })
+  addEnemy(world, 1.6, 0)
+  addEnemy(world, 1.6, 1.5)
+  addEnemy(world, 5, 0)
+  run(world, 1.5, { x: 1, z: 0 })
+  assert.equal(world.death, null)
+  assert.equal(world.shield, false)
+  assert.equal(world.enemies.count, 1)
+  run(world, 4, { x: 1, z: 0 })
+  assert.equal(world.death, 'enemy')
+})
+
+test('a bomb clears enemies and shots in reach, and only dents a boss', () => {
+  const world = withoutWaves()
+  addEnemy(world, 3, 0)
+  addEnemy(world, 0, -tuning.crates.bombBlast - 2)
+  world.shoot({ x: 2, z: 2 }, 0, 0)
+  const boss = world.addEnemy('hauler', -4, 0, 0)
+  world.drop('bomb', { x: 0, z: 0 })
+  run(world, 0.1, { x: 1, z: 0 })
+  assert.equal(world.enemies.count, 2)
+  assert.equal(world.shots.count, 0)
+  assert.equal(boss.hits, boss.fullHits * (1 - tuning.crates.bossShare))
+})
+
+test('kills in quick succession multiply points, a quiet stretch ends that', () => {
+  const world = withoutWaves()
+  const { killsPerTier, windowTravel } = tuning.combo
+  for (let i = 0; i < killsPerTier; i++) world.damage(world.addEnemy('basic', 5, 0, 0), 1)
+  assert.equal(world.multiplier, 2)
+  assert.equal(world.score, killsPerTier + 1)
+  run(world, 10, { x: 0, z: 0 })
+  assert.equal(world.multiplier, 2)
+  run(world, windowTravel + 0.5, { x: 0, z: -1 })
+  assert.equal(world.multiplier, 1)
 })

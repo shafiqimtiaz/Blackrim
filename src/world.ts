@@ -9,12 +9,21 @@ export type Point = { x: number; z: number }
 type Size = { width: number; length: number }
 export type Shot = Point & { vx: number; vz: number; life: number }
 export type Obstacle = Point & { kind: 'rock' | 'wall'; hits: number; tint: number }
-export type Pickup = Point & { kind: 'coin' | 'weapon' }
+export type Pickup = Point & { kind: 'coin' | 'weapon' | 'shield' | 'bomb' }
+export type Death = 'enemy' | 'darkness'
 export type GameEvent =
   | { type: 'wave'; wave: number; bonus: number }
   | { type: 'boss'; boss: BossKind }
+  | { type: 'shoot'; bullet: BulletKind }
+  | { type: 'enemyShoot' }
+  | { type: 'hit' }
+  | { type: 'kill'; x: number; z: number; kind: EnemyKind; points: number }
   | { type: 'coin' }
+  | { type: 'shield' }
+  | { type: 'shieldBreak' }
+  | { type: 'bomb' }
   | { type: 'weapon'; weapon: WeaponKind }
+  | { type: 'death'; cause: Death }
 export type Piece = Point & {
   y: number
   vx: number
@@ -54,13 +63,33 @@ export class World {
   events: GameEvent[] = []
   score = 0
   started = false
-  death: 'enemy' | 'darkness' | null = null
+  death: Death | null = null
+  /** Cells per second, for show only. */
+  velocity: Point = { x: 0, z: 0 }
+  shield = false
+  /** Travel left during which nothing but the darkness can end the run. */
+  safeTravel = 0
+  bestMultiplier = 1
+  private combo = 0
+  private comboTravel = 0
 
   private pending: Point = { x: 0, z: 0 }
   readonly random: () => number
 
   constructor(random: () => number = Math.random) {
     this.random = random
+  }
+
+  get multiplier() {
+    const { killsPerTier, maxMultiplier } = tuning.combo
+    return Math.min(maxMultiplier, 1 + Math.floor(this.combo / killsPerTier))
+  }
+
+  /** 0 while the darkness is off screen, 1 when it touches the player. */
+  get danger() {
+    const touching = tuning.player.length / 2
+    const gap = (this.darknessZ - this.player.z - touching) / (tuning.darkness.dangerBehind - touching)
+    return this.death ? 0 : Math.max(0, Math.min(1, 1 - gap))
   }
 
   drag(x: number, z: number) {
@@ -72,6 +101,7 @@ export class World {
 
   update(seconds: number) {
     if (this.death) {
+      this.velocity = { x: 0, z: 0 }
       this.moveDebris(seconds * tuning.debris.deathPlaybackX)
       return
     }
@@ -90,6 +120,7 @@ export class World {
     this.pending.x -= moveX
     this.pending.z -= moveZ
 
+    this.velocity = { x: moveX / seconds, z: moveZ / seconds }
     const travel = Math.hypot(moveX, moveZ)
     const steps = Math.ceil(travel / tuning.maxStepTravel)
     for (let i = 0; i < steps && !this.death; i++) {
@@ -112,6 +143,7 @@ export class World {
 
   shoot(from: Point, vx: number, vz: number) {
     Object.assign(this.shots.spawn(), { x: from.x, z: from.z, vx, vz, life: tuning.shot.lifeTravel })
+    this.events.push({ type: 'enemyShoot' })
   }
 
   /** Angle 0 is up the screen, positive is right. */
@@ -136,6 +168,9 @@ export class World {
 
   private runWorld(travel: number) {
     this.travel += travel
+    this.safeTravel -= travel
+    this.comboTravel -= travel
+    if (this.comboTravel <= 0) this.combo = 0
     this.waves.update(this, travel)
     this.arsenal.update(this, travel)
     this.bullets.filter((bullet) => moveBullet(this, bullet, travel))
@@ -162,7 +197,9 @@ export class World {
     const hit =
       this.enemies.some((enemy) => overlaps(this.player, tuning.player, enemy, enemyStats[enemy.kind])) ||
       this.shots.some((shot) => overlaps(this.player, tuning.player, shot, tuning.shot))
-    if (hit) this.die('enemy')
+    if (!hit || this.safeTravel > 0) return
+    if (this.shield) this.breakShield()
+    else this.die('enemy')
   }
 
   private moveDarkness(seconds: number, playerSpeed: number) {
@@ -185,10 +222,35 @@ export class World {
         pickup.z += z * pull
       }
       if (!overlaps(this.player, tuning.player, pickup, tuning.pickup)) return pickup.z < this.darknessZ
-      if (pickup.kind === 'coin') this.events.push({ type: 'coin' })
-      else this.arm(weaponKinds[Math.floor(this.random() * weaponKinds.length)])
+      this.take(pickup.kind)
       return false
     })
+  }
+
+  private take(kind: Pickup['kind']) {
+    if (kind === 'weapon') return this.arm(weaponKinds[Math.floor(this.random() * weaponKinds.length)])
+    if (kind === 'shield') this.shield = true
+    if (kind === 'bomb') this.blast(tuning.crates.bombBlast)
+    this.events.push({ type: kind })
+  }
+
+  private breakShield() {
+    const { shieldBlast, shieldSafeTravel } = tuning.crates
+    this.shield = false
+    this.safeTravel = shieldSafeTravel
+    this.blast(shieldBlast)
+    this.events.push({ type: 'shieldBreak' })
+  }
+
+  /** Clears shots and enemies around the player. Bosses only lose a share of their hits. */
+  private blast(radius: number) {
+    const reached = (at: Point) => Math.hypot(at.x - this.player.x, at.z - this.player.z) < radius
+    this.burst(this.player, 'player', tuning.debris.enemyMaxPieces)
+    this.shots.filter((shot) => !reached(shot))
+    for (let i = this.enemies.count - 1; i >= 0; i--) {
+      const enemy = this.enemies.items[i]
+      if (reached(enemy)) this.damage(enemy, isBoss(enemy.kind) ? enemy.fullHits * tuning.crates.bossShare : enemy.hits)
+    }
   }
 
   get boss(): Enemy | undefined {
@@ -242,7 +304,10 @@ export class World {
   damage(target: Enemy | Obstacle, amount: number) {
     target.hits -= amount
     target.tint = tuning.hitTintTravel
-    if (target.hits > 0) return
+    if (target.hits > 0) {
+      this.events.push({ type: 'hit' })
+      return
+    }
     if (target.kind === 'rock' || target.kind === 'wall') {
       this.obstacles.remove(target as Obstacle)
       this.burst(target, 'obstacle', this.enemyPieces())
@@ -250,14 +315,19 @@ export class World {
     }
     const enemy = target as Enemy
     this.enemies.remove(enemy)
-    this.score += enemyStats[enemy.kind].points
+    this.combo++
+    this.comboTravel = tuning.combo.windowTravel
+    this.bestMultiplier = Math.max(this.bestMultiplier, this.multiplier)
+    const points = enemyStats[enemy.kind].points * this.multiplier
+    this.score += points
+    this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points })
     this.burst(enemy, enemy.kind, this.enemyPieces())
     if (isBoss(enemy.kind)) this.burst(enemy, enemy.kind, tuning.debris.bossPieces, 0.6)
     if (enemy.kind === 'weaponCarrier' || isBoss(enemy.kind)) this.drop('weapon', enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
   }
 
-  private drop(kind: Pickup['kind'], at: Point, scatter = 0) {
+  drop(kind: Pickup['kind'], at: Point, scatter = 0) {
     const x = at.x + (this.random() * 2 - 1) * scatter
     const z = at.z + (this.random() * 2 - 1) * scatter
     Object.assign(this.pickups.spawn(), { kind, x, z })
@@ -287,18 +357,26 @@ export class World {
   }
 
   private moveDebris(travel: number) {
+    const { bounce, floorFriction } = tuning.debris
     this.debris.filter((piece) => {
       piece.life -= travel
       piece.x += piece.vx * travel
-      piece.y = Math.max(0.02, piece.y + piece.vy * travel)
+      piece.y += piece.vy * travel
       piece.z += piece.vz * travel
-      piece.vy -= 3 * travel
+      piece.vy -= 3.6 * travel
+      if (piece.y < 0.03) {
+        piece.y = 0.03
+        piece.vy = piece.vy < -0.25 ? -piece.vy * bounce : 0
+        piece.vx *= floorFriction
+        piece.vz *= floorFriction
+      }
       return piece.life > 0
     })
   }
 
-  private die(cause: 'enemy' | 'darkness') {
+  private die(cause: Death) {
     this.death = cause
+    this.events.push({ type: 'death', cause })
     this.burst(this.player, 'player', tuning.debris.enemyMaxPieces)
   }
 }

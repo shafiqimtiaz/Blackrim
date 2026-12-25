@@ -52,6 +52,7 @@ export const tuning = {
     chaseSpeed: 1, // cells/s, real time
     chaseAtPlayerSpeed: 1.6,
     startBehind: 4.5, // by feel
+    dangerBehind: 2.4, // closer than this it is on screen, and the warning fades in
     maxBehind: 6, // by feel: a quick run can't shake it off for good
   },
   waves: {
@@ -117,6 +118,9 @@ export const tuning = {
   },
   coins: { minPerWave: 2, maxPerWave: 14, perCarrier: 5 },
   weaponChance: 0.5, // a wave without a weapon is always followed by one with
+  // Shield and bomb crates lie on the floor.
+  crates: { chance: 0.5, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
+  combo: { windowTravel: 1.2, killsPerTier: 10, maxMultiplier: 3 }, // by feel, one pitch per step in audio.ts
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
   hitTintTravel: 0.12,
   debris: {
@@ -124,10 +128,13 @@ export const tuning = {
     enemyMaxPieces: 40,
     bossPieces: 120,
     bulletPieces: 4,
-    speedX: 1.1, // by feel
-    lifeTravel: 1.6, // by feel: cells travelled before a piece has shrunk away
+    speedX: 1.25, // by feel
+    bounce: 0.42, // by feel
+    floorFriction: 0.78, // by feel
+    lifeTravel: 2.2, // by feel: cells travelled before a piece has shrunk away
     deathPlaybackX: 1.5, // by feel: cells/s of debris time once the run is over
   },
+  sceneryEvery: 34, // cells of forward progress
   restartDelaySeconds: 0.5,
   maxStepTravel: 0.04, // the fastest pair closes 0.22 cells per step, less than an enemy's length
   maxFrameSeconds: 0.05,

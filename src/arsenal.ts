@@ -82,6 +82,7 @@ export class Arsenal {
   }
 
   private fireGun(world: World) {
+    world.events.push({ type: 'shoot', bullet: 'gun' })
     const barrels = 1 + this.levels.twin
     for (let i = 0; i < barrels; i++) this.launch(world, 'gun', 0, spread(i, barrels) * 0.14)
     for (let i = 1; i <= this.levels.extraLine; i++) {
@@ -90,6 +91,9 @@ export class Arsenal {
   }
 
   private fire(world: World, kind: WeaponKind, level: number) {
+    if (kind === 'rocket' || kind === 'missile' || kind === 'beam' || kind === 'ice') {
+      world.events.push({ type: 'shoot', bullet: kind })
+    }
     for (let i = 0; i < level; i++) {
       const offset = spread(i, level)
       switch (kind) {

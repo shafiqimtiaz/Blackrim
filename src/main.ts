@@ -1,8 +1,10 @@
+import { SoundEngine } from './audio.ts'
 import { isBoss } from './enemies.ts'
+import { enemyColor, palette } from './models.ts'
 import { save, store } from './save.ts'
 import { tuning } from './tuning.ts'
 import { View } from './view.ts'
-import { World } from './world.ts'
+import { type GameEvent, type Point, World } from './world.ts'
 
 const element = (id: string) => document.getElementById(id)!
 const score = element('score')
@@ -14,6 +16,27 @@ const coins = element('coins')
 const bossBar = element('boss')
 const bossName = element('boss-name')
 const bossHits = element('boss-hits')
+const combo = element('combo')
+const mute = element('mute')
+const vignette = element('vignette')
+const popups = element('popups')
+const title = element('title')
+const bestChip = element('bestChip')
+const newBest = element('newBest')
+const stats = element('stats')
+const statBest = element('statBest')
+const statWave = element('statWave')
+const statCombo = element('statCombo')
+
+const sound = new SoundEngine()
+const showMute = () => mute.setAttribute('aria-pressed', String(save.muted))
+showMute()
+mute.addEventListener('pointerdown', (event) => event.stopPropagation())
+mute.addEventListener('click', () => {
+  sound.unlock()
+  sound.toggleMute()
+  showMute()
+})
 
 let world = new World()
 const view = new View(element('game') as HTMLCanvasElement, world)
@@ -28,9 +51,12 @@ let fingerY = 0
 let deadFor = 0
 
 addEventListener('pointerdown', (event) => {
+  sound.unlock()
   if (world.death && deadFor > tuning.restartDelaySeconds) {
     world = new World()
     deadFor = 0
+    newBest.hidden = true
+    finger = null
   }
   if (finger !== null) return
   finger = event.pointerId
@@ -48,24 +74,39 @@ const lift = (event: PointerEvent) => {
 }
 addEventListener('pointerup', lift)
 addEventListener('pointercancel', lift)
+document.addEventListener('visibilitychange', () => document.hidden && sound.pause())
 
 // Writing text costs a layout even when it is unchanged, so only write changes.
 function show(target: HTMLElement, text: string) {
   if (target.textContent !== text) target.textContent = text
 }
 function showStatus() {
+  const { boss, death, multiplier } = world
   show(score, String(world.score))
   show(coins, String(save.coins))
-  const { boss } = world
+  combo.hidden = multiplier === 1
+  show(combo, `×${multiplier}`)
   bossBar.hidden = !boss
   if (boss && isBoss(boss.kind)) {
     show(bossName, tuning.bosses[boss.kind].name)
     bossHits.style.transform = `scaleX(${boss.hits / boss.fullHits})`
   }
-  message.hidden = world.started && !world.death
+  vignette.style.opacity = world.danger.toFixed(2)
+  sound.setDanger(world.danger)
+
+  message.hidden = world.started && !death
   if (message.hidden) return
-  show(reason, { none: 'Drag to run', enemy: 'You were hit', darkness: 'The dark caught you' }[world.death ?? 'none'])
-  show(prompt, world.death ? 'Tap to run again' : 'Time moves when you do')
+  message.classList.toggle('is-dead', death !== null)
+  title.hidden = death !== null
+  show(reason, { none: 'Drag to run', enemy: 'You were hit', darkness: 'The dark caught you' }[death ?? 'none'])
+  show(prompt, death ? 'Tap to run again' : 'Time moves when you do')
+  prompt.classList.toggle('waiting', death !== null && deadFor <= tuning.restartDelaySeconds)
+  bestChip.hidden = death !== null || save.best === 0
+  show(bestChip, `BEST ${save.best}`)
+  stats.hidden = death === null
+  show(statBest, String(save.best))
+  show(statWave, String(world.waves.wave))
+  show(statCombo, `×${world.bestMultiplier}`)
 }
 
 function announce(title: string, detail: string) {
@@ -73,17 +114,65 @@ function announce(title: string, detail: string) {
   banner.getAnimations().forEach((animation) => animation.cancel())
   banner.animate({ opacity: [0, 1, 1, 0] }, { duration: 1600, easing: 'linear' })
 }
-function handleEvents() {
-  for (const event of world.events) {
-    if (event.type === 'wave') announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
-    if (event.type === 'boss') announce(tuning.bosses[event.boss].name, 'is coming for you')
-    if (event.type === 'weapon') announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
-    if (event.type === 'coin') {
+
+function popUp(at: Point, text: string, color: number) {
+  if (popups.childElementCount > 12) return
+  const { x, y } = view.project(at)
+  const popup = Object.assign(document.createElement('div'), { className: 'popup', textContent: text })
+  popup.style.left = `${x * 100}%`
+  popup.style.top = `${y * 100}%`
+  popup.style.color = `#${color.toString(16).padStart(6, '0')}`
+  popup.addEventListener('animationend', () => popup.remove())
+  popups.append(popup)
+}
+
+function handle(event: GameEvent) {
+  const { player } = world
+  switch (event.type) {
+    case 'shoot':
+      if (event.bullet === 'gun') view.kick()
+      break
+    case 'kill':
+      if (event.points > 1) popUp(event, `+${event.points}`, enemyColor[event.kind])
+      view.addShake(isBoss(event.kind) ? 0.9 : 0.12)
+      if (isBoss(event.kind)) view.ring(event, enemyColor[event.kind], 4)
+      break
+    case 'wave':
+      announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')
+      break
+    case 'boss':
+      announce(tuning.bosses[event.boss].name, 'is coming for you')
+      break
+    case 'coin':
       save.coins++
       store()
-    }
+      break
+    case 'weapon':
+      announce(tuning.weapons[event.weapon].name, `Level ${world.arsenal.levels[event.weapon]}`)
+      view.ring(player, palette.weapon, 1.6)
+      break
+    case 'shield':
+      announce('Shield', 'Takes one hit')
+      view.ring(player, palette.player, 1.6)
+      break
+    case 'shieldBreak':
+      announce('Shield broken', '')
+      view.addShake(0.7)
+      view.ring(player, palette.player, tuning.crates.shieldBlast)
+      break
+    case 'bomb':
+      view.addShake(1)
+      view.ring(player, palette.ink, tuning.crates.bombBlast)
+      break
+    case 'death':
+      view.addShake(0.8)
+      view.ring(player, event.cause === 'darkness' ? palette.darkness : palette.player, 2.8)
+      if (world.score > save.best) {
+        save.best = world.score
+        store()
+        newBest.hidden = false
+      }
   }
-  world.events.length = 0
 }
 
 let previous = performance.now()
@@ -93,9 +182,11 @@ function frame(now: number) {
   if (seconds > 0) {
     world.update(seconds)
     if (world.death) deadFor += seconds
-    view.render(world, now / 1000)
+    world.events.forEach(handle)
+    sound.play(world.events, world.multiplier)
+    world.events.length = 0
+    view.render(world, now / 1000, seconds)
     showStatus()
-    handleEvents()
   }
   requestAnimationFrame(frame)
 }

@@ -10,14 +10,15 @@ import { tuning } from './tuning.ts'
 // Colour tells you behaviour. Coral comes straight, magenta hunts you, blue shoots, green weaves,
 // gold drops coins, violet drops a weapon.
 export const palette = {
-  floor: 0xe8e4db,
-  mark: 0xcbc5b8,
+  light: 0xfffdf6,
   line: 0x14808a,
   player: 0x14808a,
   playerTrim: 0x7cc4c0,
   key: 0x5b6670,
   ink: 0x23303a,
   darkness: 0x15121f,
+  darknessBack: 0x3a3150,
+  ember: 0x7a5fa8,
   straight: 0xf0603f,
   hunts: 0xc2268a,
   shoots: 0x3b62c4,
@@ -133,7 +134,7 @@ export function enemyModel(kind: EnemyKind): BufferGeometry {
 function bossModel(kind: BossKind, width: number, length: number) {
   const color = palette.hunts
   const eyes = (y: number, z: number) =>
-    [-0.22, 0.22].map((x) => part(box(width * 0.16, 0.12, 0.06), palette.floor, x * width, y, z))
+    [-0.22, 0.22].map((x) => part(box(width * 0.16, 0.12, 0.06), palette.light, x * width, y, z))
   switch (kind) {
     case 'hauler':
       return mergeGeometries([
@@ -196,12 +197,27 @@ export const obstacleModels = {
   wall: part(box(1, 0.5, 1), palette.obstacle, 0, 0.25, 0),
 }
 
+export const pickupColor = {
+  coin: palette.coins,
+  weapon: palette.weapon,
+  shield: palette.player,
+  bomb: palette.ink,
+}
+
 export const pickupModels = {
   coin: part(coin().rotateX(Math.PI / 2), palette.coins, 0, 0.2, 0),
   weapon: mergeGeometries([
     part(box(0.32, 0.26, 0.32), palette.weapon, 0, 0.2, 0),
     part(box(0.1, 0.28, 0.34), palette.playerTrim, 0, 0.2, 0),
     part(box(0.34, 0.28, 0.1), palette.playerTrim, 0, 0.2, 0),
+  ]),
+  shield: mergeGeometries([
+    part(new TorusGeometry(0.17, 0.045, 4, 10), palette.player, 0, 0.24, 0),
+    part(new OctahedronGeometry(0.1), palette.playerTrim, 0, 0.24, 0),
+  ]),
+  bomb: mergeGeometries([
+    part(new IcosahedronGeometry(0.18), palette.ink, 0, 0.22, 0),
+    part(box(0.06, 0.12, 0.06), palette.coins, 0, 0.42, 0),
   ]),
 }
 
