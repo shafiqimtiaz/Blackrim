@@ -1,0 +1,26 @@
+{
+  "name": "time-sprint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "test": "node --test src/*.test.ts",
+    "build": "tsc && vite build",
+    "apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

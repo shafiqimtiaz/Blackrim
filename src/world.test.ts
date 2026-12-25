@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { tuning } from './tuning.ts'
+import { overlaps, World } from './world.ts'
+
+const FRAME = 1 / 60
+
+function run(world: World, seconds: number, speed = { x: 0, z: 0 }, frame = FRAME) {
+  for (let i = 0; i < Math.round(seconds / frame); i++) {
+    if (speed.x || speed.z) world.drag(speed.x * frame, speed.z * frame)
+    world.update(frame)
+  }
+}
+
+function withoutPacks() {
+  const world = new World(() => 0.5)
+  world['nextPackZ'] = -Infinity
+  return world
+}
+
+function addEnemy(world: World, x: number, z: number, speedX = 0) {
+  Object.assign(world.enemies.spawn(), { x, z, speedX })
+}
+
+test('nothing runs before the first drag', () => {
+  const world = new World()
+  run(world, 5)
+  assert.equal(world.darknessZ, tuning.darkness.startBehind)
+  assert.equal(world.travel, 0)
+})
+
+test('bullets and enemies move in proportion to player travel, at any finger speed', () => {
+  for (const speed of [0.7, 1.6, 5]) {
+    const world = withoutPacks()
+    addEnemy(world, 3, -5, 0.9)
+    world.drag(0, -0.001)
+    world.update(FRAME)
+    const before = { travel: world.travel, bullet: world.bullets.items[0].z }
+    run(world, 0.7 / speed, { x: 0, z: -speed })
+    const travel = world.travel - before.travel
+    assert.ok(travel > 0.3)
+    assert.ok(Math.abs((before.bullet - world.bullets.items[0].z) / travel - tuning.bullet.speedX) < 1e-6)
+    assert.ok(Math.abs((world.enemies.items[0].z + 5) / world.travel - 0.9) < 1e-6)
+  }
+})
+
+test('the world freezes within 0.25 s of the finger stopping, debris included', () => {
+  const world = withoutPacks()
+  addEnemy(world, 0, -1.5)
+  run(world, 0.3, { x: 0, z: -4 })
+  assert.equal(world.score, 1)
+  const before = world.travel
+  run(world, 0.25)
+  const settled = world.travel
+  assert.ok(settled - before < 0.3)
+  const debris = structuredClone(world.debris.items.slice(0, world.debris.count))
+  assert.ok(debris.length >= tuning.debris.enemyMinPieces)
+  run(world, 1)
+  assert.ok(world.travel - settled < 0.005)
+  world.debris.items.slice(0, world.debris.count).forEach((piece, i) => {
+    assert.ok(Math.abs(piece.x - debris[i].x) < 0.01 && Math.abs(piece.z - debris[i].z) < 0.01)
+  })
+})
+
+test('the player covers the whole drag, and never exceeds the top speed', () => {
+  const slow = withoutPacks()
+  run(slow, 1, { x: 0.6, z: -0.8 })
+  run(slow, 0.5)
+  assert.ok(Math.abs(slow.player.x - 0.6) < 1e-6 && Math.abs(slow.player.z + 0.8) < 1e-6)
+  const fast = withoutPacks()
+  run(fast, 1, { x: 0, z: -100 })
+  assert.ok(fast.travel <= tuning.player.maxSpeed + 1e-6)
+})
+
+test('the darkness creeps in real time while the world is frozen, and kills', () => {
+  const world = withoutPacks()
+  world.drag(0, 0)
+  run(world, 1)
+  assert.equal(world.travel, 0)
+  const { startBehind, creepSpeed } = tuning.darkness
+  assert.ok(Math.abs(world.darknessZ - (startBehind - creepSpeed)) < 1e-6)
+  run(world, (startBehind - creepSpeed) / creepSpeed)
+  assert.equal(world.death, 'darkness')
+})
+
+test('the darkness speeds up with the player and stays within reach', () => {
+  const world = withoutPacks()
+  run(world, 0.5, { x: 2, z: 0 })
+  const before = world.darknessZ
+  run(world, 1, { x: 2, z: 0 })
+  assert.ok(Math.abs(before - world.darknessZ - tuning.darkness.chaseSpeed) < 1e-6)
+  run(world, 5, { x: 0, z: -5 })
+  assert.ok(world.darknessZ - world.player.z <= tuning.darkness.maxBehind)
+})
+
+test('overlap counts only when both axes overlap, and edges that touch do not', () => {
+  const size = { width: 2, length: 4 }
+  const at = { x: 0, z: 0 }
+  assert.ok(overlaps(at, size, { x: 1.9, z: 3.9 }, size))
+  assert.ok(!overlaps(at, size, { x: 2, z: 0 }, size))
+  assert.ok(!overlaps(at, size, { x: 0, z: 4 }, size))
+  assert.ok(!overlaps(at, size, { x: 1.9, z: 4.1 }, size))
+})
+
+test('one bullet kills one enemy', () => {
+  const world = withoutPacks()
+  addEnemy(world, 0, -1)
+  addEnemy(world, 0, -1)
+  while (world.score === 0) run(world, FRAME, { x: 0, z: -1 })
+  assert.equal(world.score, 1)
+  assert.equal(world.enemies.count, 1)
+})
+
+test('bullets do not pass through enemies at top speed and a low frame rate', () => {
+  const world = withoutPacks()
+  for (let i = 0; i < 10; i++) addEnemy(world, 0, -4 - i * 3, tuning.pack.maxSpeedX)
+  run(world, 4, { x: 0, z: -100 }, tuning.maxFrameSeconds)
+  assert.equal(world.score, 10)
+  assert.equal(world.death, null)
+})
+
+test('one touch from an enemy ends the run and freezes everything but debris', () => {
+  const world = withoutPacks()
+  addEnemy(world, 0.6, 0)
+  run(world, 1, { x: 1, z: 0 })
+  assert.equal(world.death, 'enemy')
+  const { travel, darknessZ } = world
+  assert.ok(world.debris.count > 0)
+  run(world, 3, { x: 1, z: 0 })
+  assert.equal(world.travel, travel)
+  assert.equal(world.darknessZ, darknessZ)
+  assert.equal(world.debris.count, 0)
+})
+
+test('a pack of 3 to 6 arrives for each stretch of forward progress', () => {
+  for (const roll of [0, 0.5, 0.999]) {
+    const world = new World(() => roll)
+    world.drag(0, -0.01)
+    world.update(FRAME)
+    assert.ok(world.enemies.count >= tuning.pack.minCount && world.enemies.count <= tuning.pack.maxCount)
+  }
+})
