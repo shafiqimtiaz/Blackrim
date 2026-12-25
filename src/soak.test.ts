@@ -196,7 +196,8 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
     ...comboKinds.filter((kind) => !coverage.combos.has(kind)),
-    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'heat', 'bait', 'lasso', 'gate', 'prize', 'burst'].filter((event) => !coverage.events.has(event)),
+    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'heat', 'bait', 'lasso', 'gate', 'prize', 'burst', 'evolve']
+      .filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
     // What a run that never loses and never turns back still meets.
     ...['halo', 'seeker', 'corsair', 'mortar', 'graviton', 'pulsar'].filter((kind) => !coverage.dares.has(kind)),

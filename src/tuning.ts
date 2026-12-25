@@ -196,8 +196,8 @@ export const tuning = {
     leaveSideways: 6,
     lostBeyond: 10, // a rock thrown this far off is not coming back
     pairsFromWave: 8, // by feel: from here every spawn brings two packs
-    toughFromWave: 3, // by feel: from here all but bosses and what brings you things gain hits
-    toughStep: 0.25, // by feel: share of its hits gained per wave
+    toughFromWave: 2, // by feel: from here all but bosses and what brings you things gain hits
+    toughStep: 0.35, // by feel: share of its hits gained per wave
     toughMost: 4, // by feel: and no more than this, since what a ship can carry has a limit too
     fasterStep: 0.025, // by feel: share of its speed every enemy gains per wave
   },
@@ -258,7 +258,7 @@ export const tuning = {
     metronome: { name: 'The Metronome', width: 1.4, length: 1.3, points: 100, speedX: 0.8, turn: 0.9, world: 'rim' },
   } satisfies Record<string, { name: string; width: number; length: number; points: number; speedX: number; turn: number; world: WorldKind }>,
   boss: {
-    hits: [30, 46, 62, 84, 96, 115], // by feel: of the first to the sixth a run meets
+    hits: [40, 62, 84, 113, 130, 155], // by feel: of the first to the sixth a run meets
     arrivesAfterTravel: 4, // about 4 s after its banner at normal pace
     returnsBeyond: 6.5, // by feel: one you outrun circles round and comes from the top again
     thawTravel: 4, // by feel: ice can't hold a boss again until this long after it thaws
@@ -377,9 +377,17 @@ export const tuning = {
   // Time powers, all by feel. The reasons are in docs/plan.md.
   // Kills and near misses in a row burn the ship hotter: a level at each of `at`, and with each its own gun fires faster by
   // `faster`. After every `lasts` cells flown without one it falls back a level. All by feel.
-  heat: { at: [5, 12, 24], lasts: 3.5, faster: 0.12, names: ['Warm', 'Red hot', 'White hot'] },
+  heat: { at: [5, 12, 24], lasts: 3.5, faster: 0.08, names: ['Warm', 'Red hot', 'White hot'] },
   close: { gap: 0.2, charge: 0.25, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
+  // The ship grows for the run. All by feel. `at` is what each level takes: near misses for blades, and for guns forward
+  // cells flown while the hole is near enough to pay `near` times. A near miss cuts `cut` hits from what was missed, and
+  // the ship's own shots hit `harder` per gun level. A new part grows out over `ease` cells of travel.
+  evolve: {
+    blades: { at: [4, 10], cut: [1, 3], names: ['Blades', 'Longer blades'] },
+    guns: { at: [6, 16], near: 2, harder: 0.2, names: ['Heavy guns', 'Heavier guns'] },
+    ease: 0.33,
+  },
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long
   revive: { price: 10, safeSeconds: 3, clears: 2.4 },
   hard: { atBest: 10_000, speed: 1.2, hits: 1.5, startWave: 4, coins: 2 },

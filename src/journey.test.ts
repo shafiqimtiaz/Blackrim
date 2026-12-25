@@ -112,7 +112,7 @@ test('bosses take their hits from their place in the run, whoever they are', () 
     world.borders = Array(i).fill(100)
     return world.addEnemy('metronome', 0, -3, 0).hits
   })
-  assert.deepEqual(hits, [30, 46, 62, 84, 96, 115])
+  assert.deepEqual(hits, [40, 62, 84, 113, 130, 155])
 })
 
 test('a first run starts in the drift, later ones anywhere open but where the last one did', () => {

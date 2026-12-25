@@ -201,6 +201,8 @@ test('big catch: a loop pays double, and a big one throws up coins', () => {
     run(world, 0.1)
     // Too hungry to burst, which would bring coins of its own.
     world.eaten = -big
+    // And no blades to cut one out of it.
+    world.misses = -big
     const { x, z } = world.player
     const turn = (i: number) => (i / 90) * Math.PI * 2
     for (let i = 1; i <= 100 && !world.events.some(({ type }) => type === 'lasso'); i++) {

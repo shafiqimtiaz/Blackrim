@@ -436,6 +436,7 @@ export class SoundEngine {
       case 'captain':
         return this.sound('horn', 0.12)
       case 'twist':
+      case 'evolve':
         return this.sound('weapon', 0.4)
       case 'region':
         return

@@ -10,6 +10,7 @@ import { type CharacterKind } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
 import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
+import { bladesModel, gunModels } from './models/evolution.ts'
 import { captainModel, crownModel, gateModel, guardModel, helperModel, padModels, pickupModels, powerModel, type StandingPad, stands, wayModel } from './models/items.ts'
 import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
@@ -91,6 +92,8 @@ const mapValues = <K extends string, V, R>(from: Record<K, V>, make: (value: V) 
 
 const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value))
 
+/** The casts of what a ship grows. */
+type Grown = 'blades' | 'guns' | 'heavyGuns'
 /** How an enemy was last seen, to tell how hard it is turning. */
 type Posture = { yaw: number; age: number; bank: number }
 
@@ -135,7 +138,7 @@ export class Actors {
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'crown' | 'power' | 'pup' | 'moon' | 'way' | 'gate', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'crown' | 'power' | 'pup' | 'moon' | 'way' | 'gate' | Grown, Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
@@ -156,6 +159,9 @@ export class Actors {
   /** The level of heat its engines show. */
   private glow = 0
   private flash = 0
+  /** How far the grown parts are out, which trails their level. */
+  private blades = 0
+  private guns = 0
 
   constructor(scene: Scene, glows: Glows, world: World) {
     this.scene = scene
@@ -178,6 +184,9 @@ export class Actors {
       moon: new Cast(scene, glows, rockModels.asteroid(), 1),
       way: new Cast(scene, glows, wayModel(), 2),
       gate: new Cast(scene, glows, gateModel(), 1),
+      blades: new Cast(scene, glows, bladesModel(), 1),
+      guns: new Cast(scene, glows, gunModels[0](), 1),
+      heavyGuns: new Cast(scene, glows, gunModels[1](), 1),
     }
     this.glows = glows
     this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
@@ -271,7 +280,8 @@ export class Actors {
     return this.dummy
   }
 
-  private placePlayer({ player, velocity, character, stride, shave, aim, size, twists, heatLevel }: World, step: number) {
+  private placePlayer(world: World, step: number) {
+    const { player, velocity, character, stride, shave, aim, size, twists, heatLevel } = world
     // It settles with travel, not time, so a stopped ship hangs in the middle of its turn.
     const settling = stride ? Math.min(1, step * 4) : 1
     this.pace += (Math.hypot(velocity.x, velocity.z) - this.pace) * settling
@@ -288,10 +298,29 @@ export class Actors {
     // It lights up from below, and its tail turns white.
     this.glows.add(player.x, FLIGHT - 0.1, player.z + size.length * 0.2, size.length * 2.4, palette.flame, this.glow * 0.3)
     this.glows.add(player.x, FLIGHT, player.z + size.length * 0.55, size.length * 0.7, palette.white, this.glow * 0.5)
+    this.placeGrown(world, step)
     // Over the tail, clear of the nose and of what it fires.
     for (let i = 0; i < twists.size; i++) {
       this.rest.power.add(this.stand({ x: player.x, z: player.z + size.length * (0.2 + i * 0.3) }, 0.2), plain, stride, 1, 0.5)
     }
+  }
+
+  /** Blades and barrels, on the dummy as the ship left it, so they turn and tilt with it. */
+  private placeGrown({ character, shave, blades, guns, stride }: World, step: number) {
+    const { ease } = tuning.evolve
+    this.blades = Math.min(blades, this.blades + step / ease)
+    this.guns = Math.min(guns, this.guns + step / ease)
+    const { width, length } = tuning.characters[character]
+    const grow = (cast: Cast, across: number, along: number) => {
+      if (!along) return
+      this.dummy.scale.set(width * across, 1, length * along).multiplyScalar(shave)
+      cast.add(this.dummy, plain, stride)
+    }
+    // The second level draws the blades further out, and slides a thicker barrel over the first.
+    const reach = Math.min(1, this.blades) + Math.max(0, this.blades - 1) * 0.4
+    grow(this.rest.blades, reach, reach)
+    grow(this.rest.guns, 1, Math.min(1, this.guns))
+    grow(this.rest.heavyGuns, 1, Math.max(0, this.guns - 1))
   }
 
   private placeEcho(at: Point, character: CharacterKind, stride: number, aim: number) {
