@@ -154,7 +154,7 @@ function nutcracker(world: World, boss: Enemy, travel: number) {
     for (let i = 0; i < world.enemies.count; i++) if (world.enemies.items[i].kind === 'chatterer') here++
     for (let i = here; i < teeth; i++) {
       const side = i % 2 ? 1 : -1
-      world.addEnemy('chatterer', boss.x + side * (0.8 + i * 0.1), boss.z - 0.3, tuning.enemies.chatterer.speed[0])
+      world.addEnemy('chatterer', boss.x + side * (0.8 + i * 0.1), boss.z - 0.3, tuning.enemies.chatterer.speed[0]).slot = i
     }
     boss.slot++
     catchBreath(world, boss, rest)
