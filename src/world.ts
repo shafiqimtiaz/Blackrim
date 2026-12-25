@@ -1,4 +1,6 @@
-import { Arsenal, type Bullet, type BulletKind, moveBullet, type WeaponKind, weaponKinds } from './arsenal.ts'
+import {
+  Arsenal, type Bullet, type BulletKind, bulletSize, moveBullet, ricochet, type WeaponKind, weaponKinds,
+} from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
@@ -67,7 +69,7 @@ function gapBetween(a: Point, aSize: Size, b: Point, bSize: Size) {
 export class World {
   player: Point = { x: 0, z: 0 }
   arsenal = new Arsenal()
-  bullets = new Pool<Bullet>(600, () => ({ kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, struck: [] }))
+  bullets = new Pool<Bullet>(600, () => ({ kind: 'gun', x: 0, z: 0, dx: 0, dz: -1, life: 0, side: 0, struck: [] }))
   pickups = new Pool<Pickup>(64, () => ({ kind: 'coin', x: 0, z: 0 }))
   enemies = new Pool<Enemy>(128, () => ({
     kind: 'soldier', x: 0, z: 0, dx: 0, dz: 1, speedX: 0, hits: 0, fullHits: 0, age: 0, untilShot: 0, tint: 0,
@@ -193,8 +195,10 @@ export class World {
   /** Angle 0 is up the screen, positive is right. */
   launch(kind: BulletKind, x: number, z: number, angle: number) {
     const bullet = this.bullets.spawn()
-    Object.assign(bullet, { kind, x, z, dx: Math.sin(angle), dz: -Math.cos(angle), life: tuning.bullets[kind].life })
+    const { life } = tuning.bullets[kind]
+    Object.assign(bullet, { kind, x, z, dx: Math.sin(angle), dz: -Math.cos(angle), life, side: 0 })
     bullet.struck.length = 0
+    return bullet
   }
 
   /** Spends a full clock: for a few cells the player moves and fires while everything else stands still. */
@@ -382,20 +386,27 @@ export class World {
   private landBullets() {
     this.bullets.filter((bullet) => {
       const stats = tuning.bullets[bullet.kind]
-      const target =
-        this.enemies.find(
-          (enemy) =>
-            overlaps(bullet, stats, enemy, enemyStats[enemy.kind]) &&
-            !(stats.pierce && bullet.struck.includes(enemy)),
-        ) ?? this.obstacleAt(bullet, stats)
-      if (!target) return true
-      this.events.push({ type: 'spark', x: bullet.x, z: bullet.z, from: bullet.kind })
-      if ('frozen' in target && stats.freeze) this.freeze(target, stats.freeze)
-      if (stats.splash) this.explode(bullet, stats.splash, stats.damage, stats.push)
-      else this.damage(target, stats.damage * shotShare(target, bullet), { x: bullet.dx * stats.push, z: bullet.dz * stats.push })
-      if (!stats.pierce || !('frozen' in target)) return false
-      bullet.struck.push(target)
-      return true
+      if (stats.lob) return true
+      const size = bulletSize(bullet)
+      const damage = stats.damage * (size.length / stats.length)
+      // One that flies on may strike more than one body in the same step.
+      for (;;) {
+        const target =
+          this.enemies.find(
+            (enemy) => overlaps(bullet, size, enemy, enemyStats[enemy.kind]) && !bullet.struck.includes(enemy),
+          ) ?? this.obstacleAt(bullet, size)
+        if (!target) return true
+        this.events.push({ type: 'spark', x: bullet.x, z: bullet.z, from: bullet.kind })
+        if ('frozen' in target && stats.freeze) this.freeze(target, stats.freeze)
+        const push = { x: bullet.dx * stats.push, z: bullet.dz * stats.push }
+        if (stats.splash) this.explode(bullet, stats.splash, damage, stats.push)
+        else this.damage(target, damage * shotShare(target, bullet), push)
+        if (stats.splash || !('frozen' in target)) return false
+        if (stats.bounces) return ricochet(this, bullet, target)
+        const light = !isBoss(target.kind) && tuning.enemies[target.kind].mass < stats.through
+        if (!stats.pierce && !light) return false
+        bullet.struck.push(target)
+      }
     })
   }
 
