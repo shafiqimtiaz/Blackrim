@@ -3,7 +3,7 @@ import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
 import { Lobby } from './lobby.ts'
-import { enemyColor } from './palette.ts'
+import { enemyColor, palette } from './palette.ts'
 import { collectCoin, load, record, rewind, store } from './save.ts'
 import { share } from './share.ts'
 import { tuning } from './tuning.ts'
@@ -49,6 +49,9 @@ addEventListener('pointerdown', (event) => {
   fingerY = event.clientY
 })
 addEventListener('pointermove', (event) => {
+  const down = downs.get(event.pointerId)
+  // A dodge that comes back to where it began is no tap.
+  if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) >= tuning.tap.pixels) downs.delete(event.pointerId)
   if (event.pointerId !== finger) return
   world.drag((event.clientX - fingerX) / view.cellPixels, (event.clientY - fingerY) / view.cellPixels)
   fingerX = event.clientX
@@ -59,9 +62,7 @@ const lift = (event: PointerEvent) => {
   downs.delete(event.pointerId)
   if (event.pointerId === finger) finger = null
   if (!down || event.type === 'pointercancel') return
-  const { seconds, pixels } = tuning.tap
-  const quick = event.timeStamp - down.at <= seconds * 1000
-  if (quick && Math.hypot(event.clientX - down.x, event.clientY - down.y) < pixels) world.stopTime()
+  if (event.timeStamp - down.at <= tuning.tap.seconds * 1000) world.stopTime()
 }
 addEventListener('pointerup', lift)
 addEventListener('pointercancel', lift)
@@ -93,7 +94,7 @@ function handle(event: GameEvent) {
       }
       break
     case 'close':
-      hud.popUp(event, 'Close', '#7cc4c0')
+      hud.popUp(event, 'Close', `#${palette.playerPale.toString(16)}`)
       break
     case 'wave':
       hud.announce(`Wave ${event.wave}`, event.bonus ? `+${event.bonus}` : '')

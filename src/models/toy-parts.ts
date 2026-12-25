@@ -1,87 +1,11 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import type { BufferGeometry } from 'three'
 import { palette } from '../palette.ts'
-import type { Motion, Triple } from '../rig.ts'
-import { part } from '../shape.ts'
+import type { Motion } from '../rig.ts'
+import { chamfered, panel, part, rim, round, type Spot } from '../shape.ts'
 
-// The pressed tin, wheels and wind-up key that the player toys share.
-
-/** A corner of a top-view outline: across and along. */
-export type Spot = [x: number, z: number]
+// The wheels and wind-up key that the player toys share.
 
 const { brass, cream, ink } = palette
-
-/** A flat polygon of corners in space, fanned from its first. */
-const fan = (out: number[], ...[first, ...rest]: Triple[]) => {
-  for (let i = 0; i + 1 < rest.length; i++) out.push(...first, ...rest[i], ...rest[i + 1])
-}
-export const solid = (corners: number[]) =>
-  new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3))
-
-/** The outline turned to go round counter-clockwise seen from above, so its walls face out, and its middle. */
-function arrange(outline: Spot[]) {
-  const area = outline.reduce((sum, [x, z], i) => {
-    const [nextX, nextZ] = outline[(i + 1) % outline.length]
-    return sum + x * nextZ - nextX * z
-  }, 0)
-  const ring = area < 0 ? outline : [...outline].reverse()
-  const middle: Spot = [
-    ring.reduce((sum, [x]) => sum + x, 0) / ring.length,
-    ring.reduce((sum, [, z]) => sum + z, 0) / ring.length,
-  ]
-  return { ring, middle }
-}
-
-/**
- * A pressed tin panel: a top-view outline raised from bottom to top, its upper edge chamfered. No underside,
- * because nothing ever looks from there. The outline must be seen whole from its own middle.
- */
-export function panel(outline: Spot[], bottom: number, top: number, chamfer = 0.025): BufferGeometry {
-  const { ring, middle: [midX, midZ] } = arrange(outline)
-  const shoulder = top - Math.min(chamfer, top - bottom)
-  const inset = ([x, z]: Spot): Triple => {
-    const far = Math.hypot(x - midX, z - midZ)
-    const keep = far ? Math.max(0, 1 - chamfer / far) : 0
-    return [midX + (x - midX) * keep, top, midZ + (z - midZ) * keep]
-  }
-  const corners: number[] = []
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length]
-    if (shoulder > bottom) fan(corners, [a[0], bottom, a[1]], [b[0], bottom, b[1]], [b[0], shoulder, b[1]], [a[0], shoulder, a[1]])
-    if (chamfer) fan(corners, [a[0], shoulder, a[1]], [b[0], shoulder, b[1]], inset(b), inset(a))
-    fan(corners, [midX, top, midZ], inset(a), inset(b))
-  })
-  return solid(corners)
-}
-
-/** A flat rim between two outlines of as many corners, with its outer wall: hoops, loops, gunwales. */
-export function rim(outer: Spot[], inner: Spot[], bottom: number, top: number): BufferGeometry {
-  const [out, back] = [arrange(outer).ring, arrange(inner).ring]
-  const corners: number[] = []
-  out.forEach((a, i) => {
-    const j = (i + 1) % out.length
-    const [b, c, d] = [out[j], back[j], back[i]]
-    fan(corners, [a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], [d[0], top, d[1]])
-    fan(corners, [a[0], bottom, a[1]], [b[0], bottom, b[1]], [b[0], top, b[1]], [a[0], top, a[1]])
-  })
-  return solid(corners)
-}
-
-/** An outline of so many sides round a middle. */
-export const round = (radius: number, sides = 8, x = 0, z = 0, long = radius): Spot[] =>
-  Array.from({ length: sides }, (_, i) => {
-    const angle = ((i + 0.5) / sides) * Math.PI * 2
-    return [x + Math.sin(angle) * radius, z + Math.cos(angle) * long]
-  })
-
-/** A rectangle with its corners cut off. */
-export function chamfered(width: number, length: number, x = 0, z = 0, cut = Math.min(width, length) * 0.28): Spot[] {
-  const [w, l] = [width / 2, length / 2]
-  // Without a cut it is a plain four-cornered plate, for details too small to show one.
-  if (!cut) return [[x + w, z + l], [x + w, z - l], [x - w, z - l], [x - w, z + l]]
-  return ([
-    [w - cut, l], [w, l - cut], [w, cut - l], [w - cut, -l], [cut - w, -l], [-w, cut - l], [-w, l - cut], [cut - w, l],
-  ] as Spot[]).map(([across, along]) => [x + across, z + along])
-}
 
 /** A wheel on an axle across the body. A cream mark on the tyre shows it turning. */
 export function wheel(x: number, y: number, z: number, radius: number, width = 0.06): BufferGeometry[] {

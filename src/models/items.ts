@@ -1,9 +1,9 @@
-import { BufferGeometry, Float32BufferAttribute, type Object3D } from 'three'
+import type { BufferGeometry, Object3D } from 'three'
 import { type Bullet, type BulletKind, bulletSize } from '../arsenal.ts'
 import type { Pad } from '../lobby.ts'
 import { behaviourColor, palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, boulder, gem, loft, pair, part, plate, spike } from '../shape.ts'
+import { assemble, boulder, gem, loft, pair, part, plate, post, spike, triangles } from '../shape.ts'
 import { tuning } from '../tuning.ts'
 import type { Pickup } from '../world.ts'
 
@@ -15,13 +15,6 @@ const blue = behaviourColor.shoots
 /** A body along z through [z, width, height, y, x] stations. */
 const rod = (sides: number, stations: [z: number, width: number, height?: number, y?: number, x?: number][]) =>
   loft(sides, stations.map(([z, width, height = width, y = 0, x = 0]) => ({ at: [x, y, z], width, height })))
-
-/** A turned body standing up, through [height, width, depth] levels. */
-const turned = (sides: number, levels: [y: number, width: number, depth?: number][]) =>
-  rod(sides, levels.map(([y, width, depth = width]) => [y, width, depth])).rotateX(-Math.PI / 2)
-
-const faces = (corners: number[]) =>
-  new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3))
 
 /** A flat crescent bulging forward, its front at z = 0. Without `taper` its ends stay as thick as its middle. */
 function crescent(width: number, span: number, thick: number, steps: number, taper = true) {
@@ -36,7 +29,7 @@ function crescent(width: number, span: number, thick: number, steps: number, tap
     const [[a, b], [c, d]] = [edge(i), edge(i + 1)]
     corners.push(...a, ...c, ...b, ...c, ...d, ...b)
   }
-  return faces(corners)
+  return triangles(corners)
 }
 
 /** A toothed wheel with a hole in it, lying flat: its face, and the walls round its rim and hole. */
@@ -57,7 +50,7 @@ function cog(radius: number, hole: number, thick: number, teeth: number) {
     walls.push(...a, ...at(i, r, 0), ...at(i + 1, next, 0), ...a, ...at(i + 1, next, 0), ...b)
     walls.push(...c, ...at(i + 1, hole, 0), ...at(i, hole, 0), ...c, ...d, ...at(i + 1, hole, 0))
   }
-  return [faces(face), faces(walls)]
+  return [triangles(face), triangles(walls)]
 }
 
 /** A brass wind-up cog, gold on its face. */
@@ -67,8 +60,8 @@ const cogCoin = (radius: number) => {
 }
 
 const bombParts = (r: number) => [
-  part(turned(8, [[-r, 0], [-r * 0.7, r * 1.5], [0, r * 2], [r * 0.7, r * 1.5], [r, 0]]), ink),
-  part(turned(6, [[r * 0.82, r * 0.9], [r * 1.22, r * 0.8]]), player),
+  part(post(8, [[-r, 0], [-r * 0.7, r * 1.5], [0, r * 2], [r * 0.7, r * 1.5], [r, 0]]), ink),
+  part(post(6, [[r * 0.82, r * 0.9], [r * 1.22, r * 0.8]]), player),
   part(rod(3, [[0, r * 0.3], [r * 0.7, r * 0.2, r * 0.2, r * 0.3]]).translate(0, r * 1.2, 0), brass),
   part(gem(r * 0.42).translate(0, r * 1.55, r * 0.75), cream),
 ]
@@ -113,15 +106,15 @@ const shapes: Record<BulletKind, (w: number, l: number) => BufferGeometry[]> = {
   ],
   // A wind-up bot: a squat tin shell on stubby feet with a lamp on top.
   mine: (w) => [
-    part(turned(8, [[-w * 0.25, w * 0.8], [0, w], [w * 0.3, w * 0.55]]), ink),
+    part(post(8, [[-w * 0.25, w * 0.8], [0, w], [w * 0.3, w * 0.55]]), ink),
     ...[0, 1, 2, 3].map((i) =>
       part(rod(3, [[w * 0.3, w * 0.28], [w * 0.75, w * 0.16]]).rotateY((i + 0.5) * (Math.PI / 2)), brass)),
     part(gem(w * 0.25).translate(0, w * 0.42, 0), cream),
   ],
   // A spinning disc with a peg, seen as rings.
   disc: (w) => [
-    part(turned(6, [[-w * 0.2, 0], [0, w * 1.15], [w * 0.16, w * 0.9]]), player),
-    part(turned(6, [[w * 0.16, w * 0.62], [w * 0.28, w * 0.45]]), cream),
+    part(post(6, [[-w * 0.2, 0], [0, w * 1.15], [w * 0.16, w * 0.9]]), player),
+    part(post(6, [[w * 0.16, w * 0.62], [w * 0.28, w * 0.45]]), cream),
     part(gem(w * 0.2).translate(0, w * 0.34, 0), ink),
   ],
   // The ring of a bell: two even ripples, one inside the other.
@@ -156,8 +149,8 @@ const shapes: Record<BulletKind, (w: number, l: number) => BufferGeometry[]> = {
   // The yo-yo at the end of its string. It starts at the hand, so it can be drawn out and back.
   string: (w, l) => [
     part(rod(3, [[0, w * 0.22], [l - w * 1.4, w * 0.22]]), ink),
-    part(turned(8, [[-w * 0.3, w], [0, w * 1.7], [w * 0.3, w]]).translate(0, 0, l - w * 0.85), player),
-    part(turned(6, [[w * 0.3, w * 0.8], [w * 0.5, w * 0.3]]).translate(0, 0, l - w * 0.85), cream),
+    part(post(8, [[-w * 0.3, w], [0, w * 1.7], [w * 0.3, w]]).translate(0, 0, l - w * 0.85), player),
+    part(post(6, [[w * 0.3, w * 0.8], [w * 0.5, w * 0.3]]).translate(0, 0, l - w * 0.85), cream),
   ],
   cannonball: (w, l) => [
     part(boulder(w * 0.5).translate(0, 0, l * 0.1), ink),
@@ -215,9 +208,9 @@ export function poseBullet(dummy: Object3D, bullet: Bullet) {
 
 /** A wrapped parcel with cut corners, a ribbon both ways and a bow. */
 const parcel = assemble([
-  part(turned(8, [[0, 0.24], [0.04, 0.34], [0.18, 0.34], [0.22, 0.26]]), violet),
-  part(turned(4, [[0.2, 0.34, 0.08], [0.245, 0.3, 0.07]]), cream),
-  part(turned(4, [[0.2, 0.08, 0.34], [0.245, 0.07, 0.3]]), cream),
+  part(post(8, [[0, 0.24], [0.04, 0.34], [0.18, 0.34], [0.22, 0.26]]), violet),
+  part(post(4, [[0.2, 0.34, 0.08], [0.245, 0.3, 0.07]]), cream),
+  part(post(4, [[0.2, 0.08, 0.34], [0.245, 0.07, 0.3]]), cream),
   ...pair((side) =>
     part(plate([[0, 0], [side * 0.13, 0.08], [side * 0.15, -0.02], [side * 0.07, -0.06]], 0.05).translate(0, 0.28, 0),
       cream)),
@@ -238,9 +231,9 @@ export const pickupModels: Record<Pickup['kind'], BufferGeometry> = {
   weapon: parcel.clone().rotateX(0.25).translate(0, 0.06, 0),
   // A tin lid.
   shield: assemble([
-    part(turned(10, [[0, 0.4], [0.035, 0.4], [0.045, 0.32]]), cream),
-    part(turned(10, [[0.045, 0.32], [0.1, 0.24], [0.12, 0.08]]), player),
-    part(turned(6, [[0.11, 0.07], [0.15, 0.11], [0.18, 0.05]]), brass),
+    part(post(10, [[0, 0.4], [0.035, 0.4], [0.045, 0.32]]), cream),
+    part(post(10, [[0.045, 0.32], [0.1, 0.24], [0.12, 0.08]]), player),
+    part(post(6, [[0.11, 0.07], [0.15, 0.11], [0.18, 0.05]]), brass),
     ...[0, 1, 2, 3, 4].map((i) =>
       part(gem(0.022).translate(Math.sin(i * 1.2566) * 0.17, 0.06, Math.cos(i * 1.2566) * 0.17), ink)),
   ]).rotateX(0.45).translate(0, 0.16, 0),
@@ -257,16 +250,16 @@ function toyBox() {
     part(across([[-0.25, 0.28, 0.18, 0.13], [-0.22, 0.34, 0.24, 0.13], [0.22, 0.34, 0.24, 0.13],
       [0.25, 0.28, 0.18, 0.13]]), player),
     // The dark inside, and something bright waiting in it.
-    part(turned(4, [[0.245, 0.56, 0.34], [0.256, 0.54, 0.32]]), ink),
+    part(post(4, [[0.245, 0.56, 0.34], [0.256, 0.54, 0.32]]), ink),
     part(gem(0.08).translate(-0.1, 0.29, 0.03), gold),
     part(boulder(0.065).translate(0.09, 0.3, 0.05), cream),
     part(rod(5, [[0, 0.07], [0.14, 0]]).rotateX(-1.2).translate(0.02, 0.27, -0.04), violet),
-    ...pair((s) => part(turned(4, [[0.01, 0.06, 0.36], [0.25, 0.06, 0.36]]).translate(s * 0.17, 0, 0), brass)),
+    ...pair((s) => part(post(4, [[0.01, 0.06, 0.36], [0.25, 0.06, 0.36]]).translate(s * 0.17, 0, 0), brass)),
     part(gem(0.05).translate(0, 0.17, 0.18), brass),
     part(open(across([[-0.25, 0.26, 0.08, 0.02], [-0.22, 0.34, 0.13, 0.04], [0.22, 0.34, 0.13, 0.04],
       [0.25, 0.26, 0.08, 0.02]])), playerPale, hinge),
     ...pair((s) =>
-      part(open(turned(4, [[0.02, 0.06, 0.35], [0.115, 0.05, 0.26]]).translate(s * 0.17, 0, 0)), brass, hinge)),
+      part(open(post(4, [[0.02, 0.06, 0.35], [0.115, 0.05, 0.26]]).translate(s * 0.17, 0, 0)), brass, hinge)),
   ])
 }
 
@@ -274,7 +267,7 @@ function toyBox() {
 export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', BufferGeometry> = {
   // A turned wooden stand with the parcel on it.
   weapon: assemble([
-    part(turned(8, [[0, 0.42], [0.04, 0.42], [0.07, 0.24], [0.11, 0.3]]), bone),
+    part(post(8, [[0, 0.42], [0.04, 0.42], [0.07, 0.24], [0.11, 0.3]]), bone),
     parcel.clone().scale(0.85, 0.85, 0.85).translate(0, 0.11, 0),
   ]),
   // A stack of cogs.
@@ -312,10 +305,10 @@ export const helperModel = (() => {
   const rotor = plate([[-r * 1.5, r * 0.16], [r * 1.5, -r * 0.16], [r * 1.5, r * 0.16], [-r * 1.5, -r * 0.16]], 0.012,
     [0, 0])
   return assemble([
-    part(turned(8, [[-r * 0.45, r * 0.7], [0, r * 1.7], [r * 0.35, r * 1.2]]), player),
-    part(turned(8, [[r * 0.35, r], [r * 0.75, r * 0.55]]), playerPale),
+    part(post(8, [[-r * 0.45, r * 0.7], [0, r * 1.7], [r * 0.35, r * 1.2]]), player),
+    part(post(8, [[r * 0.35, r], [r * 0.75, r * 0.55]]), playerPale),
     part(gem(r * 0.22).translate(0, r * 0.25, r * 0.85), cream),
-    part(turned(3, [[r * 0.7, r * 0.3], [r * 1.2, r * 0.3]]), brass),
+    part(post(3, [[r * 0.7, r * 0.3], [r * 1.2, r * 0.3]]), brass),
     part(rotor.translate(0, r * 1.22, 0), ink, { turn: [0, 3, 0], rate: 2 }),
     ...pair((s) =>
       part(plate([[0, -r], [s * r * 0.55, -r * 1.25], [s * r * 0.55, -r * 1.65], [0, -r * 1.45]], r * 0.2), brass)),
@@ -326,8 +319,8 @@ export const helperModel = (() => {
 export const shotModel = (() => {
   const r = tuning.shot.width
   return assemble([
-    part(turned(8, [[-r * 0.2, r * 1.6], [0, r * 1.6]]), blue),
-    part(turned(6, [[0, r * 1.15], [r * 0.5, r * 0.85], [r * 0.75, 0]]), cream),
+    part(post(8, [[-r * 0.2, r * 1.6], [0, r * 1.6]]), blue),
+    part(post(6, [[0, r * 1.15], [r * 0.5, r * 0.85], [r * 0.75, 0]]), cream),
     part(crescent(r * 2.4, Math.PI * 2, r * 0.22, 10, false).translate(0, 0, r * 1.2), blue),
   ])
 })()

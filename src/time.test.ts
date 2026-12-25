@@ -84,7 +84,7 @@ test('an hourglass brings back the past self, which fires along and then fades',
   assert.equal(world.echo, null)
 })
 
-test('a revive waits for the player, then gives 3 seconds of safety', () => {
+test('a revive waits for the player, then gives 3 seconds of safety on the move', () => {
   const world = emptyWorld()
   world.arsenal.update = () => {}
   world.addEnemy('soldier', 0, -0.6, 1)
@@ -97,6 +97,7 @@ test('a revive waits for the player, then gives 3 seconds of safety', () => {
   assert.equal(world.darknessZ, darknessZ)
   world.addEnemy('steamroller', world.player.x, world.player.z, 0)
   world.drag(0.0001, 0)
+  run(world, 5)
   run(world, tuning.revive.safeSeconds - 0.1, 0.01)
   assert.equal(world.death, null)
   run(world, 0.3, 0.01)

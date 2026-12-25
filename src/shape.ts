@@ -9,7 +9,7 @@ import type { Motion, Triple } from './rig.ts'
 /** One cross-section of a body: where its middle is, and how wide and tall it is there. */
 export type Ring = { at: Triple; width: number; height: number }
 
-const triangles = (corners: number[]) =>
+export const triangles = (corners: number[]) =>
   new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3))
 
 /**
@@ -40,7 +40,7 @@ export function loft(sides: number, rings: Ring[]): BufferGeometry {
 }
 
 /** Turns a shape inside out, for one mirrored with a negative scale. */
-export function flip(geometry: BufferGeometry): BufferGeometry {
+function flip(geometry: BufferGeometry): BufferGeometry {
   const at = geometry.getAttribute('position')
   for (let i = 0; i < at.count; i += 3) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)]
@@ -50,27 +50,100 @@ export function flip(geometry: BufferGeometry): BufferGeometry {
   return geometry
 }
 
-/**
- * A flat plate with a raised middle, lying on the floor plane: wings, fins, ears, shells, leaves.
- * The outline goes round once in either direction, and `peak` is the raised point.
- */
-export function plate(outline: [x: number, z: number][], thickness: number, peak?: [x: number, z: number]) {
-  const middle = peak ?? [
-    outline.reduce((sum, [x]) => sum + x, 0) / outline.length,
-    outline.reduce((sum, [, z]) => sum + z, 0) / outline.length,
-  ]
+/** A corner of a top-view outline: across and along. */
+export type Spot = [x: number, z: number]
+
+/** The outline turned to go round counter-clockwise seen from above, so its walls face out, and its middle. */
+function arrange(outline: Spot[]) {
   const area = outline.reduce((sum, [x, z], i) => {
     const [nextX, nextZ] = outline[(i + 1) % outline.length]
     return sum + x * nextZ - nextX * z
   }, 0)
-  const ordered = area < 0 ? outline : [...outline].reverse()
+  const ring = area < 0 ? outline : [...outline].reverse()
+  const middle: Spot = [
+    ring.reduce((sum, [x]) => sum + x, 0) / ring.length,
+    ring.reduce((sum, [, z]) => sum + z, 0) / ring.length,
+  ]
+  return { ring, middle }
+}
+
+/**
+ * A flat plate with a raised middle, lying on the floor plane: wings, fins, ears, shells, leaves.
+ * The outline goes round once in either direction, and `peak` is the raised point.
+ */
+export function plate(outline: Spot[], thickness: number, peak?: Spot) {
+  const { ring, middle } = arrange(outline)
+  const [midX, midZ] = peak ?? middle
   const corners: number[] = []
-  ordered.forEach(([x, z], i) => {
-    const [nextX, nextZ] = ordered[(i + 1) % ordered.length]
-    corners.push(middle[0], thickness / 2, middle[1], x, 0, z, nextX, 0, nextZ)
-    corners.push(middle[0], -thickness / 2, middle[1], nextX, 0, nextZ, x, 0, z)
+  ring.forEach(([x, z], i) => {
+    const [nextX, nextZ] = ring[(i + 1) % ring.length]
+    corners.push(midX, thickness / 2, midZ, x, 0, z, nextX, 0, nextZ)
+    corners.push(midX, -thickness / 2, midZ, nextX, 0, nextZ, x, 0, z)
   })
   return triangles(corners)
+}
+
+/** A turned post: rings of [height, width, depth] stacked over a spot on the floor. */
+export const post = (sides: number, rings: [y: number, width: number, depth?: number][], x = 0, z = 0) =>
+  loft(sides, rings.map(([y, width, depth = width]) => ({ at: [0, 0, y], width, height: depth })))
+    .rotateX(-Math.PI / 2)
+    .translate(x, 0, z)
+
+/** A flat polygon of corners in space, fanned from its first. */
+const fan = (out: number[], ...[first, ...rest]: Triple[]) => {
+  for (let i = 0; i + 1 < rest.length; i++) out.push(...first, ...rest[i], ...rest[i + 1])
+}
+
+/**
+ * A pressed tin panel: a top-view outline raised from bottom to top, its upper edge chamfered. No underside,
+ * because nothing ever looks from there. The outline must be seen whole from its own middle.
+ */
+export function panel(outline: Spot[], bottom: number, top: number, chamfer = 0.025): BufferGeometry {
+  const { ring, middle: [midX, midZ] } = arrange(outline)
+  const shoulder = top - Math.min(chamfer, top - bottom)
+  const inset = ([x, z]: Spot): Triple => {
+    const far = Math.hypot(x - midX, z - midZ)
+    const keep = far ? Math.max(0, 1 - chamfer / far) : 0
+    return [midX + (x - midX) * keep, top, midZ + (z - midZ) * keep]
+  }
+  const corners: number[] = []
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    if (shoulder > bottom) fan(corners, [a[0], bottom, a[1]], [b[0], bottom, b[1]], [b[0], shoulder, b[1]], [a[0], shoulder, a[1]])
+    if (chamfer) fan(corners, [a[0], shoulder, a[1]], [b[0], shoulder, b[1]], inset(b), inset(a))
+    fan(corners, [midX, top, midZ], inset(a), inset(b))
+  })
+  return triangles(corners)
+}
+
+/** A flat rim between two outlines of as many corners, with its outer wall: hoops, loops, gunwales. */
+export function rim(outer: Spot[], inner: Spot[], bottom: number, top: number): BufferGeometry {
+  const [out, back] = [arrange(outer).ring, arrange(inner).ring]
+  const corners: number[] = []
+  out.forEach((a, i) => {
+    const j = (i + 1) % out.length
+    const [b, c, d] = [out[j], back[j], back[i]]
+    fan(corners, [a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], [d[0], top, d[1]])
+    fan(corners, [a[0], bottom, a[1]], [b[0], bottom, b[1]], [b[0], top, b[1]], [a[0], top, a[1]])
+  })
+  return triangles(corners)
+}
+
+/** An outline of so many sides round a middle. */
+export const round = (radius: number, sides = 8, x = 0, z = 0, long = radius): Spot[] =>
+  Array.from({ length: sides }, (_, i) => {
+    const angle = ((i + 0.5) / sides) * Math.PI * 2
+    return [x + Math.sin(angle) * radius, z + Math.cos(angle) * long]
+  })
+
+/** A rectangle with its corners cut off. */
+export function chamfered(width: number, length: number, x = 0, z = 0, cut = Math.min(width, length) * 0.28): Spot[] {
+  const [w, l] = [width / 2, length / 2]
+  // Without a cut it is a plain four-cornered plate, for details too small to show one.
+  if (!cut) return [[x + w, z + l], [x + w, z - l], [x - w, z - l], [x - w, z + l]]
+  return ([
+    [w - cut, l], [w, l - cut], [w, cut - l], [w - cut, -l], [cut - w, -l], [-w, cut - l], [-w, l - cut], [cut - w, l],
+  ] as Spot[]).map(([across, along]) => [x + across, z + along])
 }
 
 /** A cone standing on its base, for horns, teeth, quills and beaks. */

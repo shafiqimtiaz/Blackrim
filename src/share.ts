@@ -20,6 +20,7 @@ async function picture(scene: Blob, score: number, character: string): Promise<H
   const style = getComputedStyle(document.documentElement)
   const display = style.getPropertyValue('--display')
   const body = style.getPropertyValue('--body')
+  const [glint, cream, mint] = ['--glint', '--cream', '--mint'].map((name) => style.getPropertyValue(name))
   await Promise.all([document.fonts.load(`40px ${display}`), document.fonts.load(`600 40px ${body}`)])
   context.textAlign = 'center'
   const line = (text: string, y: number, color: string, font: string) => {
@@ -27,9 +28,9 @@ async function picture(scene: Blob, score: number, character: string): Promise<H
     context.font = font
     context.fillText(text, image.width / 2, y * unit)
   }
-  line(NAME, 13, '#ffdb8c', `${8 * unit}px ${display}`)
-  line(String(score), 33, '#fff3da', `${17 * unit}px ${display}`)
-  line(`as the ${character}`, 41, '#b4e6df', `600 ${5.5 * unit}px ${body}`)
+  line(NAME, 13, glint, `${8 * unit}px ${display}`)
+  line(String(score), 33, cream, `${17 * unit}px ${display}`)
+  line(`as the ${character}`, 41, mint, `600 ${5.5 * unit}px ${body}`)
   return canvas
 }
 

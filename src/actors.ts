@@ -1,6 +1,6 @@
 import {
-  BufferGeometry, Color, DynamicDrawUsage, EdgesGeometry, Float32BufferAttribute, Group, IcosahedronGeometry,
-  InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
+  BufferGeometry, Color, DynamicDrawUsage, EdgesGeometry, Group, IcosahedronGeometry,
+  InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
   type Scene, Vector3,
 } from 'three'
 import { type BulletKind, bulletKinds } from './arsenal.ts'
@@ -18,6 +18,7 @@ import type { Model } from './models/model.ts'
 import { obstacleModels } from './models/props.ts'
 import { palette } from './palette.ts'
 import { faceted, Troop } from './rig.ts'
+import { triangles } from './shape.ts'
 import { tuning } from './tuning.ts'
 import type { BodyKind, Obstacle, Pickup, Point, World } from './world.ts'
 
@@ -95,7 +96,6 @@ export class Actors {
   private middles = new Map<CharacterKind | EnemyKind, number>()
   private axis = new Vector3()
   private color = new Color()
-  private matrix = new Matrix4()
   /** The spring of the recoil: how far back the player is pushed, and how fast that changes. */
   private kickBack = 0
   private kickSpeed = 0
@@ -133,9 +133,9 @@ export class Actors {
     this.shield.add(new Mesh(shell, glass), new LineSegments(new EdgesGeometry(shell), edges))
 
     // One mark of the clock, at twelve o'clock on a ring of radius 1.
-    const mark = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(
-      [-0.08, 0, -1, 0.13, 0, -1.34, -0.13, 0, -1.34, -0.08, 0, -1, 0.08, 0, -1, 0.13, 0, -1.34], 3,
-    ))
+    const mark = triangles(
+      [-0.08, 0, -1, 0.13, 0, -1.34, -0.13, 0, -1.34, -0.08, 0, -1, 0.08, 0, -1, 0.13, 0, -1.34],
+    )
     this.marks = new InstancedMesh(mark, new MeshBasicMaterial(), MARKS)
     this.marks.setColorAt(0, markEmpty)
     const ice = new MeshLambertMaterial({
@@ -403,7 +403,7 @@ export class Actors {
     this.dummy.rotation.set(0.2, Math.atan2(enemy.dx, enemy.dz) + 0.3, 0.15)
     this.dummy.scale.set(width * 0.72, Math.min(width, length) * 0.65, length * 0.72)
     this.dummy.updateMatrix()
-    this.crystals.setMatrixAt(this.crystals.count++, this.matrix.copy(this.dummy.matrix))
+    this.crystals.setMatrixAt(this.crystals.count++, this.dummy.matrix)
   }
 
   private placeRest(world: World) {

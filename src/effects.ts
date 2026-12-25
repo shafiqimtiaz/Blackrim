@@ -3,8 +3,10 @@ import {
   Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion,
   type Scene, TetrahedronGeometry, Vector3,
 } from 'three'
+import { isBoss } from './enemies.ts'
 import type { Model } from './models/model.ts'
 import { palette } from './palette.ts'
+import { triangles } from './shape.ts'
 import { type Chunk, cut, type Cut, Shards, solid } from './shards.ts'
 import { tuning } from './tuning.ts'
 import type { BodyKind, GameEvent, Point } from './world.ts'
@@ -38,9 +40,6 @@ type Ring = {
   own: boolean
 }
 
-const flat = (corners: number[]) =>
-  new BufferGeometry().setAttribute('position', new Float32BufferAttribute(corners, 3))
-
 /** A flat many-cornered outline on the floor plane. With `inner` it is a band, without it a filled shape. */
 function outline(corners: number, radius: (i: number) => number, inner = 0) {
   const at = (i: number, share = 1) => {
@@ -53,7 +52,7 @@ function outline(corners: number, radius: (i: number) => number, inner = 0) {
     if (!inner) out.push(0, 0, 0, ...at(i), ...at(i + 1))
     else out.push(...at(i, inner), ...at(i), ...at(i + 1), ...at(i, inner), ...at(i + 1), ...at(i + 1, inner))
   }
-  return flat(out)
+  return triangles(out)
 }
 
 /** A toothed wheel as a triangle soup. */
@@ -95,8 +94,6 @@ function metal(corners: number[], color: number) {
   const colors = corners.map((_, i) => [paint.r, paint.g, paint.b][i % 3] * (1 - (Math.floor(i / 18) % 3) * 0.14))
   return solid(corners, colors)
 }
-
-const isBoss = (kind: BodyKind) => kind in tuning.bosses
 
 /** Everything that flies off, flashes or spreads. It runs on travel, so it hangs in the air when time stops. */
 export class Effects {
@@ -168,7 +165,7 @@ export class Effects {
     }
     const disc = new CircleGeometry(1, 9).rotateX(-Math.PI / 2)
     this.flashDisc = ring(disc, 0.05, FLASH_TRAVEL, 0.55, (spread) => 0.6 + spread * 0.4)
-    const sliver = flat([-0.5, 0, 0, 0, 0, 0.03, 0.5, 0, 0, -0.5, 0, 0, 0.5, 0, 0, 0, 0, -0.03])
+    const sliver = triangles([-0.5, 0, 0, 0, 0, 0.03, 0.5, 0, 0, -0.5, 0, 0, 0.5, 0, 0, 0, 0, -0.03])
     this.line = ring(sliver, 0.2, STREAK_TRAVEL, 0.95, (spread) => 0.5 + spread)
     const points = outline(12, (i) => (i % 2 ? 0.34 : i % 4 ? 0.7 : 1))
     this.star = ring(points, 0.26, MUZZLE_TRAVEL, 1, (spread) => 1 - spread * 0.5)

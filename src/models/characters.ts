@@ -2,9 +2,11 @@ import type { BufferGeometry } from 'three'
 import type { CharacterKind } from '../lobby.ts'
 import { palette } from '../palette.ts'
 import type { Motion, Triple } from '../rig.ts'
-import { assemble, boulder, gem, loft, pair, part, plate, spike } from '../shape.ts'
+import {
+  assemble, boulder, chamfered, gem, loft, pair, panel, part, plate, rim, round, spike, type Spot, triangles,
+} from '../shape.ts'
 import type { Model } from './model.ts'
-import { chamfered, key, panel, rim, round, solid, type Spot, wheel } from './toy-parts.ts'
+import { key, wheel } from './toy-parts.ts'
 
 const { player, playerPale, playerDeep, cream, bone, ink } = palette
 
@@ -78,7 +80,7 @@ function globe(): Model {
       Math.sin(turn) * radius * Math.cos(lift), 0.19 + radius * Math.sin(lift), z + Math.cos(turn) * radius * Math.cos(lift),
     ]
     const [a, b, c, d] = [at(from, low), at(to, low), at(to, high), at(from, high)]
-    return part(solid([a, b, c, a, c, d].flat()), color)
+    return part(triangles([a, b, c, a, c, d].flat()), color)
   }
   const edges = [-2, -1.35, -0.67, 0, 0.67, 1.35, 2]
   const glass = edges.slice(1).flatMap((to, i) => [
@@ -202,7 +204,7 @@ function swirled(radius: number, center: Triple, motion: Motion) {
     const turns = Math.atan2(x, z) / (Math.PI * 2) + Math.acos(y / Math.hypot(x, y, z)) * 0.34
     bands[Number((turns * 2 + 4) % 1 < 0.36)].push(...all.slice(i, i + 9))
   }
-  return [playerPale, cream].map((color, i) => part(solid(bands[i]).translate(...center), color, motion))
+  return [playerPale, cream].map((color, i) => part(triangles(bands[i]).translate(...center), color, motion))
 }
 
 // A cart carrying a great glass marble in an open cradle.
@@ -331,7 +333,7 @@ function yoyo(): Model {
   return model([
     part(panel(round(0.19, 12, 0, 0.17), 0.05, 0.16, 0.035), player, throwing),
     part(panel(round(0.155, 12, 0, 0.17), 0.16, 0.175, 0), playerDeep, throwing),
-    part(solid(spiral.flat()), cream, spinning),
+    part(triangles(spiral.flat()), cream, spinning),
     part(panel(round(0.03, 6, 0, 0.17), 0.175, 0.2, 0.01), ink, spinning),
     ...string,
     part(rim(round(0.088, 8, 0, -0.39), round(0.05, 8, 0, -0.39), 0.08, 0.12), cream),

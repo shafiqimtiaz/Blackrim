@@ -1,4 +1,4 @@
-# Time Stop Run: the plan
+# Time Stop Run: how it is made
 
 A wind-up toy runs through a house at night. Your finger turns its key: while you drag, its spring turns and every other
 toy in the house runs too. Lift your finger and the springs stop. Behind you, room by room, the lights go out.
@@ -7,10 +7,8 @@ This overhaul keeps the feel and replaces everything you see and hear around it.
 
 ## Why toys
 
-The first plan had a cast of animals. The best-known game with this idea has animals too, so the owner chose a world of
-our own. Toys also explain the rule better than animals did: a toy only moves while its key turns. Nothing here may
-look like that game or like a known toy brand, film or character: no animal cast, no copied colours, menus, names,
-music or screens. Every toy is a traditional or invented one, drawn from scratch.
+Toys explain the rule by themselves: a toy only moves while its key turns. Every toy is a traditional or invented one,
+drawn from scratch. Nothing here may look like another game, or like a known toy brand, film or character.
 
 ## What stays exactly as it was
 
@@ -85,8 +83,9 @@ The darkness is the lights going out behind you.
 
 Rules (no three.js, tested in Node): `world.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`, `worlds.ts`,
 `lobby.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
-Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `scenery.ts`, `rig.ts`, `shape.ts`,
-`palette.ts`, `models/`. Page: `index.html`, `main.ts`. Sound: `audio.ts`, `haptics.ts`.
+Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `scenery.ts` (with `floor.ts`, `horizon.ts` and
+`darkness.ts`), `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`,
+`share.ts`. Sound: `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.
 
 ### Models
 
@@ -106,27 +105,3 @@ Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `scen
   `main.ts` each answer the same list. `break` carries the body kind, its heading and the push, for shards.
 - `sound.setMood` gets a `Mood` every frame.
 - Clocks: `world.travel` is the world's time. `world.stride` is the player's own, and also runs during a Full Stop.
-
-## Who builds what
-
-| Area | Owns |
-| --- | --- |
-| Characters | `models/characters.ts` |
-| Weapons | `arsenal.ts`, `models/items.ts`, bullets, weapons and characters in `tuning.ts` |
-| Crowd models | `models/crowd.ts` |
-| Herds | `enemies.ts`, `waves.ts`, `steer.ts`, enemies and waves in `tuning.ts` |
-| Bosses | `bosses.ts`, `models/bosses.ts`, bosses in `tuning.ts` |
-| Worlds | `scenery.ts`, `models/props.ts`, `palette.ts` |
-| Sound | `audio.ts`, `haptics.ts`, `music/`, `public/music/` |
-| Page | `index.html`, `main.ts`, `lobby.ts`, `save.ts`, fonts, icon, app name, share, continue |
-| Effects | `view.ts`, `actors.ts`, `effects.ts`, `shards.ts` |
-
-`world.ts` and `rig.ts` belong to the lead. Each area is one pull request with its own tests, a gallery or play
-screenshot, and a ponytail review.
-
-## Order
-
-1. Foundation: rules, rig, shapes, gallery, this plan.
-2. The nine areas at once.
-3. Integration: balance with a playing bot, full runs at phone size with touch, draw calls and triangles, critique.
-4. Version 2.0 (versionCode 5), APK, download page.
