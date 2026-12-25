@@ -288,6 +288,10 @@ button:focus-visible {
 #banner {
   top: calc(env(safe-area-inset-top) + max(27%, 196px));
 }
+/* In the start area that is where the pads are. */
+body[data-place='lobby'] #banner {
+  top: 58%;
+}
 #banner b {
   font: 600 34px/1.1 var(--display);
   letter-spacing: 0.02em;
