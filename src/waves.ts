@@ -15,7 +15,7 @@ export class Waves {
   lineZ = -tuning.waves.firstLineAhead
   private nextSpawnZ = -Infinity
   private lastWeaponWave = -1
-  private carriers: { kind: 'pig' | 'llama'; coins: number }[] = []
+  private carriers: { kind: 'moneybox' | 'parcel'; coins: number }[] = []
 
   private packs = 0
   private bossCount = 0
@@ -76,11 +76,11 @@ export class Waves {
     const { coins, weaponChance } = tuning
     let left = coins.minPerWave + Math.floor(world.random() * (coins.maxPerWave - coins.minPerWave + 1))
     for (; left > 0; left -= coins.perCarrier) {
-      this.carriers.unshift({ kind: 'pig', coins: Math.min(left, coins.perCarrier) })
+      this.carriers.unshift({ kind: 'moneybox', coins: Math.min(left, coins.perCarrier) })
     }
     if (this.wave - this.lastWeaponWave < 2 && world.random() >= weaponChance) return
     this.lastWeaponWave = this.wave
-    this.carriers.push({ kind: 'llama', coins: 0 })
+    this.carriers.push({ kind: 'parcel', coins: 0 })
   }
 
   private pickKind(world: World): CrowdKind {

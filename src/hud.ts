@@ -7,8 +7,8 @@ import type { Point, World } from './world.ts'
 import { stretchAt, worldAt, type WorldKind } from './worlds.ts'
 
 const worldNames: Record<WorldKind, string> = {
-  savanna: 'Golden Plain', reef: 'Tide Flats', jungle: 'Fern Valley', sky: 'Cloud Tops', tundra: 'White Silence',
-  city: 'The Stopped City',
+  bedroom: 'Golden Plain', reef: 'Tide Flats', jungle: 'Fern Valley', sky: 'Cloud Tops', tundra: 'White Silence',
+  workshop: 'The Stopped City',
 }
 
 export const element = (id: string) => document.getElementById(id)!
