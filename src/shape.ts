@@ -36,7 +36,7 @@ export function loft(sides: number, rings: Ring[]): BufferGeometry {
     if (last.width) corners.push(...last.at, ...corner(last, i), ...corner(last, i + 1))
   }
   const forward = last.at[2] >= first.at[2]
-  return forward ? triangles(corners) : flip(triangles(corners))
+  return forward ? flip(triangles(corners)) : triangles(corners)
 }
 
 /** Turns a shape inside out, for one mirrored with a negative scale. */
