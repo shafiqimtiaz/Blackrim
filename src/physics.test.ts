@@ -108,13 +108,13 @@ test('a blast throws rocks, shots and light enemies outwards', () => {
 
 test('a gravity well flies out, stops, drags in what is near and bursts', () => {
   const world = empty()
-  const enemy = world.addEnemy('hauler', 0.9, -1.8, 0)
+  const enemy = world.addEnemy('hauler', 0.9, -2.8, 0)
   const well = world.launch('well', 0, 0, 0)
-  run(world, 1.6)
+  run(world, 1.5)
   const { fly, speedX } = tuning.bullets.well
   assert.ok(Math.abs(well.z + fly * speedX) < 0.15)
   assert.ok(enemy.x < 0.8, 'it drags')
-  run(world, 1.2)
+  run(world, 0.5)
   assert.ok(world.events.some((event) => event.type === 'blast'))
   assert.ok(enemy.hits < enemy.fullHits)
 })
