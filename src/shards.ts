@@ -1,5 +1,5 @@
 // Broken bodies: cutting a model into solid chunks, and throwing them about. No three.js, so it can be tested.
-// Everything runs on cells travelled, so the pieces hang in the air when time stops.
+// They drift in empty space. Everything runs on cells travelled, so the pieces hang still when time stops.
 
 type Triple = [x: number, y: number, z: number]
 /** One solid piece of a model, around its own middle. */
@@ -14,21 +14,34 @@ type Shard = {
   qx: number; qy: number; qz: number; qw: number
   wx: number; wy: number; wz: number
   hx: number; hy: number; hz: number
+  /** The pull on it at the last step, which the drawing stretches it along. */
+  px: number; pz: number
   /** Travel since it broke off, and the travel at which it is gone. */
   age: number
   life: number
   /** The player's own pieces, which can be wound back. */
   kept: boolean
-  asleep: boolean
 }
+type Spot = { x: number; z: number }
+/** What the hole does to a spot: how it pulls there, and whether it has it. `eaten` is asked until it says yes. */
+export type Gravity = { pull: (at: Spot) => Spot; eaten: (at: Spot) => boolean }
 
 /** Longer edges are halved before cutting, or a long facet would fly off as a needle. */
 const LONGEST_EDGE = 0.17
-const GRAVITY = 7
-const BOUNCE = 0.4
-/** Slower than this against the floor it stops bouncing and lies down. */
-const DEAD_BOUNCE = 0.55
-const STEP = 0.03
+/** The share of its speed a piece loses per cell, roughly. Little, in empty space. */
+const DRAG = 0.3
+/** Up and down dies out faster, so the pieces stay near the plane the game is played on. */
+const LEVELLING = 1.5
+/** The player's own pieces fall slower, so that the wreck stays to be looked at and wound back. */
+const KEPT_PULL = 0.5
+const STEP = 0.1
+/** A piece this wide each way bumps into others. None is counted wider than half a bucket. */
+const BIG = 0.08
+const BUCKET = 0.3
+const BUCKETS = 256
+/** Freshly broken pieces overlap, so they only bump once they are apart. */
+const BUMP_AFTER = 0.25
+const BUMP = 0.6
 const TAPE_STEP = 0.03
 const TAPE_LENGTH = 400
 /** Cut faces are darker than the skin, so a piece reads as a solid thing. */
@@ -162,15 +175,6 @@ function cluster(points: Triple[], count: number) {
   return groups.filter((group) => group.length)
 }
 
-/** How far below its middle a turned piece reaches. */
-export function reach({ qx, qy, qz, qw, hx, hy, hz }: Shard) {
-  return (
-    Math.abs(2 * (qx * qy + qz * qw)) * hx +
-    Math.abs(1 - 2 * (qx * qx + qz * qz)) * hy +
-    Math.abs(2 * (qy * qz - qx * qw)) * hz
-  )
-}
-
 /** Turns a piece about an axis given in the world. */
 function turn(piece: Shard, x: number, y: number, z: number, angle: number) {
   const length = Math.hypot(x, y, z)
@@ -189,58 +193,48 @@ function turn(piece: Shard, x: number, y: number, z: number, angle: number) {
   piece.qw /= size
 }
 
-/** Tips a piece toward lying on its broadest side. Returns the angle still to go. */
-function lieDown(piece: Shard, share: number) {
-  const { qx, qy, qz, qw, hx, hy, hz } = piece
-  // Where the piece's thinnest axis points now.
-  let ux = 2 * (qx * qy - qz * qw)
-  let uy = 1 - 2 * (qx * qx + qz * qz)
-  let uz = 2 * (qy * qz + qx * qw)
-  if (hx <= hy && hx <= hz) {
-    ux = 1 - 2 * (qy * qy + qz * qz)
-    uy = 2 * (qx * qy + qz * qw)
-    uz = 2 * (qx * qz - qy * qw)
-  } else if (hz <= hy) {
-    ux = 2 * (qx * qz + qy * qw)
-    uy = 2 * (qy * qz - qx * qw)
-    uz = 1 - 2 * (qx * qx + qy * qy)
+function move(piece: Shard, travel: number, gravity?: Gravity) {
+  if (gravity) {
+    const { x, z } = gravity.pull(piece)
+    const share = piece.kept ? KEPT_PULL : 1
+    piece.px = x * share
+    piece.pz = z * share
+    piece.vx += piece.px * travel
+    piece.vz += piece.pz * travel
   }
-  const up = uy < 0 ? -1 : 1
-  const angle = Math.atan2(Math.hypot(ux, uz), Math.abs(uy))
-  turn(piece, -uz * up, 0, ux * up, angle * share)
-  return angle * (1 - share)
-}
-
-function move(piece: Shard, travel: number) {
-  piece.vy -= GRAVITY * travel
+  const slow = Math.exp(-DRAG * travel)
+  piece.vx *= slow
+  piece.vz *= slow
+  piece.vy *= Math.exp(-LEVELLING * travel)
   piece.x += piece.vx * travel
   piece.y += piece.vy * travel
   piece.z += piece.vz * travel
   turn(piece, piece.wx, piece.wy, piece.wz, Math.hypot(piece.wx, piece.wy, piece.wz) * travel)
-  const floor = reach(piece)
-  if (piece.y > floor) return
-  piece.y = floor
-  if (piece.vy < -DEAD_BOUNCE) {
-    piece.vy *= -BOUNCE
-    piece.vx *= 0.65
-    piece.vz *= 0.65
-    piece.wx *= 0.6
-    piece.wy *= 0.6
-    piece.wz *= 0.6
-    return
-  }
-  piece.vy = 0
-  const slide = Math.exp(-6 * travel)
-  const spin = Math.exp(-12 * travel)
-  piece.vx *= slide
-  piece.vz *= slide
-  piece.wx *= spin
-  piece.wy *= spin
-  piece.wz *= spin
-  const tilt = lieDown(piece, Math.min(1, travel * 9))
-  piece.y = reach(piece)
-  piece.asleep = tilt < 0.01 && Math.hypot(piece.vx, piece.vz) < 0.05 && Math.abs(piece.wy) < 0.2
 }
+
+const radius = ({ hx, hy, hz }: Shard) => Math.min(BUCKET / 2, (hx + hy + hz) / 2)
+
+/** Two pieces that touch and close in trade speed, the bigger one giving way less. */
+function bump(a: Shard, b: Shard) {
+  const x = b.x - a.x
+  const y = b.y - a.y
+  const z = b.z - a.z
+  const gap = x * x + y * y + z * z
+  const [ra, rb] = [radius(a), radius(b)]
+  if (!gap || gap >= (ra + rb) * (ra + rb)) return
+  const closing = (a.vx - b.vx) * x + (a.vy - b.vy) * y + (a.vz - b.vz) * z
+  if (closing <= 0) return
+  const impulse = ((1 + BUMP) * closing) / (gap * (ra * ra + rb * rb))
+  const [toA, toB] = [impulse * rb * rb, impulse * ra * ra]
+  a.vx -= toA * x
+  a.vy -= toA * y
+  a.vz -= toA * z
+  b.vx += toB * x
+  b.vy += toB * y
+  b.vz += toB * z
+}
+
+const hash = (column: number, row: number) => (column * 31 + row * 17) & (BUCKETS - 1)
 
 /** A fixed ring of pieces. When it is full the oldest make way. */
 export class Shards {
@@ -250,12 +244,16 @@ export class Shards {
   private tape: Float32Array[] = []
   private untaped = 0
   private rewinding = false
+  /** The broad phase: the last big piece put in each bucket, and the one before each. */
+  private head = new Int16Array(BUCKETS)
+  private link: Int16Array
 
   constructor(capacity: number) {
     this.pieces = Array.from({ length: capacity }, () => ({
       id: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0,
-      hx: 0, hy: 0, hz: 0, age: 0, life: 0, kept: false, asleep: false,
+      hx: 0, hy: 0, hz: 0, px: 0, pz: 0, age: 0, life: 0, kept: false,
     }))
+    this.link = new Int16Array(capacity)
   }
 
   /**
@@ -276,46 +274,64 @@ export class Shards {
       const outX = centre[0] - middle[0]
       const outZ = centre[2] - middle[2]
       const out = Math.atan2(outX * cos + outZ * sin, outZ * cos - outX * sin) + (random() - 0.5) * 1.2
-      const speed = (0.3 + random() * 1.2) * heft
-      const blow = Math.min(1.3, push) * (0.3 + random() * 0.7) * heft
-      const spin = (4 + random() * 8) * heft
+      const speed = (0.2 + random() * 0.8) * heft
+      const blow = push && (0.3 + Math.min(1.3, push)) * (0.35 + random() * 0.65) * heft
+      const spin = (2 + random() * 7) * heft
       Object.assign(piece, {
         id,
         x: x + centre[0] * cos + centre[2] * sin,
         y: y + centre[1],
         z: z + centre[2] * cos - centre[0] * sin,
         vx: Math.sin(out) * speed + towardX * blow,
-        vy: (1.4 + random() * 2.3) * heft,
+        vy: (random() - 0.45) * 0.7 * heft,
         vz: Math.cos(out) * speed + towardZ * blow,
         qx: 0, qy: Math.sin(yaw / 2), qz: 0, qw: Math.cos(yaw / 2),
         wx: (random() - 0.5) * 2 * spin,
         wy: (random() - 0.5) * spin,
         wz: (random() - 0.5) * 2 * spin,
         hx: half[0], hy: half[1], hz: half[2],
+        px: 0, pz: 0,
         age: 0,
-        life: kept ? Infinity : 3 + random() * 1.5,
+        life: kept ? Infinity : 3 + random() * 3.5,
         kept,
-        asleep: false,
       })
       if (kept) this.kept.push(piece)
     }
     if (kept) this.tape = [this.frame()]
   }
 
-  step(travel: number) {
+  step(travel: number, gravity?: Gravity) {
     if (travel <= 0) return
     const steps = Math.ceil(travel / STEP)
     for (const piece of this.pieces) {
       if (piece.age >= piece.life || (this.rewinding && piece.kept)) continue
       piece.age += travel
-      for (let i = 0; i < steps && !piece.asleep; i++) move(piece, travel / steps)
+      for (let i = 0; i < steps; i++) {
+        move(piece, travel / steps, gravity)
+        if (!gravity?.eaten(piece)) continue
+        piece.life = 0
+        break
+      }
     }
-    // Only movement is taped, so winding back never waits on pieces that were lying still.
-    if (this.rewinding || this.tape.length >= TAPE_LENGTH || this.kept.every((piece) => piece.asleep)) return
+    this.jostle()
+    if (this.rewinding || this.tape.length >= TAPE_LENGTH || this.kept.every((piece) => piece.life === 0)) return
     this.untaped += travel
     if (this.untaped < TAPE_STEP) return
     this.untaped = 0
     this.tape.push(this.frame())
+  }
+
+  /** Throws what is near away from a point, less the further it is. A negative strength draws it in. */
+  shove(x: number, z: number, reach: number, strength: number) {
+    for (const piece of this.pieces) {
+      if (piece.age >= piece.life) continue
+      const [awayX, awayZ] = [piece.x - x, piece.z - z]
+      const distance = Math.hypot(awayX, awayZ)
+      if (distance >= reach || !distance) continue
+      const force = (strength * (1 - distance / reach)) / distance
+      piece.vx += awayX * force
+      piece.vz += awayZ * force
+    }
   }
 
   /** Plays the kept pieces backwards: 0 is where they lie now, 1 is the body whole again. */
@@ -323,6 +339,11 @@ export class Shards {
     if (!this.tape.length) return
     if (!this.rewinding) this.tape.push(this.frame())
     this.rewinding = true
+    // Whatever the hole took comes back out of it.
+    for (const piece of this.kept) {
+      piece.life = Infinity
+      piece.px = piece.pz = 0
+    }
     const at = (1 - Math.min(1, progress)) * (this.tape.length - 1)
     const before = this.tape[Math.floor(at)]
     const after = this.tape[Math.ceil(at)]
@@ -351,6 +372,26 @@ export class Shards {
   clear() {
     this.release()
     for (const piece of this.pieces) piece.age = piece.life = 0
+  }
+
+  /** Big pieces bump off each other. Each is only tried against those in the buckets round it. */
+  private jostle() {
+    const { pieces, head, link } = this
+    head.fill(-1)
+    for (let i = 0; i < pieces.length; i++) {
+      const piece = pieces[i]
+      if (piece.age >= piece.life || piece.age < BUMP_AFTER || radius(piece) < BIG) continue
+      if (this.rewinding && piece.kept) continue
+      const column = Math.floor(piece.x / BUCKET)
+      const row = Math.floor(piece.z / BUCKET)
+      for (let near = 0; near < 9; near++) {
+        const bucket = hash(column + (near % 3) - 1, row + Math.floor(near / 3) - 1)
+        for (let other = head[bucket]; other >= 0; other = link[other]) bump(piece, pieces[other])
+      }
+      const own = hash(column, row)
+      link[i] = head[own]
+      head[own] = i
+    }
   }
 
   private frame() {

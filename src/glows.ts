@@ -13,7 +13,8 @@ export class Glows {
   private color = new Color()
   private count = 0
 
-  constructor(scene: Scene) {
+  /** An order of 6 or more draws over the hole's disc. */
+  constructor(scene: Scene, order = 3) {
     const quad = new InstancedBufferGeometry()
     const plane = new PlaneGeometry(1, 1)
     quad.index = plane.index
@@ -46,7 +47,7 @@ export class Glows {
         }`,
     }))
     this.mesh.frustumCulled = false
-    this.mesh.renderOrder = 3
+    this.mesh.renderOrder = order
     scene.add(this.mesh)
   }
 
