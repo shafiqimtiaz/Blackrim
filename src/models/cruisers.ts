@@ -32,26 +32,39 @@ const half = (side: number, stations: [z: number, inner: number, outer: number, 
 
 const turning = (rate: number, joint?: Triple): Motion => ({ turn: [0, 1, 0], spin: true, rate, joint })
 
-// A small dart hung in a thin ring. Three teeth ride the ring, so it is seen to turn.
+/** A long blade bent round the middle: stations of how many degrees round, how wide and how tall. */
+function arc(radius: number, stations: [degrees: number, width: number, up: number][]): BufferGeometry {
+  const shape = hull(stations.map(([degrees, width, up]) => ({ z: (degrees * Math.PI * radius) / 180, width, up })))
+  const at = shape.getAttribute('position')
+  for (let i = 0; i < at.count; i++) {
+    const angle = at.getZ(i) / radius
+    const out = radius - at.getX(i)
+    at.setXYZ(i, Math.sin(angle) * out, at.getY(i), Math.cos(angle) * out)
+  }
+  return shape
+}
+
+// A needle of a dart inside three long arcs that turn round it, its nose reaching out past them.
 const halo = (): Model => ({
   geometry: assemble([
     part(hull([
-      { z: 0.6, width: 0, up: 0 }, { z: 0.06, width: 0.15, up: 0.09, down: 0.04 }, { z: -0.26, width: 0.08, up: 0.05 },
+      { z: 0.74, width: 0, up: 0 }, { z: 0.04, width: 0.11, up: 0.09, down: 0.04 }, { z: -0.28, width: 0.06, up: 0.045 },
     ]), white, {}, 0.12),
     ...pair((s) => [
-      part(plate([[s * 0.03, 0.18], [s * 0.27, -0.24], [s * 0.04, -0.12]], 0.04), silver, {}, 0.08),
-      part(spar([s * 0.05, -0.08], [s * 0.1, -0.36], 0.06), accent, {}, 0.7),
+      part(plate([[s * 0.025, 0.1], [s * 0.19, -0.3], [s * 0.03, -0.17]], 0.035), silver, {}, 0.08),
+      part(spar([s * 0.035, -0.12], [s * 0.075, -0.4], 0.05), accent, {}, 0.7),
     ]).flat(),
-    canopy(0.06, 0.08),
-    part(band(0.43, 0.022, 36), white, {}, 0.35),
-    ...[1, 3, 5].flatMap((i) => [
-      part(plate([[-0.25, 0.43], [0.05, 0.51], [0.13, 0.42], [0, 0.4]], 0.07, [0.03, 0.44]).rotateY((i * Math.PI) / 3),
-        silver, turning(0.22), 0.15),
-      part(spar([-0.11, 0.425], [0.11, 0.425], 0.055, 0.5, 0.025).rotateY((i * Math.PI) / 3), accent, turning(0.22), 1),
-    ]),
+    canopy(0.08, 0.08, 0.15, 0.05),
+    // A little under the dart, so the nose stays on top as they pass. A gap lies ahead at rest.
+    ...[60, 180, 300].flatMap((middle) => [
+      part(arc(0.43, [[-28, 0.055, 0.03], [-14, 0.075, 0.042], [0, 0.085, 0.048], [14, 0.075, 0.042], [28, 0.055, 0.03]]),
+        white, turning(0.22), 0.25),
+      ...pair((s) => part(arc(0.43, [[s * 28, 0.055, 0.03], [s * 37, 0.035, 0.02], [s * 46, 0, 0]]),
+        accent, turning(0.22), 1)),
+    ].map((piece) => piece.rotateY((middle * Math.PI) / 180).translate(0, -0.035, 0))),
   ]),
   gait: 'glide',
-  lights: [{ at: [0, 0, -0.34], size: 0.45, color: accent }],
+  lights: [{ at: [0, 0, -0.36], size: 0.45, color: accent }],
 })
 
 // A smooth round core with eight rays, long and short, turning about a burning eye.
