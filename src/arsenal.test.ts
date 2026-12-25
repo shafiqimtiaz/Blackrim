@@ -72,7 +72,8 @@ test('each volley is heard once, and the echo fires from where it is', () => {
     const count = world.bullets.count
     world.arsenal['fireVolley'](world, { x: 5, z: 3 })
     for (const bullet of world.bullets.items.slice(count, world.bullets.count)) {
-      assert.ok(Math.abs(bullet.x - 5) <= 0.5 && bullet.z <= 3.01 && bullet.z > 1, `${character} ${bullet.x} ${bullet.z}`)
+      const near = Math.abs(bullet.x - 5) <= 0.5 && bullet.z <= 3.01 && bullet.z > 1
+      assert.ok(near, `${character} ${bullet.x} ${bullet.z}`)
     }
   }
 })

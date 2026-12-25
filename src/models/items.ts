@@ -83,7 +83,8 @@ const shapes: Record<BulletKind, (w: number, l: number) => BufferGeometry[]> = {
   // A bolt: hex head in front, threaded shank behind.
   homing: (w, l) => [
     part(rod(6, [[l * 0.08, w * 1.7], [l / 2, w * 1.7]]), playerDeep),
-    part(rod(4, [[-l / 2, 0], [-l * 0.3, w * 0.6], [-l * 0.2, w * 0.4], [-l * 0.02, w * 0.7], [l * 0.1, w * 0.45]]), ink),
+    part(rod(4, [[-l / 2, 0], [-l * 0.3, w * 0.6], [-l * 0.2, w * 0.4], [-l * 0.02, w * 0.7], [l * 0.1, w * 0.45]]),
+      ink),
     part(gem(w * 0.4).translate(0, w * 0.75, l * 0.3), cream),
   ],
   // A firework rocket.
@@ -95,9 +96,10 @@ const shapes: Record<BulletKind, (w: number, l: number) => BufferGeometry[]> = {
   ],
   ice: (w, l) => [
     part(rod(4, [[-l * 0.6, 0], [0, w, w * 0.7], [l * 0.65, 0]]), ice),
-    ...pair((side) =>
-      part(rod(3, [[-l * 0.5, 0], [-l * 0.1, w * 0.45], [l * 0.3, 0]]).rotateY(side * 0.45).translate(side * w * 0.4, 0, 0),
-        cream)),
+    ...pair((side) => {
+      const splinter = rod(3, [[-l * 0.5, 0], [-l * 0.1, w * 0.45], [l * 0.3, 0]]).rotateY(side * 0.45)
+      return part(splinter.translate(side * w * 0.4, 0, 0), cream)
+    }),
   ],
   // A shaft of torchlight.
   beam: (w, l) => [
@@ -144,12 +146,12 @@ const shapes: Record<BulletKind, (w: number, l: number) => BufferGeometry[]> = {
     part(crescent(w, 2.3, l * 0.72, 8).translate(0, 0.012, l * 0.45), cream),
     part(crescent(w * 0.84, 2.1, l * 0.3, 6).translate(0, 0.024, l * 0.16), ice),
   ],
-  // A glass marble with two twists of colour over the top, so it is seen to roll.
+  // A glass marble with twists of colour all round it, so it is seen to roll.
   marble: (w) => {
-    const twist = (lean: number, color: number) =>
+    const twist = (lean: number, roll: number, color: number) =>
       part(rod(4, [[-w * 0.52, 0], [-w * 0.3, w * 0.24, w * 0.14, w * 0.43], [0, w * 0.34, w * 0.14, w * 0.55],
-        [w * 0.3, w * 0.24, w * 0.14, w * 0.43], [w * 0.52, 0]]).rotateY(lean), color)
-    return [part(boulder(w / 2), player), twist(0.6, cream), twist(-0.9, ice)]
+        [w * 0.3, w * 0.24, w * 0.14, w * 0.43], [w * 0.52, 0]]).rotateY(lean).rotateZ(roll), color)
+    return [part(boulder(w / 2), player), twist(0.6, 0, cream), twist(-0.9, 2.1, ice), twist(0.3, -2.1, cream)]
   },
   // The yo-yo at the end of its string. It starts at the hand, so it can be drawn out and back.
   string: (w, l) => [

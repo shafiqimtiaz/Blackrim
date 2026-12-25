@@ -193,7 +193,8 @@ export class World {
   /** Angle 0 is up the screen, positive is right. */
   launch(kind: BulletKind, x: number, z: number, angle: number) {
     const bullet = this.bullets.spawn()
-    Object.assign(bullet, { kind, x, z, dx: Math.sin(angle), dz: -Math.cos(angle), life: tuning.bullets[kind].life, side: 0 })
+    const { life } = tuning.bullets[kind]
+    Object.assign(bullet, { kind, x, z, dx: Math.sin(angle), dz: -Math.cos(angle), life, side: 0 })
     bullet.struck.length = 0
     return bullet
   }
