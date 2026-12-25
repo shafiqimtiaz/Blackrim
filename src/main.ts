@@ -1,5 +1,6 @@
 import { appName } from '../capacitor.config.json'
 import { moodOf, SoundEngine } from './audio.ts'
+import { Fingers } from './fingers.ts'
 import { GameOver } from './gameover.ts'
 import { buzz } from './haptics.ts'
 import { element, Hud } from './hud.ts'
@@ -32,55 +33,43 @@ const resize = () => view.resize(innerWidth, innerHeight)
 resize()
 addEventListener('resize', resize)
 
-let finger: number | null = null
-let fingerX = 0
-let fingerY = 0
+const fingers = new Fingers()
 let deadFor = 0
 let newBest = false
-/** Where and when each finger came down, to tell a tap from a drag. */
-const downs = new Map<number, { x: number; y: number; at: number }>()
 
+const steer = () => {
+  const { x, y } = fingers.slide()
+  if (x || y) world.drag(x / view.cellPixels, y / view.cellPixels)
+}
 addEventListener('pointerdown', (event) => {
   sound.unlock()
   // A press on a button is neither a drag nor a tap.
   if ((event.target as Element).closest('button')) return
-  downs.set(event.pointerId, { x: event.clientX, y: event.clientY, at: event.timeStamp })
-  if (finger !== null) return
-  finger = event.pointerId
-  fingerX = event.clientX
-  fingerY = event.clientY
+  fingers.press(event.pointerId, event.clientX, event.clientY, event.timeStamp)
 })
-addEventListener('pointermove', (event) => {
-  const down = downs.get(event.pointerId)
-  // A dodge that comes back to where it began is no tap.
-  if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) >= tuning.tap.pixels) downs.delete(event.pointerId)
-  if (event.pointerId !== finger) return
-  world.drag((event.clientX - fingerX) / view.cellPixels, (event.clientY - fingerY) / view.cellPixels)
-  fingerX = event.clientX
-  fingerY = event.clientY
-})
+addEventListener('pointermove', (event) => fingers.move(event.pointerId, event.clientX, event.clientY))
 const lift = (event: PointerEvent) => {
-  const down = downs.get(event.pointerId)
-  downs.delete(event.pointerId)
-  if (event.pointerId === finger) finger = null
-  if (!down || event.type === 'pointercancel') return
-  if (event.timeStamp - down.at <= tuning.tap.seconds * 1000) world.stopTime()
+  // What it slid since the last frame still counts.
+  steer()
+  if (fingers.lift(event.pointerId, event.timeStamp) && event.type === 'pointerup') world.stopTime()
 }
 addEventListener('pointerup', lift)
 addEventListener('pointercancel', lift)
-document.addEventListener('visibilitychange', () => document.hidden && sound.pause())
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return
+  fingers.clear()
+  sound.pause()
+})
 
 const gameOver = new GameOver({
   rewind() {
     rewind(save, world)
     store(save)
-    finger = null
     deadFor = 0
   },
   share: async () => share(await view.snapshot(), world.score, tuning.characters[world.character].name),
   again() {
     world = newWorld()
-    finger = null
     deadFor = 0
     newBest = false
     hud.reset()
@@ -159,6 +148,7 @@ function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, tuning.maxFrameSeconds)
   previous = now
   if (seconds > 0) {
+    steer()
     world.update(seconds)
     if (world.death) deadFor += seconds
     world.events.forEach(handle)

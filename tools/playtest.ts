@@ -83,7 +83,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   // One touch is one CDP event; the drag sends a small step per frame, never faster than the player's top speed.
   const cdp = await page.context().newCDPSession(page)
   let at = { x: phone.width / 2, y: phone.height * 0.7 }
-  const touch = (type: string, points: { x: number; y: number }[]) =>
+  const touch = (type: string, points: { id?: number; x: number; y: number }[]) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
   const down = async () => touch('touchStart', [at])
   const up = async () => touch('touchEnd', [])
@@ -126,6 +126,30 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   const standing = still(lifted.travel, moved.travel) && still(lifted.stride, moved.stride) &&
     still(lifted.x, moved.x) && still(lifted.z, moved.z) && lifted.enemies === moved.enemies
   check(scope, 'world stands still after the finger lifts', standing)
+
+  // Hand over: a second finger lands, the first lifts, and the second carries on without touching down again.
+  const beforeSwap = await read(page)
+  const [first, other] = [{ id: 0, x: 120, y: 420 }, { id: 1, x: 260, y: 500 }]
+  const slide = async (points: { id: number; x: number; y: number }[], mover: { x: number }) => {
+    for (let i = 0; i < 10; i++) {
+      mover.x -= 4
+      await touch('touchMove', points)
+      await nextFrame(page)
+    }
+  }
+  await touch('touchStart', [first])
+  await slide([first], first)
+  await touch('touchStart', [first, other])
+  await slide([first, other], first)
+  await touch('touchEnd', [other])
+  await slide([other], other)
+  await touch('touchEnd', [])
+  await settle(page)
+  const swapped = await read(page)
+  const wantSwap = -120 / swapped.cellPixels
+  const gotSwap = swapped.x - beforeSwap.x
+  check(scope, 'steering passes to the finger still down', Math.abs(gotSwap - wantSwap) < 0.05,
+    `want ${wantSwap.toFixed(2)}, got ${gotSwap.toFixed(2)}`)
 
   // Drive over the start line, which starts the run.
   const toLine = await read(page)
@@ -293,7 +317,7 @@ async function costTable(stage: Stage) {
 
 const stage = await startStage()
 if (mode === 'touch') {
-  for (const phone of phones) await touchLoop(stage, phone)
+  await Promise.all(phones.map((phone) => touchLoop(stage, phone)))
 } else if (mode === 'cost') {
   await costTable(stage)
 } else {
