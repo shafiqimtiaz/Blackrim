@@ -87,7 +87,7 @@ const FACET_CONTRAST = 0.05
 export function part(shape: BufferGeometry, color: number, motion: Motion = {}): BufferGeometry {
   const flat = shape.index ? shape.toNonIndexed() : shape
   const at = flat.getAttribute('position')
-  const { joint = [0, 0, 0], turn = [0, 0, 0], slide = [0, 0, 0], phase = 0, rate = 1 } = motion
+  const { joint = [0, 0, 0], turn = [0, 0, 0], slide = [0, 0, 0], phase = 0, rate = 1, spin = false } = motion
   const colors: number[] = []
   for (let i = 0; i < at.count; i++) {
     const facet = Math.floor(i / 3)
@@ -102,7 +102,7 @@ export function part(shape: BufferGeometry, color: number, motion: Motion = {}):
     .setAttribute('joint', every(joint))
     .setAttribute('turn', every(turn))
     .setAttribute('slide', every(slide))
-    .setAttribute('beat', every([phase, rate]))
+    .setAttribute('beat', every([phase, rate, Number(spin)]))
 }
 
 export const assemble = (parts: BufferGeometry[]): BufferGeometry => mergeGeometries(parts)
