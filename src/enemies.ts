@@ -181,6 +181,7 @@ function strike(world: World, enemy: Enemy, travel: number, ready: boolean, stra
 
 const distanceTo = (world: World, enemy: Enemy) => Math.hypot(world.player.x - enemy.x, world.player.z - enemy.z)
 
+const barrelTurn = 8 // rad per cell
 /** Holds still through a wind-up, then looses its shots. Returns true while it is winding up. */
 function aim(world: World, enemy: Enemy, travel: number) {
   const { every, wind, speedX, ring } = tuning.moves.aim[enemy.kind as keyof typeof tuning.moves.aim]
@@ -196,6 +197,8 @@ function aim(world: World, enemy: Enemy, travel: number) {
   }
   if (enemy.untilShot > wind) return false
   enemy.windup = Math.min(1, 1 - enemy.untilShot / wind)
+  // The barrel follows the player, so the shot leaves where it points.
+  if (!ring) turnTowards(enemy, x, z, barrelTurn * travel)
   if (enemy.untilShot > 0) return true
   enemy.untilShot = every
   const towards = Math.atan2(x, z)
@@ -346,7 +349,9 @@ const minds: Record<CrowdKind, Mind> = {
   },
 
   gunner: (world, enemy, travel) => {
-    if (!aim(world, enemy, travel)) advance(enemy, enemy.speedX, travel)
+    if (aim(world, enemy, travel)) return
+    turnTowards(enemy, 0, 1, barrelTurn * travel)
+    advance(enemy, enemy.speedX, travel)
   },
 
   turret: (world, enemy, travel) => {
