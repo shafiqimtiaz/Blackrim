@@ -329,7 +329,7 @@ export const tuning = {
   // One breath: what is done in one stroke. It is let out after `still` seconds without a drag, and from `from` kills
   // and near misses it pays their number squared, up to `most`, times `pays`. So two long ones beat one endless one.
   // `tick` is the seconds between two steps of its count, and `shown` how long it stays. All by feel.
-  breath: { still: 0.4, from: 3, most: 12, pays: 3, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
+  breath: { still: 0.4, from: 3, most: 12, pays: 0.5, tick: 0.055, shown: 1.6, buzzAt: [6, 10] },
   close: { gap: 0.2, charge: 0.125, points: 10 }, // a near miss, and how much of the clock it fills
   stop: { travel: 4, safeTravel: 0.4 }, // how far the player moves while nothing else does
   echo: { behind: 1.2, travel: 14 }, // the past self: how far back it runs, and for how long

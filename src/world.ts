@@ -532,7 +532,7 @@ export class World {
     this.bestBreath = Math.max(this.bestBreath, count)
     const { from, most, pays } = tuning.breath
     if (count < from) return
-    const points = this.earn(Math.min(count, most) ** 2 * pays)
+    const points = this.earn(Math.round(Math.min(count, most) ** 2 * pays))
     this.events.push({ type: 'breath', ...this.player, count, points })
   }
 

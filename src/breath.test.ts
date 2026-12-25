@@ -32,7 +32,7 @@ const kill = (world: World, count: number) => {
 }
 
 const breaths = (world: World) => world.events.filter((event) => event.type === 'breath')
-const square = (count: number) => Math.min(count, tuning.breath.most) ** 2 * tuning.breath.pays
+const square = (count: number) => Math.round(Math.min(count, tuning.breath.most) ** 2 * tuning.breath.pays)
 
 test('a breath lives through a short lift and not a long one, and pays once', () => {
   const world = running()

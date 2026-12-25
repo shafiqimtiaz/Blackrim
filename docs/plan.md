@@ -174,6 +174,16 @@ stream of shots, and enemy shots stay the brightest thing.
 A pick is an input like a drag, so it goes through the flight and the replay takes the same one. The numbers are in
 `tuning.ts`, the rules in `twists.ts`.
 
+## One breath
+
+What is done in one stroke counts up: every kill and near miss. The breath is let out once no drag has come for 0.4 s,
+so a finger can be put back down, and at death. A Full Stop holds it. From 3 it rings out over the ship, pays through
+the multiplier (count squared, up to a cap, times a half) and its count climbs in notes and buzzes. Kill notes and
+buzz chains start over with each breath. While the ship moves nothing extra shows. The longest one stands in the results.
+
+The last 200 runs are logged on the phone (`save.log`) and go nowhere by themselves. From the third on, "Copy run log" at
+the foot of the start screen copies them as lines of text.
+
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,

@@ -412,8 +412,10 @@ body[data-place='run'] #prompt {
   bottom: calc(env(safe-area-inset-bottom) + 4px);
   min-height: 44px;
   padding: 0 16px;
-  color: var(--dim);
+  color: #c9ccd6;
   font: 500 15px var(--text);
+  /* A ship can lie under it. */
+  background: radial-gradient(closest-side, var(--black) 70%, transparent);
   pointer-events: auto;
 }
 

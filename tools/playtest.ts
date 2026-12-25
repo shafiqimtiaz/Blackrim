@@ -105,6 +105,89 @@ async function pickTwist(page: any, scope: string, { touch, down, up, tap, drag,
   }))
 }
 
+/** A breath holds over a lifted finger and rings out once the ship stands. */
+async function breathe(page: any, scope: string, { touch, shot }: any) {
+  // A finger that stays down while things are broken: a slow machine can't then lose the breath between two commands.
+  let y = 500
+  const press = async () => {
+    await touch('touchStart', [{ x: 100, y }])
+    await touch('touchMove', [{ x: 100, y: (y -= 12) }])
+    await nextFrame(page)
+  }
+  const lift = () => touch('touchEnd', [])
+  const kill = (count: number) => page.evaluate((count: number) => (window as any).flight.do((world: any) => {
+    for (let i = 0; i < count; i++) {
+      world.damage(world.addEnemy('shard', world.player.x + 3, world.player.z - 3, 0), Infinity)
+    }
+  }), count)
+  const held = () => page.evaluate(() => (window as any).world.breath as number)
+  // Nothing else may join the breath or end the run.
+  await page.evaluate(() => (window as any).flight.do((world: any) => {
+    world.die = () => {}
+    world.nearMiss = () => {}
+    world.enemies.count = world.shots.count = 0
+    world.horizonZ = world.player.z + 6
+  }))
+  await page.waitForFunction(() => (window as any).world.breath === 0)
+  // Software drawing takes longer than the breath waits, so the timing part runs without it.
+  const drawing = (on: boolean) => page.evaluate((on: boolean) => {
+    const view = (window as any).view
+    if (on) delete view.render
+    else view.render = () => {}
+  }, on)
+  await drawing(false)
+  await press()
+  await kill(2)
+  await lift()
+  await page.waitForTimeout(200)
+  await press()
+  await kill(1)
+  check(scope, 'a breath holds over a lifted finger', (await held()) === 3, `${await held()}`)
+  await drawing(true)
+  await lift()
+  await page.waitForFunction(() => (window as any).world.breath === 0)
+  await page.waitForTimeout(400)
+  const tally = () => page.locator('#breath').evaluate((element: HTMLElement) =>
+    ({ text: element.textContent ?? '', shown: element.getAnimations().length > 0 }))
+  const small = await tally()
+  check(scope, 'it rings out once the ship stands', small.shown && small.text.startsWith('3 in one breath+'), small.text)
+  await shot('breath-small')
+  await press()
+  await kill(14)
+  check(scope, 'a new drag cuts the tally short', !(await tally()).shown)
+  await lift()
+  await page.waitForFunction(() => (window as any).world.breath === 0)
+  await page.waitForTimeout(900)
+  check(scope, 'a long breath is counted in full', (await tally()).text.startsWith('14 in one breath'), (await tally()).text)
+  await shot('breath-large')
+  await page.evaluate(() => (window as any).flight.do((world: any) => {
+    delete world.die
+    delete world.nearMiss
+  }))
+}
+
+/** The run log is offered on the start screen after a few runs, and copying it does not steer. */
+async function copyLog(page: any, scope: string, { tap, shot }: any) {
+  const button = page.locator('#copyLog')
+  check(scope, 'the run log is not offered after one run', !(await button.isVisible()))
+  await page.evaluate(() => {
+    const { save } = window as any
+    while (save.log.length < 3) save.log.push({ ...save.log[0] })
+    navigator.clipboard.writeText = async (text) => void ((window as any).copied = text)
+  })
+  await nextFrame(page)
+  await shot('copy-log')
+  const box = (await button.boundingBox())!
+  const before = await read(page)
+  await tap({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+  await settle(page)
+  const after = await read(page)
+  const text: string = await page.evaluate(() => (window as any).copied ?? '')
+  check(scope, 'a tap copies the runs as lines and says so',
+    text.split('\n').length === 3 && (await button.textContent()) === 'Copied', JSON.stringify(text.split('\n')[0]))
+  check(scope, 'copying does not steer', after.x === before.x && after.z === before.z && after.lobby)
+}
+
 /** A button by its accessible name, when the page has it. The buttons are still being added, so none is required. */
 async function optionalButton(page: any, name: RegExp) {
   const button = page.getByRole('button', { name })
@@ -219,6 +302,8 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
       `want ${want.toFixed(2)}, got ${(after.z - before.z).toFixed(2)}`)
   }
 
+  if (!naturalDeath) await breathe(page, scope, { touch, shot })
+
   // Die: an enemy on the player. Keep the finger moving so the world runs and the enemy touches.
   if (!(await read(page)).death) {
     await page.evaluate(() => {
@@ -257,6 +342,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
     again ? 'Fly again button' : 'tap on the screen')
   await page.waitForTimeout(300)
   await shot('restarted')
+  await copyLog(page, scope, { tap, shot })
   await drag(0, -60)
   await settle(page)
   const second = await read(page)

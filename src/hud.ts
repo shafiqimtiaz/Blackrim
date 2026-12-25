@@ -110,9 +110,11 @@ export class Hud {
   ring({ x, z, count, points }: Point & { count: number; points: number }) {
     this.hush()
     this.rung = { count, points, since: performance.now() }
-    const at = this.view.project({ x, z: z - 0.5 }, 0)
+    // Clear of the ship and of the clock round it, and above any words already up there.
+    const at = this.view.project({ x, z: z - 0.65 }, 0)
+    const banner = this.banner.getAnimations().length ? this.banner.getBoundingClientRect().top : Infinity
     this.breath.style.translate =
-      `clamp(8px, ${at.x * innerWidth}px - 50%, 100vw - 100% - 8px) calc(${at.y * innerHeight}px - 100%)`
+      `clamp(8px, ${at.x * innerWidth}px - 50%, 100vw - 100% - 8px) calc(${Math.min(at.y * innerHeight, banner)}px - 100%)`
     this.breath.style.setProperty('--count', String(Math.min(count, tuning.breath.most)))
     this.countUp()
     this.breath.animate({ opacity: [0, 1, 1, 0], offset: [0, 0.06, 0.8, 1] }, { duration: tuning.breath.shown * 1000 })
@@ -296,7 +298,7 @@ export class Hud {
       const x = centre > 0 && centre < innerWidth ? inside : centre
       // Nor is one cut off by the bottom while its ship still shows.
       const y = at.y * innerHeight
-      const lowest = innerHeight - lines.length * 16 - 6
+      const lowest = innerHeight - lines.length * 16 - (this.copyLog.hidden ? 6 : 48)
       label.style.translate = `calc(${x}px - 50%) ${y < innerHeight + 30 ? Math.min(y, lowest) : y}px`
     }
   }
