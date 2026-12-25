@@ -63,6 +63,10 @@ export function moveEnemy(world: World, enemy: Enemy, travel: number) {
   minds[enemy.kind](world, enemy, travel, herdOf(world, enemy))
 }
 
+/** How much of a shot gets through. A bulldozer's blade takes half of whatever meets it head on. */
+export const shotShare = (target: { kind: string; dx?: number; dz?: number }, shot: { dx: number; dz: number }) =>
+  target.kind === 'bulldozer' && shot.dx * target.dx! + shot.dz * target.dz! < -0.7 ? tuning.herds.bladeShare : 1
+
 /** What the members of one herd know about each other, taken once per step. */
 type Herd = {
   count: number

@@ -1,6 +1,6 @@
 import { Arsenal, type Bullet, type BulletKind, moveBullet, type WeaponKind, weaponKinds } from './arsenal.ts'
 import type { BossKind } from './bosses.ts'
-import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy } from './enemies.ts'
+import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
@@ -390,7 +390,7 @@ export class World {
       this.events.push({ type: 'spark', x: bullet.x, z: bullet.z, from: bullet.kind })
       if ('frozen' in target && stats.freeze) this.freeze(target, stats.freeze)
       if (stats.splash) this.explode(bullet, stats.splash, stats.damage, stats.push)
-      else this.damage(target, stats.damage, { x: bullet.dx * stats.push, z: bullet.dz * stats.push })
+      else this.damage(target, stats.damage * shotShare(target, bullet), { x: bullet.dx * stats.push, z: bullet.dz * stats.push })
       if (!stats.pierce || !('frozen' in target)) return false
       bullet.struck.push(target)
       return true
