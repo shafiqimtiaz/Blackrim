@@ -1,6 +1,5 @@
 import {
-  DirectionalLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
-  Scene, Vector3, WebGLRenderer,
+  DirectionalLight, MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import { Actors } from './actors.ts'
 import { Effects } from './effects.ts'
@@ -22,7 +21,6 @@ export class View {
   private scenery = new Scenery(this.scene, this.sun)
   private actors: Actors
   private effects = new Effects(this.scene)
-  private line: Mesh
   private point = new Vector3()
   private shake = 0
   private seenTravel = 0
@@ -35,9 +33,6 @@ export class View {
     this.sun.shadow.mapSize.set(1024, 1024)
     Object.assign(this.sun.shadow.camera, { left: -4, right: 4, top: 6, bottom: -6, near: 1, far: 16 })
     this.scene.add(this.sun, this.sun.target)
-    this.line = new Mesh(new PlaneGeometry(40, 0.12), new MeshBasicMaterial({ color: palette.player }))
-    this.line.rotation.x = -Math.PI / 2
-    this.scene.add(this.line)
     this.actors = new Actors(this.scene, world)
   }
 
@@ -128,11 +123,9 @@ export class View {
       tuning.camera.height,
       player.z + this.cameraBehind + Math.sin(now * 113) * shake,
     )
-    this.sun.position.set(player.x - 2.5, 7, player.z + 1.5)
     this.sun.target.position.set(player.x, 0, player.z)
     this.sun.target.updateMatrixWorld()
-    this.scenery.update(player, world.darknessZ, now)
-    this.line.position.set(player.x, 0.006, world.waves.lineZ)
+    this.scenery.update(world, now)
     this.actors.update(world, playerStep)
     this.effects.update(step)
     this.renderer.render(this.scene, this.camera)
