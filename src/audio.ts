@@ -2,6 +2,7 @@ import { PAD } from '../music/score.ts'
 import { renderSound, type SoundName } from '../music/sounds.ts'
 import { RATE } from '../music/synth.ts'
 import { isBoss } from './enemies.ts'
+import { rushTravel } from './gates.ts'
 import type { Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { BodyKind, GameEvent, World } from './world.ts'
@@ -28,7 +29,8 @@ export const moodOf = (world: World): Mood => ({
   place: world.lobby ? 'lobby' : world.death ? 'dead' : 'run',
   world: world.regionAt(world.player.z),
   ahead: world.fork?.ways.map((way) => way.region) ?? [],
-  pace: Math.min(1, Math.hypot(world.velocity.x, world.velocity.z) / tuning.player.maxSpeed),
+  // A rush runs on under a lifted finger, and the music with it.
+  pace: Math.min(1, Math.max(Math.hypot(world.velocity.x, world.velocity.z), rushTravel(world, 1)) / tuning.player.maxSpeed),
   danger: world.danger,
   multiplier: world.multiplier,
   boss: world.boss !== undefined,
@@ -449,9 +451,10 @@ export class SoundEngine {
         return this.sound('swallow', 0.3)
       case 'bait':
         // The swallow is already heard.
-      // The gates give it its sound.
+      case 'gate':
+        return this.sound('horn', 0.4)
       case 'prize':
-        return
+        return this.sound('gift', 0.5)
       case 'passed':
         return this.sound('gift', 0.4)
       case 'close':

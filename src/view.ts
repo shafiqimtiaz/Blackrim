@@ -170,6 +170,14 @@ export class View {
         case 'resume':
           this.effects.ring(player, palette.accent, 3)
           break
+        case 'gate':
+          this.addShake(0.35)
+          this.effects.ring(player, palette.accent, 4.5, true)
+          this.effects.flash(player, 1.6)
+          break
+        case 'prize':
+          this.effects.ring(player, palette.rim, 3)
+          break
         case 'weapon':
         case 'character':
         case 'shield':

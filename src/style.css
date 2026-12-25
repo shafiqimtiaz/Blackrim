@@ -67,7 +67,8 @@ i {
 #forks,
 #popups,
 #offers,
-#stopped {
+#stopped,
+#rush {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -100,7 +101,8 @@ i {
 
 /* Names and prices under whatever stands on each spot, and where each way on leads. */
 #labels div,
-#forks div {
+#forks div,
+#gate {
   position: absolute;
   left: 0;
   top: 0;
@@ -110,19 +112,22 @@ i {
   font-size: 13px;
   line-height: 1.15;
 }
-#forks div {
+#forks div,
+#gate {
   font-size: 15px;
   text-align: center;
   text-shadow: var(--shade), var(--shade);
 }
 #labels b,
-#forks b {
+#forks b,
+#gate b {
   padding-top: 2px;
   border-top: 1px solid transparent;
   font-weight: 600;
 }
 #labels span,
-#forks span {
+#forks span,
+#gate span {
   color: #c9ccd6;
 }
 #labels .near {
@@ -487,6 +492,62 @@ body[data-place='run'] #prompt {
   width: 200px;
   height: 2px;
   background: var(--ink);
+}
+
+/* A rush: what is left drains away in a slim orange bar, a notch for each second, and thin streaks run down the
+   edges, clear of the middle where the shots are. */
+#rush p {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 6% + 10px);
+  left: 0;
+  right: 0;
+  color: var(--accent);
+  font: 600 22px/1.3 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: var(--shade), var(--shade);
+}
+#rushLeft {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 6%);
+  left: calc(50% - 100px);
+  width: 200px;
+  height: 4px;
+  background: var(--accent);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 23px, transparent 23px 25px);
+  mask: repeating-linear-gradient(90deg, #000 0 23px, transparent 23px 25px);
+  transform-origin: left;
+}
+#rush::before,
+#rush::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 9px;
+  background:
+    linear-gradient(transparent, #ffdba0 70%, transparent) 0 0 / 1px 190px,
+    linear-gradient(transparent, #ff8038 70%, transparent) 7px 90px / 1px 260px;
+  background-repeat: repeat-y;
+  opacity: 0.55;
+  animation: run 0.9s linear infinite;
+}
+#rush::after {
+  left: auto;
+  right: 3px;
+  animation-delay: -0.45s;
+}
+@keyframes run {
+  to {
+    background-position: 0 190px, 7px 350px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #rush::before,
+  #rush::after {
+    animation: none;
+  }
 }
 
 /* The scene stays, dimmed, with the cards down where a thumb reaches them. */
