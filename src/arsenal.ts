@@ -221,7 +221,7 @@ export class Arsenal {
           this.launch(world, kind, 0, offset * 0.24)
           break
         case 'mine':
-          this.launch(world, 'mine', 0, offset * 0.4, tuning.player.length)
+          this.launch(world, 'mine', 0, offset * 0.4, tuning.characters[world.character].length)
           break
       }
     }
