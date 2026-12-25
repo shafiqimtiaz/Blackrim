@@ -403,7 +403,7 @@ export class Actors {
         this.carry(pad.kind, pad, Math.PI, 0, 0, tuning.lobby.shelfSize)
         return this.bodies[pad.kind].add(this.dummy, plain, 0, 0, 0.4)
       }
-      this.stand(pad)
+      this.stand(pad, 0, 0, 1, tuning.lobby.padSize)
       if (pad.kind === 'weapon') this.dummy.rotation.y = travel * 2.5
       this.pads[pad.kind].add(this.dummy, pad.kind === 'hard' && !hardOpen(lobby.save) ? dim : plain, travel)
     })

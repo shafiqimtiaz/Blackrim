@@ -341,7 +341,6 @@ body[data-place='run'] #prompt {
   text-transform: uppercase;
   white-space: nowrap;
 }
-/* The start line runs under the title block, so it fades out behind the words instead of striking them through. */
 #title,
 #prompt {
   padding-inline: 24px;

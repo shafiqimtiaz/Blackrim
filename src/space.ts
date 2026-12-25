@@ -293,10 +293,10 @@ export function createStars() {
           vec2 way = (along.xy / along.w - gl_Position.xy / gl_Position.w)
             * vec2(projectionMatrix[1][1] / projectionMatrix[0][0], 1.0);
           float dot_ = max(1.2, look.x * scale * projectionMatrix[1][1] / -seen.z);
-          gl_PointSize = dot_ * (1.0 + pull * 7.0);
+          gl_PointSize = dot_ * (1.0 + pull * 5.0);
           smear = vec3(normalize(way + 1e-5), pull);
           thick = dot_ / gl_PointSize;
-          color = mix(vec3(0.72, 0.8, 1.0), vec3(1.0, 0.86, 0.68), max(pull, step(0.8, look.z))) * look.y;
+          color = mix(vec3(0.72, 0.8, 1.0), vec3(1.0, 0.86, 0.68), max(pull, step(0.8, look.z))) * look.y * (1.0 - 0.6 * pull);
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 color;

@@ -17,11 +17,11 @@ export type Pad = Point & {
   pressed: boolean
 }
 
-/** The floor before the first line. Driving onto a pad uses it, crossing the line starts the run. */
+/** The space before the first line. Flying onto a pad uses it, crossing the line starts the run. */
 export class Lobby {
   pads = new Pool<Pad>(24, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
   readonly save: Save
-  /** How far back the player can go, past the last row of toys. */
+  /** How far back the player can go, past the last row of ships. */
   private reachBack = tuning.lobby.reachBack
 
   constructor(save: Save, random: () => number = Math.random) {
@@ -114,13 +114,13 @@ export class Lobby {
   }
 
   private lineUpCharacters() {
-    const { characterSpacing, characterRowSpacing, characterStagger, characterZ, perRow, reachBack } = tuning.lobby
+    const { characterSpacing, characterRowSpacing, characterZ, perRow, reachBack } = tuning.lobby
     const ready = characterKinds.filter((kind) => kind === starter || this.save.runs[kind])
     ready.forEach((kind, i) => {
       const row = Math.floor(i / perRow)
       const column = i % perRow
       const x = (column - (Math.min(perRow, ready.length - row * perRow) - 1) / 2) * characterSpacing
-      const z = characterZ + row * characterRowSpacing + (column % 2) * characterStagger
+      const z = characterZ + row * characterRowSpacing
       const pad = this.pads.find((pad) => pad.kind === kind)
       if (pad) Object.assign(pad, { x, z })
       else this.addPad(kind, x, z)

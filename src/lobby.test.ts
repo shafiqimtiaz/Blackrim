@@ -27,21 +27,20 @@ test('with every ship owned, each has a pad of its own in rows behind the others
   const { world } = inLobby({ runs: everyRun })
   const pads = characterPads(world)
   assert.equal(new Set(pads).size, characterKinds.length)
-  const { characterSpacing, characterZ, perRow, reachX } = tuning.lobby
+  const { characterSpacing, characterZ, reachX } = tuning.lobby
   for (const [i, a] of pads.entries()) {
     assert.ok(a.z >= characterZ && Math.abs(a.x) <= reachX)
     for (const b of pads.slice(i + 1)) {
       assert.ok(Math.abs(a.x - b.x) > characterSpacing - 0.01 || Math.abs(a.z - b.z) > 0.6)
     }
   }
-  assert.equal(new Set(pads.slice(0, perRow).map((pad) => pad.z)).size, 2) // every other one set back
   const last = pads[pads.length - 1]
   Object.assign(world.player, { x: last.x, z: last.z - 0.2 })
   drive(world, 0, 1)
   assert.ok(world.player.z >= last.z)
 })
 
-test('walking back onto a ship picks it, and heading for the line passes through the rows', () => {
+test('flying back onto a ship picks it, and heading for the line passes through the rows', () => {
   const { world } = inLobby({ runs: everyRun })
   const [, second] = characterPads(world)
   Object.assign(world.player, { x: second.x, z: second.z - 1 })
