@@ -35,18 +35,16 @@ const stalker = (): Model => ({
       { z: 0.2, width: 0.19, up: 0.11 }, { z: 0.46, width: 0, up: 0 },
     ]), teal),
     ...pair((s) => {
-      const flap: Motion = { joint: [s * 0.07, 0, 0], turn: [0, s * 0.12, 0], rate: 1.3 }
       return [
         part(plate(sided(s, [[0.05, 0.2], [0.3, 0.16], [0.49, -0.08], [0.5, -0.52], [0.36, -0.2], [0.23, -0.32], [0.2, -0.13], [0.06, -0.14]]), 0.09,
-          [s * 0.25, 0]), teal, flap, 0.08),
+          [s * 0.25, 0]), teal, {}, 0.08),
         part(plate(sided(s, [[0.05, -0.14], [0.18, -0.42], [0.06, -0.3]]), 0.04), night, {}, 0.1),
-        ...seam(sided(s, [[0.08, 0.2], [0.3, 0.16], [0.49, -0.08], [0.5, -0.52]]), 0.034, cyan, flap, 0.012),
+        ...seam(sided(s, [[0.08, 0.2], [0.3, 0.16], [0.49, -0.08], [0.5, -0.52]]), 0.034, cyan, {}, 0.012),
         ...seam(sided(s, [[0.09, 0.25], [0.15, 0.47]]), 0.03, bone, {}, 0.01, 0.2),
       ]
     }).flat(),
     slit(0, 0.11, 0.21, 0.09, 0.19, cyan),
   ]),
-  gait: 'glide',
   lights: [{ at: [0, 0.14, 0.21], size: 0.42, color: cyan }],
 })
 
@@ -68,7 +66,6 @@ const orbiter = (): Model => ({
     ...seam([[-0.24, 0.2], [-0.13, 0.54]], 0.026, bone),
     slit(-0.13, 0.12, 0.24, 0.09, 0.2, cyan),
   ]),
-  gait: 'glide',
   lights: [{ at: [-0.13, 0.15, 0.24], size: 0.4, color: cyan }],
 })
 
@@ -80,10 +77,9 @@ const flanker = (): Model => ({
       { z: 0.42, width: 0, up: 0 },
     ]), teal, {}, 0.06),
     ...pair((s) => {
-      const sweep: Motion = { joint: [s * 0.05, 0, -0.06], turn: [0, s * 0.1, 0], rate: 1.6 }
       return [
-        part(plate(sided(s, [[0.05, 0.03], [0.4, 0.4], [0.3, 0.02], [0.05, -0.17]]), 0.06, [s * 0.17, -0.01]), teal, sweep, 0.1),
-        ...seam(sided(s, [[0.06, -0.17], [0.3, 0.02], [0.4, 0.4]]), 0.03, cyan, sweep, 0.012),
+        part(plate(sided(s, [[0.05, 0.03], [0.4, 0.4], [0.3, 0.02], [0.05, -0.17]]), 0.06, [s * 0.17, -0.01]), teal, {}, 0.1),
+        ...seam(sided(s, [[0.06, -0.17], [0.3, 0.02], [0.4, 0.4]]), 0.03, cyan, {}, 0.012),
         // Two tail booms running straight back, each with its own fin.
         part(hull([
           { z: -0.52, width: 0, up: 0, x: s * 0.14 }, { z: -0.24, width: 0.09, up: 0.06, x: s * 0.14 },
@@ -95,23 +91,20 @@ const flanker = (): Model => ({
     }).flat(),
     slit(0, 0.1, 0.08, 0.075, 0.2, cyan),
   ]),
-  gait: 'glide',
   lights: [{ at: [0, 0.12, 0.08], size: 0.36, color: cyan }],
 })
 
 // All span and no body: a ragged night wing whose whole front edge burns.
 const diver = (): Model => ({
   geometry: assemble(pair((s) => {
-    const flap: Motion = { turn: [0, 0, s * 0.22], rate: 1.1 }
     return [
       part(plate(sided(s, [
         [0, 0.19], [0.3, 0.14], [0.68, -0.12], [0.45, -0.05], [0.42, -0.22], [0.3, -0.07], [0.19, -0.25], [0.11, -0.08], [0, -0.17],
-      ]), 0.08, [s * 0.2, 0.04]), teal, flap, 0.08),
-      ...seam(sided(s, [[0, 0.19], [0.3, 0.14], [0.68, -0.12]]), 0.036, cyan, flap, 0.014),
+      ]), 0.08, [s * 0.2, 0.04]), teal, {}, 0.08),
+      ...seam(sided(s, [[0, 0.19], [0.3, 0.14], [0.68, -0.12]]), 0.036, cyan, {}, 0.014),
       slit(s * 0.08, 0.07, 0.1, 0.055, 0.13, cyan),
     ]
   }).flat()).scale(0.88, 1, 0.88),
-  gait: 'glide',
   lights: [{ at: [0, 0.1, 0.1], size: 0.4, color: cyan }],
 })
 
@@ -148,22 +141,20 @@ const fang = (): Model => ({
       { z: -0.46, width: 0, up: 0 }, { z: -0.24, width: 0.2, up: 0.11 }, { z: -0.06, width: 0, up: 0 },
     ]), teal, {}, 0.08),
     ...pair((s) => {
-      const bite: Motion = { joint: [s * 0.04, 0, -0.22], turn: [0, s * 0.2, 0], rate: 1.6 }
       return [
         // Hooked, with a barb at the elbow, and never quite shut.
         part(plate(sided(s, [
           [0.03, -0.25], [0.23, -0.18], [0.39, -0.08], [0.29, 0.02], [0.3, 0.25], [0.09, 0.47], [0.18, 0.25], [0.08, 0.19],
           [0.19, 0.11], [0.09, 0.02], [0.16, -0.04], [0.05, -0.12],
-        ]), 0.09, [s * 0.23, 0.04]), teal, bite, 0.08),
+        ]), 0.09, [s * 0.23, 0.04]), teal, {}, 0.08),
         ...seam(sided(s, [[0.05, -0.12], [0.16, -0.04], [0.09, 0.02], [0.19, 0.11], [0.08, 0.19], [0.18, 0.25], [0.09, 0.47]]),
-          0.024, cyan, bite, 0.015),
-        ...seam(sided(s, [[0.23, -0.18], [0.39, -0.08], [0.29, 0.02], [0.3, 0.25], [0.09, 0.47]]), 0.02, bone, bite, 0.008, 0.2),
+          0.024, cyan, {}, 0.015),
+        ...seam(sided(s, [[0.23, -0.18], [0.39, -0.08], [0.29, 0.02], [0.3, 0.25], [0.09, 0.47]]), 0.02, bone, {}, 0.008, 0.2),
         part(spar([s * 0.06, -0.26], [s * 0.21, -0.45], 0.06, 0), teal, {}, 0.12),
       ]
     }).flat(),
     slit(0, 0.12, -0.23, 0.09, 0.17, cyan),
   ]),
-  gait: 'glide',
   lights: [{ at: [0, 0.14, -0.23], size: 0.38, color: cyan }],
 })
 
@@ -229,7 +220,6 @@ const twister = (): Model => {
       ].map((piece) => piece.rotateY((arm * Math.PI * 2) / 3))),
       slit(0, 0.09, 0, 0.11, 0.13, green, spin),
     ]).scale(0.85, 1, 0.85),
-    gait: 'hover',
     lights: [{ at: [0, 0.12, 0], size: 0.4, color: green }],
   }
 }
@@ -238,13 +228,12 @@ const twister = (): Model => {
 const vane = (): Model => ({
   geometry: assemble([
     ...pair((s) => {
-      const flap: Motion = { turn: [0, 0, s * 0.35], rate: 1.8 }
       // Each leaf is pointed at both ends and fullest behind the shoulder.
       const rim = sided(s, [[0.05, 0.33], [0.2, 0.2], [0.34, -0.01], [0.3, -0.14], [0.17, -0.17], [0.07, -0.36]])
       return [
-        part(plate([...rim, [s * 0.035, -0.06]], 0.08, [s * 0.15, 0]), moss, flap, 0.12),
-        ...seam(rim, 0.03, green, flap, 0.012),
-        ...seam(sided(s, [[0.07, -0.3], [0.15, 0], [0.08, 0.28]]), 0.014, green, flap, 0.045),
+        part(plate([...rim, [s * 0.035, -0.06]], 0.08, [s * 0.15, 0]), moss, {}, 0.12),
+        ...seam(rim, 0.03, green, {}, 0.012),
+        ...seam(sided(s, [[0.07, -0.3], [0.15, 0], [0.08, 0.28]]), 0.014, green, {}, 0.045),
       ]
     }).flat(),
     part(hull([
@@ -252,7 +241,6 @@ const vane = (): Model => ({
     ]), moss, {}, 0.15),
     slit(0, 0.08, 0.07, 0.045, 0.14, green),
   ]).scale(0.82, 1, 0.82),
-  gait: 'glide',
   lights: [{ at: [0, 0.1, 0.07], size: 0.3, color: green }],
 })
 

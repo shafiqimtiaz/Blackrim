@@ -88,14 +88,16 @@ class Cast {
     this.troop = new Troop(scene, model.geometry, capacity)
   }
 
-  /** Drawn where the dummy is. */
-  add(dummy: Object3D, tint = plain, stride = 0, effort = 1, shine = 1) {
+  /** Drawn where the dummy is. An engine, being a light at the back, burns with a flame this long. */
+  add(dummy: Object3D, tint = plain, stride = 0, effort = 1, shine = 1, flame = 0) {
     dummy.updateMatrix()
     this.troop.add(dummy.matrix, tint, stride, effort)
     if (!this.model.lights || !shine) return
     for (const { at, size, color } of this.model.lights) {
       const { x, y, z } = this.at.fromArray(at).applyMatrix4(dummy.matrix)
       this.glows.add(x, y, z, size * dummy.scale.x, color, shine)
+      if (!flame || at[2] > -0.2) continue
+      for (let i = 1; i < 5; i++) this.glows.add(x, y, z + i * flame * 0.18, size * (0.9 - i * 0.13), color, shine * (1 - i * 0.18))
     }
   }
 }
@@ -121,11 +123,10 @@ export class Actors {
   /** The recoil: how far back the player is pushed, and how fast that changes. */
   private kickBack = 0
   private kickSpeed = 0
-  /** The player's speed, followed slowly, so that the difference says how they speed up. */
+  /** The player's speed, and how much of it is sideways, both evened out. */
   private pace = 0
+  private slip = 0
   private flash = 0
-  /** How far into its stride the player is moving, so a still player stands still. */
-  private effort = 0
 
   constructor(scene: Scene, glows: Glows, world: World) {
     this.scene = scene
@@ -177,8 +178,9 @@ export class Actors {
     return this.bodies[kind].model.geometry
   }
 
-  kick() {
-    this.kickSpeed += 1.1
+  /** The slower a weapon, the harder it kicks: a fast one would only make the ship shiver. */
+  kick(every: number) {
+    this.kickSpeed += Math.min(1.1, every)
   }
 
   flashClock() {
@@ -191,7 +193,10 @@ export class Actors {
     this.echo?.troop.clear()
     this.crystals.count = 0
     this.recoil(step)
-    this.placePlayer(world, step, seconds, hidden)
+    if (!hidden) this.placePlayer(world, step)
+    if (world.echo) this.placeEcho(world.echo, world.character, world.stride - tuning.echo.behind)
+    this.placeShield(world, hidden)
+    this.placeClock(world, seconds, hidden)
     world.enemies.each((enemy) => this.placeEnemy(enemy))
     this.placeRest(world)
     for (const troop of this.troops) troop.flush()
@@ -217,47 +222,31 @@ export class Actors {
   }
 
   /** Puts the dummy down as a body of this kind carrying itself, `s` cells into its way. */
-  private carry(kind: BodyKind, at: Point, yaw: number, s: number, effort: number, size = 1) {
+  private carry(kind: BodyKind, at: Point, yaw: number, s: number, size = 1) {
     const { gait } = this.bodies[kind].model
-    let y = Math.sin(s * 3) * 0.04 * effort
-    let pitch = 0
-    let roll = 0
-    let wag = 0
-    if (gait === 'glide') {
-      roll = Math.sin(s * 2.2) * 0.12 * effort
-      pitch = Math.sin(s * 3 + 1.2) * 0.05 * effort
-    } else if (gait === 'tumble') {
-      roll = s * 2.6
-    } else if (gait === 'swim') {
-      wag = Math.sin(s * 5) * 0.14 * effort
-      roll = Math.sin(s * 4 + 1.5) * 0.1 * effort
+    this.dummy.position.set(at.x, FLIGHT, at.z)
+    this.dummy.rotation.set(0, yaw, gait === 'tumble' ? s * 2.6 : 0, 'YXZ')
+    if (gait === 'swim') {
+      this.dummy.position.y += Math.sin(s * 3) * 0.04
+      this.dummy.rotation.y += Math.sin(s * 5) * 0.14
+      this.dummy.rotation.z = Math.sin(s * 4 + 1.5) * 0.1
     }
-    this.dummy.position.set(at.x, FLIGHT + y, at.z)
-    this.dummy.rotation.set(pitch, yaw + wag, roll, 'YXZ')
     this.dummy.scale.setScalar(size)
     return this.dummy
   }
 
-  private placePlayer(world: World, step: number, seconds: number, hidden: boolean) {
-    const { player, velocity, character, stride } = world
-    this.effort += (Math.min(1, step * 40) - this.effort) * 0.25
-    this.pace += (Math.hypot(velocity.x, velocity.z) - this.pace) * Math.min(1, seconds * 8)
-    const surge = clamp(Math.hypot(velocity.x, velocity.z) - this.pace, 2)
-    if (!hidden) {
-      // Turning is small on purpose: the player always fires up the screen.
-      const yaw = Math.atan2(clamp(velocity.x * 0.12, 0.45), -1)
-      const at = { x: player.x, z: player.z + this.kickBack }
-      const dummy = this.carry(character, at, yaw, stride, this.effort)
-      // Speeding up it leans in and stretches, braking it rocks back, and a shot throws its nose up.
-      dummy.rotation.x += surge * 0.12 - this.kickBack * 3
-      dummy.rotation.z += clamp(velocity.x * 0.07, 0.3)
-      dummy.scale.z *= 1 + surge * 0.05
-      dummy.scale.y *= 1 - surge * 0.035
-      this.bodies[character].add(dummy, plain, stride, this.effort, 0.55 + 0.45 * this.effort)
-    }
-    if (world.echo) this.placeEcho(world.echo, character, stride - tuning.echo.behind)
-    this.placeShield(world, hidden)
-    this.placeClock(world, seconds, hidden)
+  private placePlayer({ player, velocity, character, stride }: World, step: number) {
+    // It settles with travel, not time, so a stopped ship hangs in the middle of its turn.
+    const settling = stride ? Math.min(1, step * 4) : 1
+    this.pace += (Math.hypot(velocity.x, velocity.z) - this.pace) * settling
+    this.slip += (velocity.x - this.slip) * settling
+    // Turning is small on purpose: the player always fires up the screen.
+    const yaw = Math.atan2(clamp(this.slip * 0.12, 0.45), -1)
+    const dummy = this.carry(character, { x: player.x, z: player.z + this.kickBack }, yaw, stride)
+    dummy.rotation.x -= clamp(this.pace * 0.03, 0.15)
+    dummy.rotation.z += clamp(this.slip * 0.13, 0.6)
+    const burn = clamp(this.pace * 0.2, 1)
+    this.bodies[character].add(dummy, plain, stride, 1, 0.6 + 0.4 * burn, burn)
   }
 
   private placeEcho(at: Point, character: CharacterKind, stride: number) {
@@ -273,7 +262,7 @@ export class Actors {
       this.echo = { kind: character, troop }
     }
     ghostClock.value = stride
-    this.carry(character, at, Math.PI, stride, 1, 1.06)
+    this.carry(character, at, Math.PI, stride, 1.06)
     this.dummy.updateMatrix()
     this.echo.troop.add(this.dummy.matrix, plain, stride)
   }
@@ -323,7 +312,7 @@ export class Actors {
       return
     }
     const yaw = Math.atan2(enemy.dx, enemy.dz)
-    const dummy = this.carry(kind, enemy, yaw, stride, 1)
+    const dummy = this.carry(kind, enemy, yaw, stride)
 
     // Banking into turns.
     let posture = this.postures.get(enemy)
@@ -399,7 +388,7 @@ export class Actors {
     if (!lobby) return
     lobby.pads.each((pad) => {
       if (!stands(pad.kind)) {
-        this.carry(pad.kind, pad, Math.PI, 0, 0, tuning.lobby.shelfSize)
+        this.carry(pad.kind, pad, Math.PI, 0, tuning.lobby.shelfSize)
         return this.bodies[pad.kind].add(this.dummy, plain, 0, 0, 0.4)
       }
       this.stand(pad, 0, 0, 1, tuning.lobby.padSize)

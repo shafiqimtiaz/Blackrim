@@ -119,7 +119,7 @@ export class View {
     for (const event of events) {
       switch (event.type) {
         case 'shoot':
-          this.actors.kick()
+          this.actors.kick(tuning.characters[character].every)
           this.effects.muzzle(player.x, player.z - tuning.characters[character].length / 2 - 0.08)
           break
         case 'spark':

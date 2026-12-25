@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "io.github.shafiqimtiaz.timesprint"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 6
-        versionName "3.0"
+        versionCode 7
+        versionName "3.1"
         // The name is kept in one place, for the page and for the phone.
         resValue "string", "app_name", new groovy.json.JsonSlurper().parse(rootProject.file("../capacitor.config.json")).appName
         aaptOptions {

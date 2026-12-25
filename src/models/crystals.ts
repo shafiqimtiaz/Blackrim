@@ -78,10 +78,8 @@ function dart(): Model {
         { z: 0.62, width: 0, up: 0 },
       ])),
       seam([0, 0.088, -0.24], [0, 0.02, 0.56], 0.026),
-      ...pair((side) => cut(spur([side * 0.02, 0, 0.14], [side * 0.19, 0, -0.27], 0.085, 0.035),
-        { joint: [0, 0, 0.14], turn: [0, side * 0.13, 0], rate: 1.6 })),
+      ...pair((side) => cut(spur([side * 0.02, 0, 0.14], [side * 0.19, 0, -0.27], 0.085, 0.035), {})),
     ]),
-    gait: 'glide',
     lights: [halo(0.45, 0.12)],
   }
 }
@@ -111,23 +109,21 @@ function monolith(): Model {
       })).flat(),
       ...pair((side) => cut(spur([side * 0.2, 0.02, 0], [side * 0.57, 0, -0.08], 0.14, 0.08), { slide: [side * 0.035, 0, 0], rate: 0.6 })),
     ]).scale(0.84, 1, 0.9),
-    gait: 'hover',
     lights: [halo(0.95, 0, 0.2)],
   }
 }
 
 /** Three fat stones in a row, strung on a dark spine. */
 function hauler(): Model {
-  const car = (z: number, width: number, phase: number) => {
-    const sway: Motion = { joint: [0, 0, z], turn: [0, 0.14, 0], phase, rate: 1.2 }
+  const car = (z: number, width: number) => {
     return [
       cut(hull([
         { z: z - 0.15, width: 0, up: 0 }, { z: z - 0.07, width: width * 0.8, up: 0.13 }, { z: z + 0.03, width, up: 0.17 },
         { z: z + 0.2, width: 0, up: 0 },
-      ]), sway),
+      ]), {}),
       // Dark claws grip each stone from behind.
       ...pair((side) => faceted(spur([side * 0.03, 0.09, z - 0.19], [side * (width / 2 + 0.07), 0, z + 0.04], 0.09, 0.07, 0.5),
-        dusk, worn, sway, 0.14)),
+        dusk, worn, {}, 0.14)),
     ]
   }
   return {
@@ -136,12 +132,11 @@ function hauler(): Model {
         { z: -0.62, width: 0, up: 0 }, { z: -0.5, width: 0.1, up: 0.07 }, { z: 0.42, width: 0.1, up: 0.07 },
         { z: 0.5, width: 0, up: 0 },
       ]),
-      ...car(0.4, 0.54, 0),
-      ...car(-0.01, 0.44, 0.3),
-      ...car(-0.41, 0.34, 0.6),
+      ...car(0.4, 0.54),
+      ...car(-0.01, 0.44),
+      ...car(-0.41, 0.34),
       seam([0, 0.02, 0.5], [0, 0.02, 0.68], 0.05),
     ]),
-    gait: 'glide',
     lights: [halo(0.6, 0.4, 0.1), halo(0.45, -0.38, 0.1)],
   }
 }
@@ -158,7 +153,6 @@ function arrowhead(): Model {
         seam([0, 0.015, 0.26], [side * 0.47, 0.015, -0.22], 0.03),
       ]
     }).flat()),
-    gait: 'glide',
     lights: [halo(0.5, 0.05)],
   }
 }
@@ -175,7 +169,6 @@ function skipper(): Model {
       part(hull([{ z: -0.07, width: 0, up: 0 }, { z: 0, width: 0.1, up: 0.16 }, { z: 0.07, width: 0, up: 0 }]),
         behaviourColor.straight, turning, 1.2),
     ]),
-    gait: 'hover',
     lights: [halo(0.45, 0, 0.1)],
   }
 }
@@ -196,11 +189,9 @@ function ram(): Model {
         hull([
           { z: 0.05, width: 0, up: 0, x: side * 0.16 }, { z: 0.16, width: 0.13, up: 0.1, x: side * 0.19 },
           { z: 0.31, width: 0.075, up: 0.06, x: side * 0.22 }, { z: 0.5, width: 0, up: 0, x: side * 0.17 },
-        ]),
-        { joint: [side * 0.18, 0, 0.12], turn: [0, side * 0.12, 0], rate: 1.5 }, 0.5,
+        ]), {}, 0.5,
       )),
     ]),
-    gait: 'glide',
     lights: [halo(0.45, 0.25)],
   }
 }
@@ -233,7 +224,6 @@ function aegis(): Model {
         { z: -0.34, width: 0, up: 0, y: 0.11 }, { z: -0.07, width: 0.19, up: 0.12, y: 0.13 }, { z: 0.21, width: 0, up: 0, y: 0.11 },
       ]), {}, 0.55),
     ]),
-    gait: 'hover',
     lights: [halo(0.5, 0.35, 0.1), halo(0.45, -0.07, 0.25)],
   }
 }
