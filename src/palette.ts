@@ -25,6 +25,7 @@ export const palette = {
   darkness: 0x120f1c,
   darknessBack: 0x342b4a,
   ember: 0xd9843c,
+  steel: 0x9a958a,
   // The two obstacles: walnut and beech.
   wood: 0x8a6a50,
   woodPale: 0xa88a6c,

@@ -148,41 +148,41 @@ export function kite(): Model {
   }
 }
 
-/** A round cabin, a long tail boom with its own rotor, skids and two long blades going round. */
+/** A round cabin, a long tail boom with its own small rotor, skids and four broad blades going round. */
 export function helicopter(): Model {
   const { main, shade, pale, cream, ink } = tones('helicopter')
   const rotor = spin([0, 0, 0.08], [0, 1, 0], 1.1)
-  const tailRotor = spin([0.055, 0.12, -0.42], [1, 0, 0], 3)
+  const tailRotor = spin([0.06, 0.13, -0.47], [1, 0, 0], 3)
   return {
     gait: 'fly',
     altitude: 0.42,
     geometry: assemble([
       part(loft(8, [
         { at: [0, 0.09, -0.08], width: 0.14, height: 0.13 },
-        { at: [0, 0.07, 0.08], width: 0.3, height: 0.24 },
-        { at: [0, 0.05, 0.23], width: 0.24, height: 0.18 },
-        { at: [0, 0.03, 0.32], width: 0.08, height: 0.07 },
+        { at: [0, 0.07, 0.08], width: 0.32, height: 0.24 },
+        { at: [0, 0.05, 0.23], width: 0.28, height: 0.18 },
+        { at: [0, 0.03, 0.32], width: 0.1, height: 0.07 },
       ]), main),
-      part(loft(8, [
-        { at: [0, 0.13, 0.13], width: 0.17, height: 0.1 },
-        { at: [0, 0.11, 0.24], width: 0.2, height: 0.1 },
-        { at: [0, 0.06, 0.32], width: 0.09, height: 0.06 },
+      part(loft(6, [
+        { at: [0, 0.11, 0.2], width: 0.18, height: 0.11 },
+        { at: [0, 0.08, 0.31], width: 0.13, height: 0.08 },
+        { at: [0, 0.04, 0.34], width: 0, height: 0 },
       ]), pale),
-      part(rod([0, 0.11, -0.05], [0, 0.13, -0.43], 0.05, 0.025, 6), shade),
-      part(panel(chamfered(0.22, 0.07, 0, -0.34, 0.025), 0.11, 0.135, 0), main),
-      part(loft(3, [
-        { at: [0, 0.18, -0.46], width: 0.025, height: 0.13 },
-        { at: [0, 0.13, -0.37], width: 0.02, height: 0.04 },
-      ]), main),
-      part(rod([0.055, 0.04, -0.42], [0.055, 0.2, -0.42], 0.014, 0.014, 4), cream, tailRotor),
-      part(rod([0, 0.18, 0.08], [0, 0.25, 0.08], 0.02), ink),
+      part(rod([0, 0.11, -0.05], [0, 0.13, -0.5], 0.06, 0.035, 6), main),
+      part(panel(chamfered(0.26, 0.09, 0, -0.37, 0.025), 0.12, 0.145, 0), shade),
+      part(rod([0.06, 0.03, -0.47], [0.06, 0.23, -0.47], 0.022, 0.022, 4), cream, tailRotor),
+      part(rod([0.06, 0.13, -0.57], [0.06, 0.13, -0.37], 0.022, 0.022, 4), cream, tailRotor),
+      part(rod([0, 0.18, 0.08], [0, 0.25, 0.08], 0.025, 0.025, 4), ink),
       ...pair((side) => [
         part(rod([side * 0.14, -0.1, -0.08], [side * 0.14, -0.1, 0.24], 0.018), ink),
         part(rod([side * 0.08, 0, 0.08], [side * 0.14, -0.1, 0.08], 0.014), ink),
-        part(panel(chamfered(0.36, 0.05, side * 0.19, 0.08, 0.015), 0.25, 0.262, 0), ink, rotor),
-        part(panel(chamfered(0.07, 0.052, side * 0.34, 0.08, 0.015), 0.255, 0.268, 0), cream, rotor),
       ]).flat(),
-      part(gem(0.035).translate(0, 0.27, 0.08), cream),
+      ...[0, 1, 2, 3].map((i) => part(
+        panel([[0.02, 0.025], [0.25, 0.055], [0.25, -0.045], [0.02, -0.025]], 0.25, 0.268, 0)
+          .rotateY(Math.PI / 4 + (i * Math.PI) / 2).translate(0, 0, 0.08),
+        cream, rotor,
+      )),
+      part(gem(0.045).translate(0, 0.28, 0.08), ink),
     ]),
   }
 }
