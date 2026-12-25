@@ -21,7 +21,7 @@ export type Pad = Point & {
 export class Lobby {
   pads = new Pool<Pad>(24, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
   readonly save: Save
-  /** How far back the player can go, past the last row of animals. */
+  /** How far back the player can go, past the last row of toys. */
   private reachBack = tuning.lobby.reachBack
 
   constructor(save: Save, random: () => number = Math.random) {

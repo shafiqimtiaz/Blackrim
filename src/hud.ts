@@ -7,8 +7,8 @@ import type { Point, World } from './world.ts'
 import { stretchAt, worldAt, type WorldKind } from './worlds.ts'
 
 const worldNames: Record<WorldKind, string> = {
-  bedroom: 'Golden Plain', reef: 'Tide Flats', jungle: 'Fern Valley', sky: 'Cloud Tops', tundra: 'White Silence',
-  workshop: 'The Stopped City',
+  bedroom: 'Moonlit Bedroom', kitchen: 'Midnight Kitchen', bathroom: 'Bathroom Floor', garden: 'Night Garden',
+  attic: 'Dusty Attic', workshop: "Clockmaker's Bench",
 }
 
 export const element = (id: string) => document.getElementById(id)!
@@ -37,7 +37,7 @@ export function writeNumber(target: HTMLElement, value: number) {
 /** A plate that drops in, stays a moment and leaves. A new one takes its place at once. */
 function flash(target: HTMLElement, title: string, detail = '') {
   target.replaceChildren(
-    Object.assign(document.createElement('b'), { textContent: title }),
+    Object.assign(document.createElement('b'), { className: target.id === 'worldBanner' ? 'tin card' : 'tin', textContent: title }),
     ...(detail ? [Object.assign(document.createElement('small'), { textContent: detail })] : []),
   )
   target.getAnimations().forEach((animation) => animation.cancel())
@@ -154,7 +154,7 @@ export class Hud {
       this.startBest.hidden = !lobby || save.best === 0
       write(this.startBest, `Best ${save.best}`)
       write(this.prompt, lobby
-        ? 'Drag to run. Time moves when you do'
+        ? 'Drag to wind the key. Lift and time stops'
         : `Drag to carry on. Safe for ${tuning.revive.safeSeconds} seconds`)
     }
 
@@ -209,7 +209,7 @@ export class Hud {
   private linesOf({ kind, weapon }: Pad, near: boolean): string[] {
     const { save } = this
     if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
-    if (kind === 'pod') return ['Mystery pod', String(tuning.pod.price)]
+    if (kind === 'pod') return ['Toy box', String(tuning.pod.price)]
     if (kind === 'gift') return ['Gift', 'Free']
     if (kind === 'hard') {
       const locked = `${tuning.hard.atBest.toLocaleString('en')} best`

@@ -19,6 +19,7 @@ export const palette = {
   cream: 0xfff6e3,
   bone: 0xe6d8bd,
   stone: 0x9a958a,
+  brass: 0xc9973f,
   ink: 0x23303a,
   ice: 0x58b7e8,
   darkness: 0x15121f,

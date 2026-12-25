@@ -13,8 +13,8 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",
+    "@fontsource/alfa-slab-one": "^5.3.1",
     "@fontsource/barlow-semi-condensed": "^5.3.1",
-    "@fontsource/tomorrow": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

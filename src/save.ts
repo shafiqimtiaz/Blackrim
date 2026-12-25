@@ -25,15 +25,18 @@ export const newSave = (): Save => ({
   coins: 0, best: 0, muted: false, character: 'robot', runs: {}, giftAt: 0, hard: false, bestHard: 0, stopHints: 0,
 })
 
-/** Characters from builds before the animals, and who took over their runs. */
-const heirs: Record<string, CharacterKind> = {
-  sprocket: 'robot', dart: 'magnet', kettle: 'biplane', globe: 'globe', top: 'galleon', lantern: 'torch',
-}
+/** Characters from older builds, and who took over their runs. */
+const heirs: Record<string, CharacterKind> = { sprocket: 'robot', dart: 'magnet', kettle: 'biplane', lantern: 'torch' }
 
 export function read(stored: string | null): Save {
   const save: Save = { ...newSave(), ...JSON.parse(stored ?? '{}') }
-  save.character = heirs[save.character] ?? save.character
-  save.runs = Object.fromEntries(Object.entries(save.runs).map(([kind, runs]) => [heirs[kind] ?? kind, runs]))
+  // A toy that no build knows any more would break the start area, so it gives way to the starter.
+  const known = (kind: string): kind is CharacterKind => Object.hasOwn(tuning.characters, kind)
+  const character = heirs[save.character] ?? save.character
+  save.character = known(character) ? character : 'robot'
+  save.runs = Object.fromEntries(
+    Object.entries(save.runs).map(([kind, runs]) => [heirs[kind] ?? kind, runs]).filter(([kind]) => known(kind as string)),
+  )
   return save
 }
 

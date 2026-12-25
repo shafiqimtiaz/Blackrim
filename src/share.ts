@@ -13,23 +13,23 @@ async function picture(scene: Blob, score: number, character: string): Promise<H
   context.drawImage(image, 0, 0)
   const unit = image.width / 100
   const shade = context.createLinearGradient(0, 0, 0, unit * 70)
-  shade.addColorStop(0, 'rgba(10, 26, 33, 0.92)')
-  shade.addColorStop(1, 'rgba(10, 26, 33, 0)')
+  shade.addColorStop(0, 'rgba(11, 31, 39, 0.92)')
+  shade.addColorStop(1, 'rgba(11, 31, 39, 0)')
   context.fillStyle = shade
   context.fillRect(0, 0, image.width, unit * 70)
   const style = getComputedStyle(document.documentElement)
   const display = style.getPropertyValue('--display')
   const body = style.getPropertyValue('--body')
-  await Promise.all([document.fonts.load(`800 40px ${display}`), document.fonts.load(`600 40px ${body}`)])
+  await Promise.all([document.fonts.load(`40px ${display}`), document.fonts.load(`600 40px ${body}`)])
   context.textAlign = 'center'
   const line = (text: string, y: number, color: string, font: string) => {
     context.fillStyle = color
     context.font = font
     context.fillText(text, image.width / 2, y * unit)
   }
-  line(NAME, 13, '#ffc53d', `800 ${8 * unit}px ${display}`)
-  line(String(score), 33, '#fff6e3', `800 ${18 * unit}px ${display}`)
-  line(`as the ${character}`, 41, '#9fdcd6', `600 ${5.5 * unit}px ${body}`)
+  line(NAME, 13, '#ffdb8c', `${8 * unit}px ${display}`)
+  line(String(score), 33, '#fff3da', `${17 * unit}px ${display}`)
+  line(`as the ${character}`, 41, '#b4e6df', `600 ${5.5 * unit}px ${body}`)
   return canvas
 }
 

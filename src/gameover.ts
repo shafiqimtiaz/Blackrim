@@ -33,7 +33,7 @@ export class GameOver {
     this.again.disabled = waiting
     this.rewind.disabled = waiting || refusal !== ''
     write(element('rewindWhy'), refusal)
-    write(element('reason'), { enemy: 'You were hit', darkness: 'The dark caught you' }[death])
+    write(element('reason'), { enemy: 'You were hit', darkness: 'The lights went out' }[death])
     writeNumber(element('finalScore'), world.score)
     element('newBest').hidden = !newBest
     element('finalHard').hidden = !world.hard
