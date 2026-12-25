@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bossKinds } from './bosses.ts'
 import { read } from './save.ts'
 import { tuning } from './tuning.ts'
 import { World } from './world.ts'
@@ -124,19 +123,6 @@ test('a shove moves a light enemy further than a heavy one, and fades', () => {
   assert.ok(Math.abs(light.pushZ) < 0.01)
 })
 
-test('a run goes through every world in turn', () => {
-  const world = emptyWorld()
-  const seen = worldKinds.map((kind) => {
-    const here = world.regionAt(world.player.z)
-    const boss = bossKinds.find((boss) => tuning.bosses[boss].world === kind)!
-    world.damage(world.addEnemy(boss, 5, world.player.z, 0), Infinity)
-    world.player.z -= tuning.region.nextAhead
-    return here
-  })
-  assert.deepEqual(seen, [...worldKinds])
-  assert.ok(world.collapsing)
-})
-
 test('the hole catches everyone in the collapse, at any speed', () => {
   for (const speed of [0.3, 1.5, 3, tuning.player.maxSpeed]) {
     const world = emptyWorld()
@@ -148,11 +134,11 @@ test('the hole catches everyone in the collapse, at any speed', () => {
   }
 })
 
-test('a save from an older build keeps its coins, and its runs pass to new characters', () => {
+test('a save from an older build keeps its coins, and its ships pass to new characters', () => {
   const save = read(JSON.stringify({ coins: 321, best: 900, character: 'kettle', runs: { kettle: 2, dart: 1, globe: 3 } }))
   assert.equal(save.coins, 321)
   assert.equal(save.best, 900)
   assert.equal(save.character, 'mortar')
-  assert.deepEqual(save.runs, { mortar: 2, seeker: 1, frost: 3 })
+  assert.deepEqual(save.won, ['needle', 'mortar', 'seeker', 'frost'])
   assert.equal(read(null).character, 'needle')
 })

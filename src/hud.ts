@@ -1,11 +1,18 @@
 import { appName } from '../capacitor.config.json'
+import { dares } from './dares.ts'
 import { isBoss } from './enemies.ts'
+import { wayOf } from './journey.ts'
 import { type CharacterKind, type Pad } from './lobby.ts'
 import { regions } from './palette.ts'
 import { bestOf, hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import type { View } from './view.ts'
 import type { Point, World } from './world.ts'
+
+const prizeNames = { shield: 'Shield', weapon: 'Weapon', hourglass: 'Time crystal', coins: `${tuning.fork.coins} coins`, pick: 'Extra twist' }
+/** Pixels: how wide a way's label is, and the highest it goes, under the score. */
+const WAY_WIDTH = 120
+const WAY_TOP = 124
 
 export const element = (id: string) => document.getElementById(id)!
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -63,6 +70,7 @@ export class Hud {
   private prompt = element('prompt')
   private startBest = element('startBest')
   private labels = element('labels')
+  private ways = element('forks')
   private popups = element('popups')
   private breath = element('breath')
   private rung: { count: number; points: number; since: number } | null = null
@@ -219,6 +227,7 @@ export class Hud {
       else flash(this.worldBanner, regions[world.regionAt(world.player.z)].name)
     }
     this.showLabels(world)
+    this.showFork(world)
     this.showOffers(world)
     this.showTwists(world.choice)
   }
@@ -260,6 +269,35 @@ export class Hud {
     while (offers.childElementCount > count) offers.lastElementChild!.remove()
   }
 
+  /** Where each way leads and what it brings. Above the screen until its marker comes into view. */
+  private showFork({ fork, borders, player, death }: World) {
+    const { ways, view } = this
+    const offered = death ? [] : fork?.ways ?? []
+    while (ways.childElementCount > offered.length) ways.lastElementChild!.remove()
+    offered.forEach(({ x, region, prize, weapon }, i) => {
+      const label = (ways.children[i] ?? ways.appendChild(document.createElement('div'))) as HTMLElement
+      const { name } = regions[region]
+      const brings = weapon ? tuning.weapons[weapon].name : prizeNames[prize]
+      if (label.dataset.key !== name + brings) {
+        label.dataset.key = name + brings
+        label.replaceChildren(
+          Object.assign(document.createElement('b'), { textContent: name }),
+          Object.assign(document.createElement('span'), { textContent: brings }))
+      }
+      // The one the player is headed for.
+      label.classList.toggle('near', i === wayOf(fork!, player.x))
+      const at = view.project({ x, z: borders[borders.length - 1] + 0.75 }, 0)
+      // Each keeps to its own side of the screen, however far off its marker is.
+      const half = WAY_WIDTH / 2
+      const [least, most] = offered.length < 2 ? [half, innerWidth - half]
+        : i ? [innerWidth / 2 + half, innerWidth - half] : [half, innerWidth / 2 - half]
+      const left = Math.max(least, Math.min(most, at.x * innerWidth))
+      const top = Math.max(WAY_TOP, Math.min(innerHeight - 60, at.y * innerHeight))
+      label.style.width = `${WAY_WIDTH}px`
+      label.style.translate = `calc(${left}px - 50%) ${top}px`
+    })
+  }
+
   /** Names and prices that stay on their pads as space moves past. */
   private showLabels(world: World) {
     const { labels, view } = this
@@ -267,6 +305,7 @@ export class Hud {
     while (labels.childElementCount > (pads?.count ?? 0)) labels.lastElementChild!.remove()
     if (!pads) return
     // Only one character says what it does, or the rows fill with words: the one close by, else the player's own.
+    // Dares are said by the nearest row that has any left, so that some are on screen from the start.
     let near: CharacterKind = world.character
     let nearest = 1
     for (let i = 0; i < pads.count; i++) {
@@ -274,12 +313,19 @@ export class Hud {
       const away = Math.hypot(pad.x - world.player.x, pad.z - world.player.z)
       if (away < nearest && pad.kind in tuning.characters) [near, nearest] = [pad.kind as CharacterKind, away]
     }
+    const locked = (kind: Pad['kind']): kind is keyof typeof dares => kind in dares && !this.save.won.includes(kind as CharacterKind)
+    let row = Infinity
+    pads.each(({ kind, z }) => {
+      if (locked(kind) && Math.abs(z - world.player.z) < Math.abs(row - world.player.z)) row = z
+    })
     const column = Math.floor(tuning.lobby.characterSpacing * view.cellPixels) - 3
     for (let i = 0; i < pads.count; i++) {
       const pad = pads.items[i]
       const label = (labels.children[i] ?? labels.appendChild(document.createElement('div'))) as HTMLElement
       const character = pad.kind in tuning.characters ? tuning.characters[pad.kind as CharacterKind] : null
-      const lines = this.linesOf(pad, pad.kind === near)
+      const lines = locked(pad.kind)
+        ? [tuning.characters[pad.kind].name, ...(pad.z === row ? [dares[pad.kind].say] : [])]
+        : this.linesOf(pad, pad.kind === near)
       const key = lines.join('|')
       if (label.dataset.key !== key) {
         label.dataset.key = key
@@ -287,8 +333,8 @@ export class Hud {
           Object.assign(document.createElement(row ? 'span' : 'b'), { textContent: line })))
       }
       label.classList.toggle('near', pad.kind === near)
-      label.classList.toggle('price', pad.kind === 'weapon' || pad.kind === 'pod')
-      label.classList.toggle('locked', pad.kind === 'hard' && !hardOpen(this.save))
+      label.classList.toggle('price', pad.kind === 'weapon')
+      label.classList.toggle('locked', locked(pad.kind) || (pad.kind === 'hard' && !hardOpen(this.save)))
       const width = character ? column : 92
       label.style.width = `${width}px`
       const at = view.project({ x: pad.x, z: pad.z + (character ? 0.4 : pad.kind === 'hard' ? 0.16 : 0.24) }, 0)
@@ -298,23 +344,21 @@ export class Hud {
       const x = centre > 0 && centre < innerWidth ? inside : centre
       // Nor is one cut off by the bottom while its ship still shows.
       const y = at.y * innerHeight
-      const lowest = innerHeight - lines.length * 16 - (this.copyLog.hidden ? 6 : 48)
+      const lowest = innerHeight - label.offsetHeight - (this.copyLog.hidden ? 6 : 48)
       label.style.translate = `calc(${x}px - 50%) ${y < innerHeight + 30 ? Math.min(y, lowest) : y}px`
     }
   }
 
-  /** The name, then what it costs or how long it lasts. */
+  /** The name, then what it costs or does. */
   private linesOf({ kind, weapon }: Pad, near: boolean): string[] {
     const { save } = this
     if (kind === 'weapon') return [tuning.weapons[weapon].name, String(tuning.weapons[weapon].price)]
-    if (kind === 'pod') return ['Hangar', String(tuning.pod.price)]
     if (kind === 'gift') return ['Gift', 'Free']
     if (kind === 'hard') {
       const locked = `${tuning.hard.atBest.toLocaleString('en')} best`
       return ['Hard mode', hardOpen(save) ? (save.hard ? 'On' : 'Off') : locked]
     }
     const { name, attack } = tuning.characters[kind]
-    const runs = save.runs[kind]
-    return [name, ...(near ? [attack] : []), ...(runs ? [`${runs} left`] : [])]
+    return [name, ...(near ? [attack] : [])]
   }
 }

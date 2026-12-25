@@ -7,10 +7,12 @@ import { assemble, ball, boulder, gem, hull, part, plate } from './shape.ts'
 import { createGas, createGate, createGrid, createHole, createStars, DENTS, RIPPLES } from './space.ts'
 import { tuning } from './tuning.ts'
 import type { World } from './world.ts'
-import { type WorldKind, worldKinds } from './worlds.ts'
+import type { WorldKind } from './worlds.ts'
 
 /** One region turns into the next over this many cells. */
 const BLEND_CELLS = 10
+/** And over this many the next one's wrecks and rocks come into sight. */
+const APPEAR_CELLS = 3
 /** Cells of travel a ripple lasts. */
 const RIPPLE_TRAVEL = 2.2
 
@@ -96,13 +98,13 @@ export class Scenery {
     while (used < DENTS) dents[used++].set(0, 0, 0, 1)
   }
 
-  private light({ borders, player }: World) {
-    // The nearest border is halfway through the change.
-    const away = borders.map((border) => border - player.z)
-    const nearest = away.reduce((best, distance, i) => (Math.abs(distance) < Math.abs(away[best]) ? i : best), 0)
-    const blend = MathUtils.smoothstep(away[nearest] ?? -BLEND_CELLS, -BLEND_CELLS / 2, BLEND_CELLS / 2)
-    const before = worldKinds[nearest]
-    const after = worldKinds[Math.min(nearest + 1, worldKinds.length - 1)]
+  private light(world: World) {
+    const { borders, player, route } = world
+    // What lies past a border is only known once it is crossed, so the change begins there.
+    const crossed = world.stretchAt(player.z)
+    const blend = crossed ? MathUtils.smoothstep(borders[crossed - 1] - player.z, 0, BLEND_CELLS) : 1
+    const before = route[Math.min(Math.max(0, crossed - 1), route.length - 1)]
+    const after = world.regionAt(player.z)
     const [from, to] = [regions[before], regions[after]]
     const mix = (target: Color, a: number, b: number) => target.set(a).lerp(this.color.set(b), blend)
     mix(this.background, from.void, to.void)
@@ -156,12 +158,16 @@ class Drift {
       for (let i = Math.floor((x - 7) / cell); i <= (x + 7) / cell; i++) {
         for (let j = Math.floor((z - 18) / cell); j <= (z + 13) / cell; j++) {
           if (world.regionAt(j * cell) !== region || chanceAt(i, j, kind) > chance) continue
+          // Past a border nothing shows until it is crossed, then it comes up out of the dark.
+          const past = world.stretchAt(j * cell)
+          const shown = past ? MathUtils.clamp((world.borders[past - 1] - z) / APPEAR_CELLS, 0, 1) : 1
+          if (!shown) continue
           const roll = (which: number) => chanceAt(i, j, kind + 7 * which)
           dummy.position.set((i + roll(1)) * cell, depth - roll(2) * 1.5, (j + roll(3)) * cell)
           dummy.rotation.set((roll(4) - 0.5) * Math.min(turn, 0.7), (roll(5) - 0.5) * 2 * turn, (roll(6) - 0.5) * Math.min(turn, 0.7))
           dummy.scale.setScalar(size * (0.55 + roll(7) * 0.75))
           dummy.updateMatrix()
-          troop.add(dummy.matrix, this.tint.setScalar(0.65 + roll(8) * 0.35))
+          troop.add(dummy.matrix, this.tint.setScalar((0.65 + roll(8) * 0.35) * shown))
         }
       }
       troop.flush()

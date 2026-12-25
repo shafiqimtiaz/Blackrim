@@ -3,6 +3,7 @@ import {
 } from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
+import { crossFork, type Fork, openFork } from './journey.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
@@ -35,8 +36,8 @@ export type GameEvent =
   | { type: 'spark'; x: number; z: number; from: SparkKind }
   /** A body comes apart. It was heading along dx, dz and the blow came along pushX, pushZ. */
   | { type: 'break'; x: number; z: number; kind: BodyKind; dx: number; dz: number; pushX: number; pushZ: number }
-  /** Two bodies knock together, hard enough to hurt. */
-  | { type: 'knock'; x: number; z: number }
+  /** Two bodies knock together, hard enough to hurt. `rock` if one is a rock that hit an enemy. */
+  | { type: 'knock'; x: number; z: number; rock?: boolean }
   /** The hole has it. */
   | { type: 'swallow'; x: number; z: number; kind: BodyKind }
   | { type: 'blast'; x: number; z: number; radius: number }
@@ -63,6 +64,8 @@ export type GameEvent =
   | { type: 'passed' }
   /** The captain fell, and its pack with it. */
   | { type: 'rout' }
+  /** A risky gate was come through. */
+  | { type: 'prize' }
   | { type: 'death'; cause: Death }
   | { type: 'start' }
   | { type: 'poor'; price: number }
@@ -75,6 +78,8 @@ export type GameEvent =
   | { type: 'twist'; twist: TwistKind }
   /** The hole throws rocks back from here on its rim. */
   | { type: 'throwUp'; x: number; z: number }
+  /** A region begins, the first one too. */
+  | { type: 'region'; kind: WorldKind }
 export type SparkKind = BulletKind | 'shot' | 'player'
 
 export function overlaps(a: Point, aSize: Size, b: Point, bSize: Size): boolean {
@@ -112,6 +117,10 @@ export class World {
   /** Total distance the player moved, also while time stood still. */
   stride = 0
   waves = new Waves()
+  /** The regions of this run so far. The next is added as the player takes one of the ways on. */
+  route: WorldKind[]
+  /** The ways on, from when a boss falls until the player crosses its border. */
+  fork: Fork | null = null
   /** Where each region gave way to the next. The last one gives way to the collapse. */
   borders: number[] = []
   /** Seconds lasted in the collapse. */
@@ -140,7 +149,6 @@ export class World {
   private path: (Point & { stride: number })[] = []
   revived = false
   hard = false
-  bestMultiplier = 1
   /** Kills and near misses of the breath under way, and the most that one has held. */
   breath = 0
   bestBreath = 0
@@ -154,6 +162,8 @@ export class World {
   wreck: Wreck | null = null
   private wreckOut = false
   private wreckPassed = false
+  /** The old weapon has been taken back, not only passed. */
+  wreckTaken = false
   /** Packs that lost their captain in this step. */
   private broken: number[] = []
   twists = new Set<TwistKind>()
@@ -176,6 +186,7 @@ export class World {
     this.random = random
     this.lobby = lobby
     this.character = lobby?.save.character ?? 'needle'
+    this.route = [lobby?.region ?? 'drift']
   }
 
   get size(): Size {
@@ -195,7 +206,7 @@ export class World {
   }
 
   regionAt(z: number): WorldKind {
-    return worldKinds[Math.min(this.stretchAt(z), worldKinds.length - 1)]
+    return this.route[Math.min(this.stretchAt(z), this.route.length - 1)]
   }
 
   get collapsing() {
@@ -229,13 +240,13 @@ export class World {
       this.velocity = { x: 0, z: 0 }
       return
     }
-    // Time stopped is breath held: only a world that could run counts the standing still.
-    if (this.stopTravel <= 0 && (this.still += seconds) >= tuning.breath.still) this.endBreath()
     if (this.choice) {
       this.velocity = { x: 0, z: 0 }
       this.pending = { x: 0, z: 0 }
       return
     }
+    // A pick, or time stopped, is breath held: only a world that could run counts the standing still.
+    if (this.stopTravel <= 0 && (this.still += seconds) >= tuning.breath.still) this.endBreath()
 
     const { settleSeconds, maxSpeed } = tuning.player
     const reach = maxSpeed * settleSeconds
@@ -272,7 +283,7 @@ export class World {
 
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
     const { toughFromWave, toughStep, toughMost } = tuning.waves
-    const { hits } = enemyStats[kind]
+    const hits = isBoss(kind) ? tuning.boss.hits[Math.min(this.borders.length, tuning.boss.hits.length - 1)] : tuning.enemies[kind].hits
     const same = kind === 'geode' || kind === 'courier' || isBoss(kind)
     const extra = same ? 0 : Math.min(toughMost, Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep)
     const { hard } = tuning
@@ -337,6 +348,7 @@ export class World {
     if (!twist) return
     this.twists.add(twist)
     this.choice = null
+    this.still = 0
     this.safeTravel = Math.max(this.safeTravel, tuning.twist.safeTravel)
     this.events.push({ type: 'twist', twist })
   }
@@ -397,6 +409,7 @@ export class World {
       return this.lobby.update(this)
     }
     this.meetWreck()
+    crossFork(this)
     if (this.stopTravel > 0) return this.runStopped(travel)
     this.travel += travel
     this.safeTravel -= travel
@@ -470,7 +483,8 @@ export class World {
   /** The old weapon, or coins if there is no room for it. */
   private salvage(wreck: Pickup) {
     this.passWreck()
-    if (this.arsenal.offers().includes(wreck.weapon!)) this.arm(wreck.weapon!)
+    this.wreckTaken = this.arsenal.offers().includes(wreck.weapon!)
+    if (this.wreckTaken) this.arm(wreck.weapon!)
     else for (let i = 0; i < tuning.arms.coins; i++) this.drop('coin', wreck, 0.45)
   }
 
@@ -516,7 +530,6 @@ export class World {
   /** Returns what it comes to with the hole as near as it is. */
   private earn(points: number) {
     const { multiplier } = this
-    this.bestMultiplier = Math.max(this.bestMultiplier, multiplier)
     this.score += points * multiplier
     return points * multiplier
   }
@@ -703,6 +716,7 @@ export class World {
       if (this.borders.length < worldKinds.length) this.untilChoice = tuning.twist.after
     }
     if (enemy.kind === 'courier' || isBoss(enemy.kind)) this.offerArms(enemy)
+    if (isBoss(enemy.kind)) openFork(this)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
     const { wreckMass, wreckShove } = tuning.collide
     if (isBoss(enemy.kind) || tuning.enemies[enemy.kind].mass >= wreckMass) shove(this, enemy, wreckShove.reach, wreckShove.strength)

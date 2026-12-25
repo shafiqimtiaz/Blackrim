@@ -56,7 +56,7 @@ The hole used to be a wall you left behind. Now it is the dare.
   burns hotter with it and the number stands just inside. A near miss pays 10 times the multiplier.
 - **It gains as you go on.** From the first region to the last it creeps and chases faster and can't be left as far behind.
 - **Each region ends with its boss**, 40 cells in. The next one begins where the boss falls, so no boss is ever skipped.
-  A boss has the hits of its region, whatever the wave.
+  A boss has the hits of its place in the run, whatever the wave.
 - **The collapse.** After the last boss the hole speeds up until it has you, whoever you are: about 30 s at most. No rewind there.
 - **The replay.** A lost run ends by showing its last 10 seconds again with every pause cut out, so what took a minute of
   thought looks like one move. Nothing is filmed: a second world on the same seed follows some cells behind the first and
@@ -76,7 +76,6 @@ and nothing lived long enough to matter. These rules keep it readable and make i
   line is what gets you hit.
 - **Captains.** One of a pack may wear a ring. While it lives the others take half the harm. When it falls they all do.
 - **Bosses** rest less once they are below half.
-- **Goals.** Three are open at a time, shown when a run ends (`goals.ts`). Each pays coins and comes back harder.
 - **Steady music.** Its pitch holds while you move, however you stroke, and sinks an octave when the finger stays off.
 - **Quiet wreckage.** Broken pieces go dark at once and are gone within a cell or so. Only heavy bodies send out a wave.
 
@@ -156,6 +155,29 @@ The Drift, Shatter Belt, Veil Nebula, Ship Graveyard, The Hive, Last Light. They
 dark, the gas far below, what drifts under the grid, the enemies, the boss and the music. What lies below stays
 dim and slow, so nothing down there is taken for a threat.
 
+## Ships you keep
+
+Every ship but the Needle is won by a silly dare of its own, met within one run, and stays won (`dares.ts`, which replaced
+rented pods and coin goals). Ships are different, never stronger. All of them wait in the start area: the won ones in
+front, the rest as dark shapes that say their dare when you come to their row. A lost run shows the locked ship you got
+nearest to and how far you got. Dares look only at the real run, never at the replay, and a win is saved at once. An old
+save keeps every ship it had runs left with, and the one last flown.
+
+## Journeys
+
+A run has a route of its own: six regions, none twice, then the collapse.
+
+- **Start.** Any region open to the player, not the last run's. The drift, the belt and the nebula are open from the
+  beginning, each other one once flown into. A first run starts in the drift. The start area already lies in it.
+- **The fork.** A beaten boss opens two ways on at the border six cells ahead, each marked with its region and its prize.
+  The half you cross in decides. No card and no pause. With one region left there is one way, after the last boss none.
+- **Prizes,** two different ones: a shield, a named weapon, a time crystal, 15 coins or an extra twist.
+- **Place, not name.** Boss hits, the hole's speed and the collapse go by how far the run has come.
+- **A gentle start anywhere.** In a first region other than the drift, hunters come one at a time and less often. With
+  their full packs a bare ship lasted half as long there or less.
+
+The route and the fork are in `journey.ts`.
+
 ## Twists
 
 Beat a region's boss and time stands still: pick one of three rule-benders, five at most a run. The cards are dead for
@@ -187,7 +209,7 @@ the foot of the start screen copies them as lines of text.
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `journey.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `dares.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.

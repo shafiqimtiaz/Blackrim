@@ -90,6 +90,19 @@ test('kills climb within a breath and start over with the next, and one let out 
   assert.deepEqual(chains(), [0, 1, 0, 0, 1])
 })
 
+test('a pick holds the breath, and leaves time to put the finger down again', () => {
+  const world = running()
+  move(world)
+  kill(world, 3)
+  world.choice = ['pup']
+  wait(world, 2)
+  world.choose(0)
+  wait(world, 0.3)
+  assert.equal(world.breath, 3)
+  wait(world, 0.2)
+  assert.equal(breaths(world)[0].count, 3)
+})
+
 test('a full stop holds the breath, and death lets it out', () => {
   const world = running()
   move(world)

@@ -76,7 +76,7 @@ export const pickupModels: Record<Pickup['kind'], () => Model> = {
 }
 
 /** What waits at a pad in the start area. The ships wait at theirs in person. */
-export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', () => Model> = {
+export const padModels: Record<'weapon' | 'gift' | 'hard', () => Model> = {
   // The weapon cell, held between four prongs.
   weapon: () => hover([
     ...core(0.19),
@@ -88,14 +88,6 @@ export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', () => Model> 
     ...coin(0.15),
     ...around(3, (a) => coin(0.055).map((p) => p.translate(Math.sin(a) * 0.25, 0, Math.cos(a) * 0.25))).flat(),
   ], halo(0.7, gold)),
-  // An unlock beacon: a tall crystal over eight long petals, two rings turning round it.
-  pod: () => hover([
-    part(hull([{ z: -0.18, width: 0, up: 0 }, { z: 0, width: 0.17, up: 0.17 }, { z: 0.24, width: 0, up: 0 }]), white, {}, 0.9),
-    ...around(4, (a) => part(splinter(0.08, 0.17, 0.46, 0.09).rotateY(a + Math.PI / 4), silver, {}, 0.25)),
-    ...around(4, (a) => part(splinter(0.1, 0.16, 0.32, 0.06).rotateY(a), accent, {}, 1)),
-    ...around(3, (a) => part(annulus(0.26, 0.285, 14, a, a + 1.5), rim, spin(0.25), 1.3)),
-    ...around(2, (a) => part(annulus(0.35, 0.362, 24, a, a + 2.3), accent, spin(-0.15), 1)),
-  ], halo(1.3, accent), halo(0.45, white, [0, 0.2, 0])),
   // A crown of red thorns round a dark middle: a warning.
   hard: () => hover([
     part(ball(0.1, 6), night),
@@ -107,6 +99,15 @@ export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', () => Model> 
 }
 export type StandingPad = keyof typeof padModels
 export const stands = (kind: Pad['kind']): kind is StandingPad => kind in padModels
+
+/** A way on: a slim pale crystal, the same both ends so it is taken for no ship, in an orange ring that turns. */
+export const wayModel = (): Model => hover([
+  part(hull([
+    { z: -0.55, width: 0, up: 0 }, { z: 0, width: 0.13, up: 0.11 }, { z: 0.55, width: 0, up: 0 },
+  ]), white, {}, 0.6),
+  ...around(2, (a) => part(annulus(0.25, 0.28, 16, a, a + 2.2), accent, spin(0.2), 1)),
+  ...[-0.72, 0.72].map((z) => part(gem(0.055).translate(0, 0, z), rim, {}, 1)),
+], halo(0.8, accent))
 
 /** What marks a captain: a crown of four white-gold blades in a ring round it, as wide as one cell. */
 export const captainModel = (): Model => hover([

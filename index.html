@@ -18,6 +18,7 @@
     <div id="vignette"></div>
     <div id="stopped" hidden><p>Time stopped</p><i id="stopLeft"></i></div>
     <div id="labels"></div>
+    <div id="forks"></div>
     <div id="popups"></div>
     <div id="offers"></div>
     <b id="combo" hidden></b>
@@ -86,13 +87,16 @@
           <div><dt>Breath</dt><dd id="statBreath"></dd></div>
           <div><dt>Ship</dt><dd id="statCharacter"></dd></div>
         </dl>
-        <ul id="goals" aria-label="Goals"></ul>
       </div>
       <div id="ways">
         <button id="rewind" type="button">Rewind<i class="coin"></i><span id="rewindPrice"></span></button>
         <p id="rewindWhy"></p>
         <button id="share" type="button">Share</button>
         <p id="shareFailed" role="status"></p>
+        <div id="quarry">
+          <svg id="quarryShip" viewBox="-0.55 -0.55 1.1 1.1" aria-hidden="true"></svg>
+          <p><b id="quarryName"></b><span id="quarryDare"></span></p>
+        </div>
         <button id="again" type="button">Fly again</button>
       </div>
     </section>

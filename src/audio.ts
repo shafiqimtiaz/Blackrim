@@ -11,6 +11,8 @@ import { type WorldKind, worldKinds } from './worlds.ts'
 export type Mood = {
   place: 'lobby' | 'run' | 'dead'
   world: WorldKind
+  /** The regions on offer at a fork, whose music is fetched ahead. */
+  ahead: WorldKind[]
   /** How fast time runs, from 0 when still to 1 at full speed. */
   pace: number
   /** 0 to 1 as the black hole closes in. */
@@ -25,6 +27,7 @@ export type Mood = {
 export const moodOf = (world: World): Mood => ({
   place: world.lobby ? 'lobby' : world.death ? 'dead' : 'run',
   world: world.regionAt(world.player.z),
+  ahead: world.fork?.ways.map((way) => way.region) ?? [],
   pace: Math.min(1, Math.hypot(world.velocity.x, world.velocity.z) / tuning.player.maxSpeed),
   danger: world.danger,
   multiplier: world.multiplier,
@@ -103,7 +106,7 @@ class Music {
   private loading = new Map<string, Promise<void>>()
   private buffers = new Map<string, AudioBuffer>()
   private world: WorldKind = worldKinds[0]
-  private asked: WorldKind | null = null
+  private asked = ''
   private cutoff = 0
   private loudness = 1
   /** The pace, held a moment, so that putting the finger down again doesn't bend the tune. */
@@ -153,11 +156,12 @@ class Music {
     const mix = mixOf({ ...mood, pace: this.pace })
     this.turn(mood.place, mix.rate, seconds)
 
-    if (mood.world !== this.asked) {
-      this.asked = mood.world
+    const near = [mood.world, ...mood.ahead]
+    if (String(near) !== this.asked) {
+      this.asked = String(near)
       void this.load(`bed-${mood.world}`)
         .then(() => this.load(`lead-${mood.world}`))
-        .then(() => this.load(`bed-${worldKinds[(worldKinds.indexOf(mood.world) + 1) % worldKinds.length]}`))
+        .then(() => Promise.all(mood.ahead.map((world) => this.load(`bed-${world}`))))
     }
     // The old region plays on until the new one has arrived.
     if (this.buffers.has(`bed-${mood.world}`)) this.world = mood.world
@@ -179,7 +183,7 @@ class Music {
       stem.gain.disconnect()
       this.stems.delete(name)
     }
-    this.forget(mood.world)
+    this.forget(near)
 
     if (mix.volume !== this.loudness) {
       this.loudness = mix.volume
@@ -233,10 +237,9 @@ class Music {
   }
 
   /** A minute of one region's music is many megabytes once decoded, so only the near regions stay. */
-  private forget(here: WorldKind) {
-    const near = [here, this.world, worldKinds[(worldKinds.indexOf(here) + 1) % worldKinds.length]]
+  private forget(near: WorldKind[]) {
     for (const name of this.buffers.keys()) {
-      if (!isWorldStem(name) || this.stems.has(name) || near.some((world) => name.endsWith(world))) continue
+      if (!isWorldStem(name) || this.stems.has(name) || [this.world, ...near].some((world) => name.endsWith(world))) continue
       this.buffers.delete(name)
       this.loading.delete(name)
     }
@@ -438,8 +441,13 @@ export class SoundEngine {
         return this.sound('charged', 0.4)
       case 'twist':
         return this.sound('weapon', 0.4)
+      case 'region':
+        return
       case 'throwUp':
         return this.sound('boom', 0.45)
+      // The gates give it its sound.
+      case 'prize':
+        return
       case 'passed':
         return this.sound('gift', 0.4)
       case 'close':

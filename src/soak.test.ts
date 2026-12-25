@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bulletKinds, weaponKinds } from './arsenal.ts'
 import { bossKinds } from './bosses.ts'
+import { Tally } from './dares.ts'
 import { crowdKinds } from './enemies.ts'
 import { characterKinds, type CharacterKind } from './lobby.ts'
 import { seeded } from './random.ts'
+import { newSave } from './save.ts'
 import { tuning } from './tuning.ts'
 import { type Point, World } from './world.ts'
 import { worldKinds } from './worlds.ts'
@@ -24,6 +26,7 @@ const coverage = {
   enemies: new Set<string>(),
   worlds: new Set<string>(),
   events: new Set<string>(),
+  dares: new Set<string>(),
   bullets: new Set<string>(),
 }
 
@@ -130,6 +133,8 @@ function play(kind: CharacterKind, seed: number) {
 
   const label = `${kind} seed ${seed}`
   const state = { score: 0, fullFor: {} as Record<string, number> }
+  const save = newSave()
+  const tally = new Tally()
   let frames = 0
   while (!world.collapsing) {
     const move = steer(world, random)
@@ -143,6 +148,7 @@ function play(kind: CharacterKind, seed: number) {
     coverage.worlds.add(world.regionAt(world.player.z))
     for (let i = 0; i < world.enemies.count; i++) coverage.enemies.add(world.enemies.items[i].kind)
     for (let i = 0; i < world.bullets.count; i++) coverage.bullets.add(world.bullets.items[i].kind)
+    for (const ship of tally.update(save, world, world.events, FRAME)) coverage.dares.add(ship)
     for (const event of world.events) {
       coverage.events.add(event.type)
       if (event.type === 'boss') coverage.enemies.add(event.boss)
@@ -153,6 +159,8 @@ function play(kind: CharacterKind, seed: number) {
     if (frames % FRAMES_PER_SECOND === 0) checkSecond(world, state, label)
     assert.ok(frames < FRAME_LIMIT, `${label} stopped before the goal`)
   }
+  assertFinite(`${label} dares`, tally.best)
+  assert.equal(new Set(save.won).size, save.won.length, `${label} a ship won twice`)
 }
 
 // Four characters to a test: a failure names them, and all the tests together take about 5 s.
@@ -170,6 +178,8 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
     ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'breath'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
+    // What a run that never loses and never turns back still meets. Gates and breaths come from elsewhere.
+    ...['halo', 'seeker', 'corsair', 'mortar', 'graviton'].filter((kind) => !coverage.dares.has(kind)),
   ]
   assert.deepEqual(missing, [])
 })

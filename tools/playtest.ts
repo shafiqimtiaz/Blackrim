@@ -388,6 +388,7 @@ async function costTable(stage: Stage) {
     const median = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1]
     return plan.map((row, index) => {
       world.lobby = null
+      world.route = plan.map((each) => each.kind)
       world.borders = Array(index).fill(row.z + 20)
       world.enemies.count = 0
       world.bullets.count = 0

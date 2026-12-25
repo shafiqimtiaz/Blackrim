@@ -1,15 +1,14 @@
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
+import { startRegion } from './journey.ts'
 import { Pool } from './pool.ts'
 import { hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
+import type { WorldKind } from './worlds.ts'
 
 export type CharacterKind = keyof typeof tuning.characters
 export const characterKinds = Object.keys(tuning.characters) as CharacterKind[]
-const starter: CharacterKind = 'needle'
-const podKinds = characterKinds.filter((kind) => kind !== starter)
-
-const padKinds = ['weapon', 'pod', 'gift', 'hard', ...characterKinds] as const
+const padKinds = ['weapon', 'gift', 'hard', ...characterKinds] as const
 export type Pad = Point & {
   kind: (typeof padKinds)[number]
   weapon: WeaponKind
@@ -19,22 +18,24 @@ export type Pad = Point & {
 
 /** The space before the first line. Flying onto a pad uses it, crossing the line starts the run. */
 export class Lobby {
-  pads = new Pool<Pad>(24, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
+  pads = new Pool<Pad>(24, () => ({ kind: 'gift', weapon: 'twin', pressed: false, x: 0, z: 0 }))
   readonly save: Save
+  /** Where the run will start, so that the start area already lies in it. */
+  readonly region: WorldKind
   /** How far back the player can go, past the last row of ships. */
   private reachBack = tuning.lobby.reachBack
 
   constructor(save: Save, random: () => number = Math.random) {
     this.save = save
+    this.region = startRegion(save, random)
     const { weaponPads, sideX, firstRowZ, rowSpacing, hardZ } = tuning.lobby
     const offers = [...weaponKinds]
     for (let i = 0; i < weaponPads; i++) {
       const [weapon] = offers.splice(Math.floor(random() * offers.length), 1)
       this.addPad('weapon', -sideX, firstRowZ + i * rowSpacing, weapon)
     }
-    this.addPad('pod', sideX, firstRowZ)
     this.addPad('hard', sideX, hardZ)
-    if (Date.now() >= save.giftAt) this.addPad('gift', sideX, firstRowZ + rowSpacing)
+    if (Date.now() >= save.giftAt) this.addPad('gift', sideX, firstRowZ)
     this.lineUpCharacters()
   }
 
@@ -45,7 +46,7 @@ export class Lobby {
     player.z = Math.min(this.reachBack, player.z)
     world.horizonZ = player.z + tuning.hole.startBehind
     this.pads.filter((pad) => {
-      // One size for all, or a pod that changes the player's size would press itself again.
+      // One size for all, or a ship that changes the player's size would press itself again.
       const pressed = overlaps(player, tuning.player, pad, size)
       const entered = pressed && !pad.pressed
       pad.pressed = pressed
@@ -67,14 +68,6 @@ export class Lobby {
         save.giftAt = Date.now() + tuning.gift.everyHours * 3_600_000
         world.events.push({ type: 'gift' })
         return false
-      case 'pod': {
-        if (!this.pay(world, tuning.pod.price)) return true
-        const kind = podKinds[Math.floor(world.random() * podKinds.length)]
-        save.runs[kind] = (save.runs[kind] ?? 0) + tuning.pod.runs
-        this.lineUpCharacters()
-        this.become(world, kind)
-        return true
-      }
       case 'hard': {
         const locked = !hardOpen(save)
         if (!locked) save.hard = !save.hard
@@ -83,8 +76,10 @@ export class Lobby {
       }
       default: {
         // Heading for the line passes through the rows without swapping, so the one walked back to stays.
+        // A ship not yet won only shows its dare.
         const { x, z } = world.velocity
-        if (world.character !== pad.kind && !(-z > Math.abs(x))) this.become(world, pad.kind)
+        const open = save.won.includes(pad.kind) && world.character !== pad.kind
+        if (open && !(-z > Math.abs(x))) this.become(world, pad.kind)
         return true
       }
     }
@@ -104,27 +99,25 @@ export class Lobby {
 
   private startRun(world: World) {
     const { save } = this
-    const runs = save.runs[world.character]
-    if (runs) save.runs[world.character] = runs - 1
-    if (runs === 1) save.character = starter
     world.hard = save.hard
     if (world.hard) world.waves.wave = tuning.hard.startWave
     world.wreck = save.wreck && { ...save.wreck }
+    save.lastStart = this.region
     world.lobby = null
-    world.events.push({ type: 'start' })
+    world.events.push({ type: 'start' }, { type: 'region', kind: this.region })
   }
 
+  /** Every ship waits in the rows, those won in front. */
   private lineUpCharacters() {
     const { characterSpacing, characterRowSpacing, characterZ, perRow, reachBack } = tuning.lobby
-    const ready = characterKinds.filter((kind) => kind === starter || this.save.runs[kind])
-    ready.forEach((kind, i) => {
+    const won = (kind: CharacterKind) => +this.save.won.includes(kind)
+    const ships = [...characterKinds].sort((a, b) => won(b) - won(a))
+    ships.forEach((kind, i) => {
       const row = Math.floor(i / perRow)
       const column = i % perRow
-      const x = (column - (Math.min(perRow, ready.length - row * perRow) - 1) / 2) * characterSpacing
+      const x = (column - (Math.min(perRow, ships.length - row * perRow) - 1) / 2) * characterSpacing
       const z = characterZ + row * characterRowSpacing
-      const pad = this.pads.find((pad) => pad.kind === kind)
-      if (pad) Object.assign(pad, { x, z })
-      else this.addPad(kind, x, z)
+      this.addPad(kind, x, z)
       this.reachBack = Math.max(reachBack, z + 0.4)
     })
   }

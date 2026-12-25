@@ -54,9 +54,9 @@ function fly(flight: Flight, seed = 0, met = new Set<string>()) {
   }
 }
 
-const stateOf = ({ player, horizonZ, travel, score, death, enemies, shots, bullets, pickups, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath }: World) =>
+const stateOf = ({ route, fork, player, horizonZ, travel, score, death, wreckTaken, enemies, shots, bullets, pickups, obstacles, arsenal, allies, pup, shave, twists, breath, bestBreath }: World) =>
   structuredClone({
-    player, horizonZ, travel, score, death, levels: arsenal.levels, pup, shave, twists, breath, bestBreath,
+    route, fork, player, horizonZ, travel, score, death, wreckTaken, levels: arsenal.levels, pup, shave, twists, breath, bestBreath,
     bodies: [enemies, shots, pickups, obstacles, allies].map((pool) => pool.items.slice(0, pool.count)),
     bullets: bullets.count,
   })
@@ -64,9 +64,11 @@ const stateOf = ({ player, horizonZ, travel, score, death, enemies, shots, bulle
 test('the replay ends exactly as the run did, and starts no further back than it should', () => {
   let long = 0
   const met = new Set<string>()
+  let forked = 0
   for (let seed = 1; seed <= 40; seed++) {
     const flight = new Flight({ ...newSave(), wreck: { z: -12, character: 'nova', weapon: 'ice' } }, seed)
     fly(flight, seed % 4 ? 0 : seed, met)
+    if (flight.world.route.length === 6) forked++
     const { seconds, pace } = tuning.replay
     const left = flight.world.stride - flight.past.stride
     assert.ok(left <= seconds * pace)
@@ -77,6 +79,7 @@ test('the replay ends exactly as the run did, and starts no further back than it
     assert.deepEqual(stateOf(flight.past), stateOf(flight.world))
   }
   assert.ok(long > 5, `only ${long} long runs`)
+  assert.ok(forked > 5, `only ${forked} runs took every fork`)
   assert.deepEqual([...met].sort(), [...twistKinds, 'breath'].sort())
 })
 
