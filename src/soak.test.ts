@@ -104,6 +104,7 @@ function checkSecond(world: World, state: { score: number; fullFor: Record<strin
     enemies: world.enemies,
     shots: world.shots,
     obstacles: world.obstacles,
+    allies: world.allies,
   }
   for (const [name, pool] of Object.entries(pools)) {
     assert.ok(pool.count <= pool.items.length, `${label} ${name} over capacity`)
@@ -144,6 +145,7 @@ function play(kind: CharacterKind, seed: number) {
     const move = steer(world, random)
     world.drag(move.x * FRAME, move.z * FRAME)
     if (world.charge >= 1) world.stopTime()
+    if (world.choice) world.choose(Math.floor(random() * world.choice.length))
     world.update(FRAME)
     frames++
 
@@ -175,7 +177,7 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
   const missing = [
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
-    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss'].filter((event) => !coverage.events.has(event)),
+    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
   ]
   assert.deepEqual(missing, [])

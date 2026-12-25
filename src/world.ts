@@ -7,6 +7,7 @@ import type { CharacterKind, Lobby } from './lobby.ts'
 import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
 import { tuning } from './tuning.ts'
+import { type Ally, defect, moveAlly, movePup, offerTwists, throwUp, turnCoats, type TwistKind } from './twists.ts'
 import { Waves } from './waves.ts'
 import { type WorldKind, worldKinds } from './worlds.ts'
 
@@ -63,6 +64,11 @@ export type GameEvent =
   /** The hard mode pad was touched. */
   | { type: 'hard'; locked: boolean }
   | { type: 'character'; character: CharacterKind }
+  /** A pick of twists opens. */
+  | { type: 'choice' }
+  | { type: 'twist'; twist: TwistKind }
+  /** The hole throws rocks back from here on its rim. */
+  | { type: 'throwUp'; x: number; z: number }
 export type SparkKind = BulletKind | 'shot' | 'player'
 
 export function overlaps(a: Point, aSize: Size, b: Point, bSize: Size): boolean {
@@ -134,6 +140,18 @@ export class World {
   lobby: Lobby | null
   /** Packs that lost their captain in this step. */
   private broken: number[] = []
+  twists = new Set<TwistKind>()
+  /** While this is open time stands still. */
+  choice: TwistKind[] | null = null
+  private untilChoice = Infinity
+  allies = new Pool<Ally>(32, () => ({ kind: 'shard', x: 0, z: 0, dx: 0, dz: -1, life: 0, untilHit: 0 }))
+  pup: (Point & { rest: number }) | null = null
+  /** Things swallowed towards the next throw-up. */
+  private eaten = 0
+  /** Seconds the player's shots still fly on once it stops. */
+  private lastWord = 0
+  /** The share of its size a shaved ship is down to. */
+  shave = 1
 
   private pending: Point = { x: 0, z: 0 }
   readonly random: () => number
@@ -145,7 +163,8 @@ export class World {
   }
 
   get size(): Size {
-    return tuning.characters[this.character]
+    const { width, length } = tuning.characters[this.character]
+    return { width: width * this.shave, length: length * this.shave }
   }
 
   /** The nearer the hole, the more everything pays. */
@@ -193,6 +212,11 @@ export class World {
       this.velocity = { x: 0, z: 0 }
       return
     }
+    if (this.choice) {
+      this.velocity = { x: 0, z: 0 }
+      this.pending = { x: 0, z: 0 }
+      return
+    }
 
     const { settleSeconds, maxSpeed } = tuning.player
     const reach = maxSpeed * settleSeconds
@@ -210,13 +234,19 @@ export class World {
 
     this.velocity = { x: moveX / seconds, z: moveZ / seconds }
     const travel = Math.hypot(moveX, moveZ)
+    if (travel) this.lastWord = tuning.twists.lastWord.seconds
+    else this.flyOn(seconds)
     const steps = Math.ceil(travel / tuning.maxStepTravel)
-    for (let i = 0; i < steps && !this.death; i++) {
+    for (let i = 0; i < steps && !this.death && !this.choice; i++) {
       this.movePlayer(moveX / steps, moveZ / steps)
       const settled = Math.min(1, (travel / steps) * 3)
       this.heading.x += (moveX / travel - this.heading.x) * settled
       this.heading.z += (moveZ / travel - this.heading.z) * settled
       this.runWorld(travel / steps)
+      this.untilChoice -= travel / steps
+      if (this.untilChoice > 0 || this.death) continue
+      this.untilChoice = Infinity
+      offerTwists(this)
     }
     if (!this.death && !this.lobby && this.stopTravel <= 0) this.moveHole(seconds, travel / seconds)
   }
@@ -276,10 +306,20 @@ export class World {
 
   /** Spends a full clock: for a few cells the player moves and fires while everything else stands still. */
   stopTime() {
-    if (this.charge < 1 || this.death || this.lobby) return
+    if (this.charge < 1 || this.death || this.lobby || this.choice) return
     this.charge = 0
     this.stopTravel = tuning.stop.travel
     this.events.push({ type: 'stop' })
+    if (this.twists.has('turncoat')) turnCoats(this)
+  }
+
+  choose(index: number) {
+    const twist = this.choice?.[index]
+    if (!twist) return
+    this.twists.add(twist)
+    this.choice = null
+    this.safeTravel = Math.max(this.safeTravel, tuning.twist.safeTravel)
+    this.events.push({ type: 'twist', twist })
   }
 
   /** Winds a lost run back, once. Nothing moves until the player does. */
@@ -299,6 +339,8 @@ export class World {
   /** Reports it gone and returns false, to end a filter with. */
   private swallow({ x, z, kind }: Enemy | Obstacle) {
     this.events.push({ type: 'swallow', x, z, kind })
+    // What it threw up and gets back doesn't count, or it would feed itself.
+    if (this.twists.has('overfed') && kind !== 'fragment') this.eaten++
     return false
   }
 
@@ -347,7 +389,20 @@ export class World {
       if (swallowed(this, enemy)) return this.swallow(enemy)
       return Math.abs(enemy.x - this.player.x) < tuning.waves.leaveSideways
     })
-    this.obstacles.filter((obstacle) => moveObstacle(this, obstacle, travel) || this.swallow(obstacle))
+    this.obstacles.filter((obstacle) => {
+      if (!moveObstacle(this, obstacle, travel)) return this.swallow(obstacle)
+      return Math.hypot(obstacle.x - this.player.x, obstacle.z - this.player.z) < tuning.waves.lostBeyond
+    })
+    if (this.eaten >= tuning.twists.overfed.every) {
+      this.eaten = 0
+      throwUp(this)
+    }
+    this.allies.filter((ally) => {
+      if (moveAlly(this, ally, travel)) return true
+      this.break(ally, ally.kind, ally.dx, ally.dz, { x: 0, z: 0 })
+      return false
+    })
+    if (this.twists.has('pup')) movePup(this, travel, true)
     collide(this)
     this.shots.filter((shot) => {
       const down = fall(this, shot)
@@ -372,6 +427,7 @@ export class World {
   /** Time stands still, but the player's own weapons still fire. Their bullets hang where they left the barrel. */
   private runStopped(travel: number) {
     this.arsenal.update(this, travel)
+    if (this.twists.has('pup')) movePup(this, travel, false)
     this.collect(travel)
     this.stopTravel -= travel
     if (this.stopTravel > 0) return
@@ -399,6 +455,8 @@ export class World {
     const { charge } = tuning.close
     const points = this.earn(tuning.close.points)
     this.events.push({ type: 'close', x, z, points })
+    const { step, least } = tuning.twists.closeShave
+    if (this.twists.has('closeShave')) this.shave = Math.max(least, this.shave - step)
     if (this.charge >= 1) return
     this.charge = Math.min(1, this.charge + charge)
     if (this.charge === 1) this.events.push({ type: 'charged' })
@@ -469,6 +527,7 @@ export class World {
   private breakShield() {
     const { shieldBlast, shieldSafeTravel } = tuning.crates
     this.shield = false
+    this.shave = 1
     this.safeTravel = shieldSafeTravel
     this.blast(shieldBlast)
     this.events.push({ type: 'shieldBreak' })
@@ -567,7 +626,11 @@ export class World {
     this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points })
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
     if (enemy.captain) this.broken.push(enemy.pack)
-    if (isBoss(enemy.kind)) this.borders.push(this.player.z - tuning.region.nextAhead)
+    if (isBoss(enemy.kind)) {
+      this.borders.push(this.player.z - tuning.region.nextAhead)
+      // Not after the last: the collapse follows it.
+      if (this.borders.length < worldKinds.length) this.untilChoice = tuning.twist.after
+    }
     if (enemy.kind === 'courier' || isBoss(enemy.kind)) this.offerArms(enemy)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
     const { wreckMass, wreckShove } = tuning.collide
@@ -584,10 +647,26 @@ export class World {
       this.events.push({ type: 'rout' })
       for (let i = this.enemies.count - 1; i >= 0; i--) {
         const enemy = this.enemies.items[i]
-        if (enemy.pack === pack) this.damage(enemy, enemy.hits)
+        if (enemy.pack !== pack) continue
+        if (this.twists.has('mutiny')) defect(this, enemy)
+        else this.damage(enemy, enemy.hits)
       }
     }
     this.broken.length = 0
+  }
+
+  /** The last word: the player's shots fly on while everything else waits. */
+  private flyOn(seconds: number) {
+    if (!this.twists.has('lastWord') || this.lastWord <= 0 || this.stopTravel > 0) return
+    const flown = Math.min(seconds, this.lastWord) * tuning.twists.lastWord.speed
+    this.lastWord -= seconds
+    const steps = Math.ceil(flown / tuning.maxStepTravel)
+    for (let i = 0; i < steps; i++) {
+      // A well would drag things along, so it hangs.
+      this.bullets.filter((bullet) => tuning.bullets[bullet.kind].pull > 0 || moveBullet(this, bullet, flown / steps))
+      this.landBullets()
+      this.breakPacks()
+    }
   }
 
   /** Two different weapons side by side, or coins once there is room for nothing more. */

@@ -432,6 +432,12 @@ export class SoundEngine {
         return this.sound('big', 0.3)
       case 'captain':
         return this.sound('horn', 0.12)
+      case 'choice':
+        return this.sound('charged', 0.4)
+      case 'twist':
+        return this.sound('weapon', 0.4)
+      case 'throwUp':
+        return this.sound('boom', 0.45)
       case 'close':
         return this.sound('close', 0.16)
       case 'hard':

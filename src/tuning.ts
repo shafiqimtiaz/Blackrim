@@ -187,6 +187,7 @@ export const tuning = {
     flankAhead: 2.8, // by feel: where flankers come in, off both edges
     flankAside: 2.4,
     leaveSideways: 6,
+    lostBeyond: 10, // a rock thrown this far off is not coming back
     pairsFromWave: 8, // by feel: from here every spawn brings two packs
     toughFromWave: 3, // by feel: from here all but bosses and what brings you things gain hits
     toughStep: 0.25, // by feel: share of its hits gained per wave
@@ -305,6 +306,20 @@ export const tuning = {
   // Shield, bomb and hourglass, adrift ahead.
   crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
   pickup: { width: 0.36, length: 0.36, magnet: 1.1, magnetSpeedX: 2.5 }, // by feel
+  // Rule-benders, one picked after each boss but the last, see twists.ts. All by feel.
+  // The pick opens this many cells after the boss falls, so that it is seen to go up. Its cards are dead at first.
+  twist: { after: 1, offered: 3, safeTravel: 0.5, deadSeconds: 0.4 },
+  twists: {
+    // The rim throws rocks up and out, no nearer the player's line than `aside` radians round the hole.
+    overfed: { name: 'Overfed', text: 'Every tenth thing the hole swallows, it throws rocks back', every: 10, count: 8, speedX: [3, 4], aside: 0.25, apart: 0.12 },
+    mutiny: { name: 'Mutiny', text: 'Break a captain and its pack fights for you', travel: 10, speedX: 2.2, turn: 8, sight: 3, damage: 2, rest: 0.4 },
+    // `mass` is the heaviest it can eat, `every` the cells from one meal to the next.
+    pup: { name: 'Little one', text: 'A small black hole flies beside you and eats', width: 0.34, length: 0.34, beside: 0.75, every: 1, mass: 2, reach: 0.9, pull: 0.5 },
+    // How far from the player a shot still counts as on screen.
+    turncoat: { name: 'Turncoats', text: 'A Full Stop turns enemy shots into yours', across: 1.7, ahead: 4.5, behind: 2.5 },
+    lastWord: { name: 'Last word', text: 'Your shots fly on for a second after you stop', seconds: 1, speed: 2 },
+    closeShave: { name: 'Close shave', text: 'Near misses shrink your ship until a shield breaks', step: 0.05, least: 0.6 },
+  },
   hitTintTravel: 0.12,
   pushFade: 6, // by feel: a shove is spent within about 1/6 of a cell of travel, later for the heavy
   massGlide: 0.3,

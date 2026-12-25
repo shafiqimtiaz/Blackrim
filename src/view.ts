@@ -115,12 +115,12 @@ export class View {
   /** Answers what just happened with light and movement. */
   show(events: GameEvent[], world: World) {
     this.follow(world)
-    const { player, character } = world
+    const { player, character, size } = world
     for (const event of events) {
       switch (event.type) {
         case 'shoot':
           this.actors.kick(tuning.characters[character].every)
-          this.effects.muzzle(player.x, player.z - tuning.characters[character].length / 2 - 0.08)
+          this.effects.muzzle(player.x, player.z - size.length / 2 - 0.08)
           break
         case 'spark':
           this.effects.spark(event, sparkColor(event.from))
@@ -145,6 +145,11 @@ export class View {
         case 'swallow':
           this.effects.swallow(event, world)
           break
+        case 'throwUp':
+          this.addShake(0.5)
+          this.effects.ring(event, palette.flame, 2.6)
+          this.scenery.ripple(event, 2.6)
+          break
         case 'close':
           this.effects.streak(event, player)
           break
@@ -163,6 +168,7 @@ export class View {
         case 'weapon':
         case 'character':
         case 'shield':
+        case 'twist':
           this.effects.ring(player, palette.accent, 1.6, true)
           break
         case 'death':

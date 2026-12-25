@@ -29,7 +29,7 @@ mute.addEventListener('click', () => {
 const newWorld = () => new World(Math.random, new Lobby(save))
 let world = newWorld()
 const view = new View(element('game') as HTMLCanvasElement, world)
-const hud = new Hud(save, view)
+const hud = new Hud(save, view, (index) => world.choose(index))
 
 const resize = () => view.resize(innerWidth, innerHeight)
 resize()
