@@ -3,6 +3,7 @@ import {
 } from './arsenal.ts'
 import { type BossKind, leapHeight } from './bosses.ts'
 import { type Enemy, type EnemyKind, enemyStats, isBoss, moveEnemy, shotShare } from './enemies.ts'
+import { crossFork, type Fork, openFork } from './journey.ts'
 import type { CharacterKind, Lobby } from './lobby.ts'
 import { collide, fall, lean, moveObstacle, shove, swallowed } from './physics.ts'
 import { Pool } from './pool.ts'
@@ -72,6 +73,8 @@ export type GameEvent =
   | { type: 'twist'; twist: TwistKind }
   /** The hole throws rocks back from here on its rim. */
   | { type: 'throwUp'; x: number; z: number }
+  /** A region begins, the first one too. */
+  | { type: 'region'; kind: WorldKind }
 export type SparkKind = BulletKind | 'shot' | 'player'
 
 export function overlaps(a: Point, aSize: Size, b: Point, bSize: Size): boolean {
@@ -109,6 +112,10 @@ export class World {
   /** Total distance the player moved, also while time stood still. */
   stride = 0
   waves = new Waves()
+  /** The regions of this run so far. The next is added as the player takes one of the ways on. */
+  route: WorldKind[]
+  /** The ways on, from when a boss falls until the player crosses its border. */
+  fork: Fork | null = null
   /** Where each region gave way to the next. The last one gives way to the collapse. */
   borders: number[] = []
   /** Seconds lasted in the collapse. */
@@ -167,6 +174,7 @@ export class World {
     this.random = random
     this.lobby = lobby
     this.character = lobby?.save.character ?? 'needle'
+    this.route = [lobby?.region ?? 'drift']
   }
 
   get size(): Size {
@@ -186,7 +194,7 @@ export class World {
   }
 
   regionAt(z: number): WorldKind {
-    return worldKinds[Math.min(this.stretchAt(z), worldKinds.length - 1)]
+    return this.route[Math.min(this.stretchAt(z), this.route.length - 1)]
   }
 
   get collapsing() {
@@ -260,7 +268,7 @@ export class World {
 
   addEnemy(kind: EnemyKind, x: number, z: number, speedX: number, dx = 0, dz = 1) {
     const { toughFromWave, toughStep, toughMost } = tuning.waves
-    const { hits } = enemyStats[kind]
+    const hits = isBoss(kind) ? tuning.boss.hits[Math.min(this.borders.length, tuning.boss.hits.length - 1)] : tuning.enemies[kind].hits
     const same = kind === 'geode' || kind === 'courier' || isBoss(kind)
     const extra = same ? 0 : Math.min(toughMost, Math.max(0, this.waves.wave - toughFromWave + 1) * toughStep)
     const { hard } = tuning
@@ -385,6 +393,7 @@ export class World {
       return this.lobby.update(this)
     }
     this.meetWreck()
+    crossFork(this)
     if (this.stopTravel > 0) return this.runStopped(travel)
     this.travel += travel
     this.safeTravel -= travel
@@ -672,6 +681,7 @@ export class World {
       if (this.borders.length < worldKinds.length) this.untilChoice = tuning.twist.after
     }
     if (enemy.kind === 'courier' || isBoss(enemy.kind)) this.offerArms(enemy)
+    if (isBoss(enemy.kind)) openFork(this)
     for (let i = 0; i < enemy.coins; i++) this.drop('coin', enemy, 0.45)
     const { wreckMass, wreckShove } = tuning.collide
     if (isBoss(enemy.kind) || tuning.enemies[enemy.kind].mass >= wreckMass) shove(this, enemy, wreckShove.reach, wreckShove.strength)

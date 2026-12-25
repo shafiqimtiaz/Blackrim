@@ -64,6 +64,7 @@ i {
 #game,
 #vignette,
 #labels,
+#forks,
 #popups,
 #offers,
 #stopped {
@@ -80,6 +81,7 @@ i {
   opacity: 0;
 }
 #labels,
+#forks,
 #popups,
 #offers {
   overflow: hidden;
@@ -96,8 +98,9 @@ i {
   white-space: pre-line;
 }
 
-/* Names and prices under whatever stands on each spot. */
-#labels div {
+/* Names and prices under whatever stands on each spot, and where each way on leads. */
+#labels div,
+#forks div {
   position: absolute;
   left: 0;
   top: 0;
@@ -107,21 +110,30 @@ i {
   font-size: 13px;
   line-height: 1.15;
 }
-#labels b {
+#forks div {
+  font-size: 15px;
+  text-align: center;
+  text-shadow: var(--shade), var(--shade);
+}
+#labels b,
+#forks b {
   padding-top: 2px;
   border-top: 1px solid transparent;
   font-weight: 600;
 }
-#labels span {
+#labels span,
+#forks span {
   color: #c9ccd6;
 }
 #labels .near {
   z-index: 1;
 }
-#labels .near b {
+#labels .near b,
+#forks .near b {
   border-color: var(--accent);
 }
-#labels .near span {
+#labels .near span,
+#forks .near span {
   color: var(--ink);
 }
 #labels .price span::before {

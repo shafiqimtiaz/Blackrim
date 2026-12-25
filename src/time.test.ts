@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bossKinds } from './bosses.ts'
 import { read } from './save.ts'
 import { tuning } from './tuning.ts'
 import { World } from './world.ts'
@@ -122,19 +121,6 @@ test('a shove moves a light enemy further than a heavy one, and fades', () => {
   run(world, 3, 1)
   assert.ok(light.z < heavy.z - 0.05 && heavy.z < -2)
   assert.ok(Math.abs(light.pushZ) < 0.01)
-})
-
-test('a run goes through every world in turn', () => {
-  const world = emptyWorld()
-  const seen = worldKinds.map((kind) => {
-    const here = world.regionAt(world.player.z)
-    const boss = bossKinds.find((boss) => tuning.bosses[boss].world === kind)!
-    world.damage(world.addEnemy(boss, 5, world.player.z, 0), Infinity)
-    world.player.z -= tuning.region.nextAhead
-    return here
-  })
-  assert.deepEqual(seen, [...worldKinds])
-  assert.ok(world.collapsing)
 })
 
 test('the hole catches everyone in the collapse, at any speed', () => {

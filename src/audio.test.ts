@@ -6,7 +6,7 @@ import { killPitch, type Mood, mixOf, Tape } from './audio.ts'
 import { createBuzzer } from './haptics.ts'
 import type { GameEvent } from './world.ts'
 
-const run: Mood = { place: 'run', world: 'drift', pace: 0, danger: 0, multiplier: 1, boss: false, stopped: false }
+const run: Mood = { place: 'run', world: 'drift', ahead: [], pace: 0, danger: 0, multiplier: 1, boss: false, stopped: false }
 
 test('time slows the tape by an octave and muffles it, and the combo brings in a layer', () => {
   const still = mixOf(run)

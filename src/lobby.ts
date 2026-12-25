@@ -1,8 +1,10 @@
 import { type WeaponKind, weaponKinds } from './arsenal.ts'
+import { startRegion } from './journey.ts'
 import { Pool } from './pool.ts'
 import { hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
 import { overlaps, type Point, type World } from './world.ts'
+import type { WorldKind } from './worlds.ts'
 
 export type CharacterKind = keyof typeof tuning.characters
 export const characterKinds = Object.keys(tuning.characters) as CharacterKind[]
@@ -21,11 +23,14 @@ export type Pad = Point & {
 export class Lobby {
   pads = new Pool<Pad>(24, () => ({ kind: 'pod', weapon: 'twin', pressed: false, x: 0, z: 0 }))
   readonly save: Save
+  /** Where the run will start, so that the start area already lies in it. */
+  readonly region: WorldKind
   /** How far back the player can go, past the last row of ships. */
   private reachBack = tuning.lobby.reachBack
 
   constructor(save: Save, random: () => number = Math.random) {
     this.save = save
+    this.region = startRegion(save, random)
     const { weaponPads, sideX, firstRowZ, rowSpacing, hardZ } = tuning.lobby
     const offers = [...weaponKinds]
     for (let i = 0; i < weaponPads; i++) {
@@ -110,8 +115,9 @@ export class Lobby {
     world.hard = save.hard
     if (world.hard) world.waves.wave = tuning.hard.startWave
     world.wreck = save.wreck && { ...save.wreck }
+    save.lastStart = this.region
     world.lobby = null
-    world.events.push({ type: 'start' })
+    world.events.push({ type: 'start' }, { type: 'region', kind: this.region })
   }
 
   private lineUpCharacters() {
