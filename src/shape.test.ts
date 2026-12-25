@@ -24,5 +24,5 @@ test('a loft faces outwards whichever way its rings run', () => {
 test('a plate faces outwards whichever way its outline goes', () => {
   const outline: [number, number][] = [[-1, -1], [1, -1], [0, 1]]
   assert.ok(volume(plate(outline, 0.2)) > 0)
-  assert.ok(volume(plate(outline.toReversed(), 0.2)) > 0)
+  assert.ok(volume(plate([...outline].reverse(), 0.2)) > 0)
 })
