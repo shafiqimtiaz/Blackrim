@@ -5,12 +5,14 @@
   "scripts": {
     "dev": "vite --host",
     "test": "node --test src/*.test.ts",
+    "music": "node music/render.ts",
     "build": "tsc && vite build",
     "apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {

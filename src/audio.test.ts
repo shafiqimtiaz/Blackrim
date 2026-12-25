@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { inKey, LOOP, melody } from '../music/score.ts'
+import { recipes, renderSound, type SoundName } from '../music/sounds.ts'
+import { killPitch, type Mood, mixOf, Tape } from './audio.ts'
+import { createBuzzer } from './haptics.ts'
+import type { GameEvent } from './world.ts'
+
+const run: Mood = { place: 'run', world: 'bedroom', pace: 0, danger: 0, multiplier: 1, boss: false, stopped: false }
+
+test('layers come in with pace and combo, and time slows the tape and muffles it', () => {
+  const still = mixOf(run)
+  const fast = mixOf({ ...run, pace: 1, multiplier: 3 })
+  assert.equal(still.rate, 0.35)
+  assert.equal(Math.round(still.cutoff), 400)
+  assert.equal(fast.rate, 1)
+  assert.ok(fast.cutoff > 15000)
+  assert.deepEqual([still.layers.pulse, still.layers.drive, still.layers.lead], [0, 0, 0])
+  assert.deepEqual([fast.layers.pulse, fast.layers.drive, fast.layers.lead], [1, 1, 1])
+})
+
+test('bosses and the dark join, a full stop and death hush the tape, and the start area stays calm', () => {
+  assert.equal(mixOf({ ...run, boss: true, danger: 0.5 }).layers.boss, 1)
+  assert.equal(mixOf({ ...run, danger: 0.5 }).layers.dark, 0.5)
+  assert.equal(mixOf({ ...run, stopped: true }).volume, 0)
+  assert.equal(mixOf({ ...run, place: 'dead' }).volume, 0)
+  assert.ok(mixOf({ ...run, place: 'dead' }).rate < 0.1)
+  const lobby = mixOf({ ...run, place: 'lobby' })
+  assert.ok(lobby.rate >= 0.85)
+  assert.equal(lobby.layers.drive, 0)
+})
+
+test('the tape keeps its place through changes of speed, so a loop can join late in step', () => {
+  const tape = new Tape()
+  tape.change(0.5, 2)
+  tape.change(1, 6)
+  assert.equal(tape.at(6), 4)
+  assert.equal(tape.at(7), 5)
+})
+
+test('kills climb the scale and stop at the top', () => {
+  assert.equal(killPitch(0), 1)
+  assert.equal(killPitch(5), 2)
+  assert.equal(killPitch(99), 4)
+})
+
+test('the melody stays in D minor, save the raised leading note, and within the loop', () => {
+  for (const [beat, note] of melody) {
+    assert.ok(beat < LOOP * 2, `beat ${beat}`)
+    assert.ok(note % 12 === 1 || inKey(note, 0) === note, `note ${note}`)
+  }
+})
+
+test('every effect renders without clipping or silence', () => {
+  for (const name of Object.keys(recipes) as SoundName[]) {
+    const peak = renderSound(name).reduce((max, value) => Math.max(max, Math.abs(value)), 0)
+    assert.ok(peak > 0.5 && peak <= 1, `${name} peaks at ${peak}`)
+  }
+})
+
+test('haptics give one buzz a frame, the strongest, and do not rattle', () => {
+  const buzzer = createBuzzer()
+  const close: GameEvent = { type: 'close', x: 0, z: 0 }
+  const kill: GameEvent = { type: 'kill', x: 0, z: 0, kind: 'soldier', points: 1 }
+  assert.equal(buzzer([kill], 0), null)
+  assert.equal(buzzer([kill], 100), 'light')
+  assert.equal(buzzer([close], 130), null)
+  assert.equal(buzzer([close, { type: 'stop' }], 300), 'heavy')
+  assert.equal(buzzer([{ type: 'blast', x: 0, z: 0, radius: 0.6 }], 2000), null)
+})
