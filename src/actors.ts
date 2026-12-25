@@ -186,7 +186,7 @@ export class Actors {
     }
     if (!lobby) return
     each(lobby.pads, (pad) => {
-      if (!stands(pad.kind)) return this.body(pad.kind, pad, 0, 1, 0, 0)
+      if (!stands(pad.kind)) return this.body(pad.kind, pad, 0, 1, 0, 0, plain, tuning.lobby.shelfSize)
       this.stand(pad, 0.02)
       if (pad.kind === 'weapon') this.dummy.rotation.y = travel * 2.5
       put(this.pads[pad.kind], pad.kind === 'hard' && !hardOpen(lobby.save) ? dim : plain)

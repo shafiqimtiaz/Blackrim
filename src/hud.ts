@@ -196,7 +196,7 @@ export class Hud {
       label.classList.toggle('locked', pad.kind === 'hard' && !hardOpen(this.save))
       const width = character ? column : 92
       label.style.width = `${width}px`
-      const at = view.project({ x: pad.x, z: pad.z + (character ? character.length / 2 : 0.2) }, 0)
+      const at = view.project({ x: pad.x, z: pad.z + (character ? (character.length * tuning.lobby.shelfSize) / 2 + 0.06 : 0.2) }, 0)
       // A label at the edge slides in rather than being cut off.
       const centre = at.x * innerWidth
       const inside = Math.max(width / 2, Math.min(innerWidth - width / 2, centre))

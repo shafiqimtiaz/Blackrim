@@ -96,9 +96,10 @@ export const tuning = {
     // Owned toys stand in rows behind the pads, every other one set back so their names don't touch.
     characterZ: 2.35,
     characterSpacing: 0.56,
-    characterRowSpacing: 1.1,
+    characterRowSpacing: 1.15,
     characterStagger: 0.32,
     perRow: 5,
+    shelfSize: 0.7, // toys waiting in the rows are drawn smaller, so wide ones don't run into each other
     reachX: 1.8,
     reachBack: 2.5, // at least; more rows reach further
   },
