@@ -91,57 +91,57 @@ type Shoot = (kind: BulletKind, angle?: number, across?: number, back?: number) 
 const quills = 8
 /** Each character's volley. `turn` swaps between -1 and 1. It returns one of its main bullets. */
 const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number) => Bullet> = {
-  // Twin barrels line up with the hare's own gun, the others get them beside their attack.
-  hare: (shoot, _, twins) => {
+  // Twin barrels line up with the robot's own gun, the others get them beside their attack.
+  robot: (shoot, _, twins) => {
     let shot = shoot('gun', 0, spread(0, twins + 1) * 0.14)
     for (let i = 1; i <= twins; i++) shot = shoot('gun', 0, spread(i, twins + 1) * 0.14)
     return shot
   },
-  tortoise: (shoot) => shoot('shell'),
-  penguin: (shoot) => {
+  top: (shoot) => shoot('shell'),
+  globe: (shoot) => {
     shoot('ice', -0.06, -0.1)
     return shoot('ice', 0.06, 0.1)
   },
-  hedgehog: (shoot) => {
+  alarm: (shoot) => {
     let quill = shoot('quill', 0, 0, tuning.player.length / 2)
     for (let i = 1; i < quills; i++) {
       quill = shoot('quill', (i / quills) * Math.PI * 2, 0, tuning.player.length / 2)
     }
     return quill
   },
-  peacock: (shoot) => {
+  dealer: (shoot) => {
     for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('feather', angle)
     return shoot('feather')
   },
-  bear: (shoot) => shoot('claw'),
-  mammoth: (shoot) => shoot('snowball'),
-  narwhal: (shoot) => shoot('beam'),
-  octopus: (shoot, turn) => shoot('homing', turn * 0.9, turn * 0.22, 0.2),
-  crab: (shoot) => {
+  knight: (shoot) => shoot('claw'),
+  marbler: (shoot) => shoot('snowball'),
+  torch: (shoot) => shoot('beam'),
+  magnet: (shoot, turn) => shoot('homing', turn * 0.9, turn * 0.22, 0.2),
+  grabber: (shoot) => {
     shoot('pincer', -0.45, -0.3).side = -1
     const right = shoot('pincer', 0.45, 0.3)
     right.side = 1
     return right
   },
-  anteater: (shoot) => shoot('tongue', 0, 0, -tuning.bullets.tongue.length / 2),
-  stegosaur: (shoot, turn) => {
+  yoyo: (shoot) => shoot('tongue', 0, 0, -tuning.bullets.tongue.length / 2),
+  galleon: (shoot, turn) => {
     if (turn < 0) return shoot('plate')
     shoot('plate', -Math.PI / 2, -0.2, 0.3)
     return shoot('plate', Math.PI / 2, 0.2, 0.3)
   },
-  plesiosaur: (shoot) => {
+  submarine: (shoot) => {
     shoot('wave').side = -1
     const other = shoot('wave')
     other.side = 1
     return other
   },
-  tyrannosaur: (shoot) => shoot('roar'),
-  pteranodon: (shoot) => {
+  drummer: (shoot) => shoot('roar'),
+  biplane: (shoot) => {
     shoot('gun')
     shoot('bomb', -0.25, -0.2)
     return shoot('bomb', 0.25, 0.2)
   },
-  triceratops: (shoot) => {
+  starship: (shoot) => {
     for (const across of [-0.5, 0.5]) shoot('gun', 0, across)
     return shoot('gun')
   },
@@ -195,7 +195,7 @@ export class Arsenal {
     const twins = this.levels.twin
     const main = attacks[world.character](shoot, this.volleys % 2 ? -1 : 1, twins)
     world.events.push({ type: 'shoot', bullet: main.kind })
-    if (world.character !== 'hare') {
+    if (world.character !== 'robot') {
       for (let i = 0; i < twins; i++) shoot('gun', 0, (i % 2 ? -1 : 1) * (0.18 + Math.floor(i / 2) * 0.14))
     }
     for (let i = 1; i <= this.levels.extraLine; i++) {
