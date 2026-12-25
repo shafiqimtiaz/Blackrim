@@ -40,7 +40,10 @@ export type GameEvent =
   /** The hole has it. */
   | { type: 'swallow'; x: number; z: number; kind: BodyKind }
   | { type: 'blast'; x: number; z: number; radius: number }
-  | { type: 'kill'; x: number; z: number; kind: EnemyKind; points: number }
+  /** `chain` counts the kills of this breath before it, for the climbing note and buzz. */
+  | { type: 'kill'; x: number; z: number; kind: EnemyKind; points: number; chain: number }
+  /** A breath is let out: what was done in it, and what that paid. The ship was at x, z. */
+  | { type: 'breath'; x: number; z: number; count: number; points: number }
   | { type: 'coin' }
   | { type: 'shield' }
   | { type: 'shieldBreak' }
@@ -138,6 +141,12 @@ export class World {
   revived = false
   hard = false
   bestMultiplier = 1
+  /** Kills and near misses of the breath under way, and the most that one has held. */
+  breath = 0
+  bestBreath = 0
+  private breathKills = 0
+  /** Seconds since the finger last moved the ship. */
+  private still = 0
   character: CharacterKind
   /** The start area, until the player crosses the first line. */
   lobby: Lobby | null
@@ -210,6 +219,7 @@ export class World {
   drag(x: number, z: number) {
     if (this.death) return
     this.started = true
+    this.still = 0
     this.pending.x += x * tuning.player.dragGain
     this.pending.z += z * tuning.player.dragGain
   }
@@ -219,6 +229,8 @@ export class World {
       this.velocity = { x: 0, z: 0 }
       return
     }
+    // Time stopped is breath held: only a world that could run counts the standing still.
+    if (this.stopTravel <= 0 && (this.still += seconds) >= tuning.breath.still) this.endBreath()
     if (this.choice) {
       this.velocity = { x: 0, z: 0 }
       this.pending = { x: 0, z: 0 }
@@ -491,6 +503,7 @@ export class World {
 
   private nearMiss({ x, z }: Point) {
     const { charge } = tuning.close
+    this.breathe()
     const points = this.earn(tuning.close.points)
     this.events.push({ type: 'close', x, z, points })
     const { step, least } = tuning.twists.closeShave
@@ -506,6 +519,21 @@ export class World {
     this.bestMultiplier = Math.max(this.bestMultiplier, multiplier)
     this.score += points * multiplier
     return points * multiplier
+  }
+
+  /** One more for the breath, unless it has been let out: a shot that flies on alone is not the player's stroke. */
+  private breathe() {
+    if (this.still < tuning.breath.still) this.breath++
+  }
+
+  private endBreath() {
+    const count = this.breath
+    this.breath = this.breathKills = 0
+    this.bestBreath = Math.max(this.bestBreath, count)
+    const { from, most, pays } = tuning.breath
+    if (count < from) return
+    const points = this.earn(Math.min(count, most) ** 2 * pays)
+    this.events.push({ type: 'breath', ...this.player, count, points })
   }
 
   private moveEcho(travel: number) {
@@ -663,7 +691,10 @@ export class World {
     const enemy = target
     this.enemies.remove(enemy)
     const points = this.earn(enemyStats[enemy.kind].points)
-    this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points })
+    this.breathe()
+    const chain = this.breathKills
+    if (this.still < tuning.breath.still) this.breathKills++
+    this.events.push({ type: 'kill', x: enemy.x, z: enemy.z, kind: enemy.kind, points, chain })
     this.break(enemy, enemy.kind, enemy.dx, enemy.dz, push)
     if (enemy.captain) this.broken.push(enemy.pack)
     if (isBoss(enemy.kind)) {
@@ -752,6 +783,7 @@ export class World {
 
   private die(cause: Death) {
     this.death = cause
+    this.endBreath()
     this.events.push({ type: 'death', cause })
     this.break(this.player, this.character, 0, -1, this.velocity)
   }
