@@ -1,6 +1,6 @@
 import {
-  DirectionalLight, type Fog, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene,
-  ShaderMaterial, Vector3, WebGLRenderer,
+  DirectionalLight, type Fog, MathUtils, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3,
+  WebGLRenderer,
 } from 'three'
 import { Actors } from './actors.ts'
 import { Effects } from './effects.ts'
@@ -46,7 +46,6 @@ export class View {
   private scenery = new Scenery(this.scene, this.sun)
   private actors: Actors
   private effects: Effects
-  private line: Mesh
   private cold: Mesh<PlaneGeometry, ShaderMaterial>
   private point = new Vector3()
   private target = new Vector3()
@@ -76,9 +75,6 @@ export class View {
     this.sun.shadow.mapSize.set(1024, 1024)
     this.frameShadows(false)
     this.scene.add(this.sun, this.sun.target)
-    this.line = new Mesh(new PlaneGeometry(40, 0.12), new MeshBasicMaterial({ color: palette.player }))
-    this.line.rotation.x = -Math.PI / 2
-    this.scene.add(this.line)
     this.actors = new Actors(this.scene, world)
     this.effects = new Effects(this.scene, (kind) => this.actors.shape(kind), this.actors.kinds)
     this.cold = coldLight()
@@ -207,11 +203,9 @@ export class View {
     this.aim(world, now, seconds)
 
     const { player } = world
-    this.sun.position.set(player.x - 2.5, 7, player.z + 1.5)
     this.sun.target.position.set(player.x, 0, player.z)
     this.sun.target.updateMatrixWorld()
-    this.scenery.update(player, world.darknessZ, now)
-    this.line.position.set(player.x, 0.006, world.waves.lineZ)
+    this.scenery.update(world, now, this.low)
     this.actors.update(world, playerStep, seconds, death !== null || this.rewound !== null)
     this.effects.update(step, playerStep)
 
