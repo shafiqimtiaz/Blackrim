@@ -106,6 +106,12 @@ export const padModels: Record<'weapon' | 'gift' | 'pod' | 'hard', () => Model> 
 export type StandingPad = keyof typeof padModels
 export const stands = (kind: Pad['kind']): kind is StandingPad => kind in padModels
 
+/** What marks a captain: a crown of four white-gold blades in a ring round it, as wide as one cell. */
+export const captainModel = (): Model => hover([
+  part(annulus(0.475, 0.5, 40), rim, {}, 1),
+  ...around(4, (a) => part(splinter(0.42, 0.52, 0.66, 0.1).rotateY(a + Math.PI / 4), cream, spin(0.12), 0.9)),
+])
+
 /** A star of four hooked blades, spinning. */
 export const guardModel = (): Model => {
   const r = tuning.guard.width / 2

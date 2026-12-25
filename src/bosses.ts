@@ -71,7 +71,7 @@ function spear(world: World, boss: Enemy, travel: number) {
     forward(boss, boss.speedX * prowl * travel)
     if (ready(world, boss)) enter(boss, WINDING, windup)
   } else if (boss.act === WINDING) {
-    if (boss.timer > windup * (1 - lock)) face(boss, player, travel)
+    if (boss.timer > windup * (1 - lock)) face(boss, world.foresee(boss, boss.speedX), travel)
     if (wound(boss, windup)) enter(boss, STRIKING, (distance(boss, player) + past) / boss.speedX)
   } else if (boss.act === STRIKING) {
     forward(boss, boss.speedX * Math.max(0.3, Math.min(1, boss.timer / brake)) * travel)
@@ -147,7 +147,7 @@ function matriarch(world: World, boss: Enemy, travel: number) {
     runTo(boss, next, boss.speedX * travel)
     if (ready(world, boss)) enter(boss, WINDING, calling ? call : windup)
   } else if (boss.act === WINDING) {
-    if (boss.timer > windup * (1 - lock)) face(boss, player, travel * 4)
+    if (boss.timer > windup * (1 - lock)) face(boss, world.foresee(boss, boss.speedX * dash), travel * 4)
     if (!wound(boss, calling ? call : windup)) return
     if (!calling) return enter(boss, STRIKING, (distance(boss, player) + past) / (boss.speedX * dash))
     let here = 0
@@ -185,7 +185,7 @@ function metronome(world: World, boss: Enemy, travel: number) {
     if (over) enter(boss, STRIKING, strikes * tick - 0.1)
   } else if (boss.act === STRIKING) {
     if (beat(boss.timer, travel, tick)) {
-      const aim = towards(boss, player)
+      const aim = towards(boss, world.foresee(boss, speed))
       for (let i = 0; i < shots; i++) volley(world, boss, aim + (i - (shots - 1) / 2) * gap, speed)
     }
     if (boss.timer <= 0) catchBreath(world, boss, rest)
@@ -208,10 +208,11 @@ function wound(boss: Enemy, length: number) {
   return boss.timer <= 0
 }
 
-/** The opening to hit back. Bosses of later rounds of the regions take a shorter one. */
+/** The opening to hit back. A boss that is badly hurt, or of a later round of the regions, takes a shorter one. */
 function catchBreath(world: World, boss: Enemy, travel: number) {
   const later = stretchAt(world.player.z) >= worldKinds.length
-  enter(boss, RESTING, later ? travel * tuning.boss.laterRest : travel)
+  const hurt = boss.hits < boss.fullHits / 2
+  enter(boss, RESTING, travel * (later ? tuning.boss.laterRest : 1) * (hurt ? tuning.boss.hurtRest : 1))
 }
 
 /** True once in every `every` cells of a stage's countdown. */

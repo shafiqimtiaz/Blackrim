@@ -222,7 +222,57 @@ test('every weapon does more damage than the gun alone', () => {
   for (const weapon of weaponKinds) assert.ok(hitsLanded([weapon]) > gunOnly, weapon)
 })
 
-test('weapons stack without a cap', () => {
+test('a carrier offers two different weapons, and taking one takes the other away', () => {
+  const world = withoutWaves()
+  world.damage(world.addEnemy('courier', 0, -2.5, 0), 99)
+  const pair = world.pickups.items.slice(0, world.pickups.count).map(({ weapon }) => weapon!)
+  assert.equal(new Set(pair).size, 2)
+  run(world, 1.2, { x: tuning.arms.apart / 1.2, z: -2.5 / 1.2 })
+  const carried = weaponKinds.filter((kind) => world.arsenal.levels[kind])
+  assert.equal(carried.length, 1)
+  assert.ok(pair.includes(carried[0]))
+  assert.equal(world.pickups.count, 0)
+})
+
+test('a full ship is offered only more of what it carries, then coins', () => {
+  const world = withoutWaves()
+  const { kinds, levels, coins } = tuning.arms
+  const carried = weaponKinds.slice(0, kinds)
+  carried.forEach((weapon) => world.arm(weapon))
+  assert.deepEqual(world.arsenal.offers(), carried)
+  for (let i = 1; i < levels; i++) carried.forEach((weapon) => world.arm(weapon))
+  assert.deepEqual(world.arsenal.offers(), [])
+  world.damage(world.addEnemy('courier', 0, -2.5, 0), 99)
+  assert.equal(world.pickups.count, coins)
+})
+
+test('a captain shields its pack, and the pack goes with it', () => {
+  const world = withoutWaves()
+  world['die'] = () => {}
+  const [captain, one, two] = [0, 1, 2].map((x) => Object.assign(world.addEnemy('hauler', x - 1, -4, 0), { pack: 7 }))
+  const other = Object.assign(world.addEnemy('hauler', 0, -6, 0), { pack: 8 })
+  world.promote(captain)
+  assert.equal(captain.hits, tuning.enemies.hauler.hits * tuning.captain.hits)
+  world.damage(one, 1)
+  assert.equal(one.fullHits - one.hits, tuning.captain.share)
+  world.damage(other, 1)
+  assert.equal(other.fullHits - other.hits, 1)
+  world.damage(captain, 99)
+  run(world, 0.1, { x: 0, z: 1 })
+  assert.equal(world.enemies.count, 1)
+  assert.ok(two.hits <= 0)
+})
+
+test('shots are aimed at where the player is going', () => {
+  const world = withoutWaves()
+  world['die'] = () => {}
+  run(world, 1.5, { x: 1, z: 0 })
+  const from = { x: world.player.x, z: world.player.z - 3 }
+  assert.ok(world.foresee(from, 1.5).x > world.player.x + 0.5)
+  assert.ok(Math.abs(world.foresee(from, 1.5).z - world.player.z) < 0.1)
+})
+
+test('weapons bought or found stack', () => {
   const world = withoutWaves()
   for (let i = 0; i < 30; i++) for (const weapon of weaponKinds) world.arm(weapon)
   run(world, 3, { x: 0, z: -1 })
@@ -336,7 +386,8 @@ test('a beaten boss drops a weapon and coins', () => {
   world.addEnemy('matriarch', 0, -3, 0).coins = tuning.boss.coins
   world.damage(world.boss!, 9999)
   assert.equal(world.boss, undefined)
-  assert.equal(world.pickups.count, tuning.boss.coins + 1)
+  // Two weapons to choose from.
+  assert.equal(world.pickups.count, tuning.boss.coins + 2)
   assert.equal(world.score, tuning.bosses.matriarch.points)
 })
 

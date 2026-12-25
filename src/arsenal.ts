@@ -148,7 +148,7 @@ const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number)
   },
 }
 
-/** Everything the player has picked up this run. Levels stack without a cap. */
+/** Everything the player has picked up this run. */
 export class Arsenal {
   levels = Object.fromEntries(weaponKinds.map((kind) => [kind, 0])) as Record<WeaponKind, number>
   guards: Point[] = []
@@ -162,6 +162,13 @@ export class Arsenal {
     this.levels[kind]++
     if (kind === 'guard') this.guards.push({ ...player })
     if (kind === 'helper') this.helpers.push({ ...player, respawnIn: 0 })
+  }
+
+  /** What there is still room for: more of what is carried, or something new while there is a place for it. */
+  offers() {
+    const { kinds, levels } = tuning.arms
+    const room = weaponKinds.filter((kind) => this.levels[kind]).length < kinds
+    return weaponKinds.filter((kind) => (this.levels[kind] || room) && this.levels[kind] < levels)
   }
 
   /** Keeps the guards and helpers with the player. */

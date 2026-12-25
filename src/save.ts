@@ -19,10 +19,12 @@ export type Save = {
   bestHard: number
   /** Times the hint on how to stop time has been shown. */
   stopHints: number
+  /** And the one on what a captain is. */
+  captainHints: number
 }
 
 export const newSave = (): Save => ({
-  coins: 0, best: 0, muted: false, character: 'needle', runs: {}, giftAt: 0, hard: false, bestHard: 0, stopHints: 0,
+  coins: 0, best: 0, muted: false, character: 'needle', runs: {}, giftAt: 0, hard: false, bestHard: 0, stopHints: 0, captainHints: 0,
 })
 
 /** Characters from older builds, and who took over their runs. */

@@ -78,6 +78,8 @@ export const tuning = {
     shell: { ...flat, width: 0.22, length: 0.22, speedX: 2.2, damage: 1, turn: 0, splash: 0.55, freeze: 0, pierce: false, life: 1, push: 1.2, lob: 0.7 },
   } satisfies Record<string, Bullet>,
   bulletRange: 4.5,
+  // What a ship can carry: so many kinds, each up to this level.
+  arms: { kinds: 3, levels: 2, apart: 0.5, magnet: 0.65, coins: 5 }, // by feel
   // Prices from the start area, 20 to 50 by strength.
   weapons: {
     twin: { name: 'Twin shot', price: 30, every: 0 },
@@ -171,9 +173,9 @@ export const tuning = {
     maxLength: 20,
     bonusFromWave: 3,
     bonusStep: 10,
-    startGap: 3.6, // by feel: forward cells between spawns
+    startGap: 3, // by feel: forward cells between spawns
     gapStep: 0.2, // by feel: how much closer each wave brings them
-    minGap: 1.9, // by feel
+    minGap: 2.3, // by feel
     spawnAhead: 5.2,
     sideSpread: 0.9, // by feel: how far a spawn can be from the player's line
     fromSideChance: 0.35,
@@ -182,37 +184,43 @@ export const tuning = {
     flankAhead: 2.8, // by feel: where flankers come in, off both edges
     flankAside: 2.4,
     leaveSideways: 6,
-    extraPackEvery: 5, // by feel: waves until each spawn brings one more pack
-    toughFromWave: 4, // by feel: from here anything above one hit gains hits
+    pairsFromWave: 8, // by feel: from here every spawn brings two packs
+    toughFromWave: 3, // by feel: from here everything gains hits, but not what brings you things
     toughStep: 0.25, // by feel: share of its hits gained per wave
-    fasterStep: 0.015, // by feel: share of its speed every enemy gains per wave
+    // And no more than this, since what a ship can carry has a limit too.
+    toughMost: { crowd: 4, boss: 1.6 }, // by feel
+    fasterStep: 0.025, // by feel: share of its speed every enemy gains per wave
   },
+  // One of a pack leads it. While it lives the others take a share of the harm, and when it falls they all do.
+  captain: { fromWave: 2, chance: 0.4, packOf: 3, hits: 3, atLeast: 4, share: 0.5, hints: 3 }, // by feel
+  /** How far shots and dashes reach ahead of the player, from 0 at where it is to 1 at where it will be. */
+  foresight: { share: 0.75, most: 1.6 }, // by feel, `most` in cells of travel
   // Colour tells behaviour, see palette.ts. Speeds are "x". Mass resists being shoved. Weights are by feel.
   enemies: {
-    shard: { behaviour: 'straight', width: 0.38, length: 0.44, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 6], spacing: 0.55, mass: 1, fromWave: 1, weight: 10, worlds: ['drift', 'hive'] },
-    dart: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1, 1.2], pack: [4, 6], spacing: 0.62, mass: 1.5, fromWave: 2, weight: 5, worlds: ['drift', 'belt', 'rim'] },
-    stalker: { behaviour: 'hunts', width: 0.42, length: 0.62, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 3], spacing: 1.1, mass: 2, fromWave: 2, weight: 4, worlds: ['drift'] },
-    tendril: { behaviour: 'weaves', width: 0.3, length: 0.8, hits: 2, points: 2, speed: [0.7, 0.9], pack: [1, 3], spacing: 0.9, mass: 1, fromWave: 3, weight: 4, worlds: ['drift', 'rim'] },
-    monolith: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [2, 3], spacing: 1, mass: 12, fromWave: 3, weight: 3, worlds: ['belt', 'hive'] },
-    hauler: { behaviour: 'straight', width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 3], spacing: 1.5, mass: 6, fromWave: 3, weight: 4, worlds: ['drift', 'rim'] },
-    arrowhead: { behaviour: 'straight', width: 0.6, length: 0.42, hits: 1, points: 1, speed: [0.7, 1], pack: [3, 5], spacing: 0.75, mass: 1, fromWave: 1, weight: 9, worlds: ['graveyard', 'hive'] },
-    mote: { behaviour: 'weaves', width: 0.26, length: 0.36, hits: 1, points: 1, speed: [0.8, 1], pack: [7, 11], spacing: 0.4, mass: 0.6, fromWave: 1, weight: 6, worlds: ['belt', 'nebula'] },
-    orbiter: { behaviour: 'hunts', width: 0.42, length: 0.85, hits: 4, points: 4, speed: [0.7, 0.9], pack: [1, 2], spacing: 1.4, mass: 3, fromWave: 2, weight: 4, worlds: ['nebula'] },
-    beacon: { behaviour: 'shoots', width: 0.42, length: 0.42, hits: 3, points: 5, speed: [0.2, 0.3], pack: [1, 3], spacing: 1, mass: 1, fromWave: 3, weight: 4, worlds: ['nebula', 'hive'] },
-    flanker: { behaviour: 'hunts', width: 0.34, length: 0.6, hits: 2, points: 3, speed: [0.8, 1], pack: [2, 4], spacing: 0.7, mass: 1.5, fromWave: 2, weight: 5, worlds: ['graveyard', 'rim'] },
-    aegis: { behaviour: 'straight', width: 0.62, length: 0.85, hits: 6, points: 7, speed: [0.45, 0.6], pack: [1, 2], spacing: 1.2, mass: 7, fromWave: 3, weight: 3, worlds: ['graveyard'] },
-    gunner: { behaviour: 'shoots', width: 0.38, length: 0.55, hits: 2, points: 4, speed: [0.25, 0.35], pack: [1, 3], spacing: 0.8, mass: 1.5, fromWave: 3, weight: 4, worlds: ['drift', 'belt', 'graveyard'] },
-    skipper: { behaviour: 'straight', width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.7, 0.9], pack: [4, 7], spacing: 0.55, mass: 0.8, fromWave: 1, weight: 7, worlds: ['belt', 'nebula'] },
-    twister: { behaviour: 'weaves', width: 0.44, length: 0.44, hits: 1, points: 2, speed: [0.9, 1.1], pack: [3, 6], spacing: 0.6, mass: 0.5, fromWave: 3, weight: 4, worlds: ['graveyard'] },
-    vane: { behaviour: 'weaves', width: 0.46, length: 0.4, hits: 1, points: 1, speed: [0.8, 1], pack: [5, 9], spacing: 0.5, mass: 0.8, fromWave: 1, weight: 8, worlds: ['graveyard', 'hive'] },
-    diver: { behaviour: 'hunts', width: 0.6, length: 0.42, hits: 3, points: 4, speed: [0.8, 1], pack: [1, 2], spacing: 1.2, mass: 1.5, fromWave: 2, weight: 4, worlds: ['graveyard'] },
-    wisp: { behaviour: 'hunts', width: 0.36, length: 0.28, hits: 1, points: 2, speed: [0.5, 0.7], pack: [4, 7], spacing: 0.45, mass: 0.5, fromWave: 3, weight: 5, worlds: ['belt', 'rim'] },
-    strafer: { behaviour: 'shoots', width: 0.55, length: 0.8, hits: 8, points: 10, speed: [0, 0], pack: [1, 1], spacing: 0, mass: 6, fromWave: 5, weight: 3, worlds: ['nebula', 'rim'] },
-    fang: { behaviour: 'hunts', width: 0.32, length: 0.56, hits: 2, points: 3, speed: [0.7, 0.9], pack: [3, 5], spacing: 0.7, mass: 1.2, fromWave: 2, weight: 5, worlds: ['belt', 'hive'] },
-    ram: { behaviour: 'straight', width: 0.42, length: 0.55, hits: 2, points: 2, speed: [0.6, 0.9], pack: [3, 6], spacing: 0.52, mass: 2.5, fromWave: 1, weight: 8, worlds: ['nebula', 'rim'] },
-    turret: { behaviour: 'shoots', width: 0.6, length: 0.8, hits: 7, points: 8, speed: [0.25, 0.35], pack: [1, 2], spacing: 1.3, mass: 9, fromWave: 4, weight: 3, worlds: ['hive', 'rim'] },
+    shard: { behaviour: 'straight', width: 0.38, length: 0.44, hits: 1, points: 1, speed: [0.7, 1.1], pack: [3, 4], spacing: 0.55, mass: 1, fromWave: 1, weight: 10, worlds: ['drift', 'hive'] },
+    dart: { behaviour: 'straight', width: 0.34, length: 0.6, hits: 1, points: 1, speed: [1, 1.2], pack: [3, 4], spacing: 0.62, mass: 1.5, fromWave: 1, weight: 5, worlds: ['drift', 'belt', 'rim'] },
+    stalker: { behaviour: 'hunts', width: 0.42, length: 0.62, hits: 3, points: 3, speed: [0.6, 0.8], pack: [1, 2], spacing: 1.1, mass: 2, fromWave: 1, weight: 4, worlds: ['drift'] },
+    tendril: { behaviour: 'weaves', width: 0.3, length: 0.8, hits: 2, points: 2, speed: [0.7, 0.9], pack: [1, 2], spacing: 0.9, mass: 1, fromWave: 2, weight: 4, worlds: ['drift', 'rim'] },
+    monolith: { behaviour: 'straight', width: 0.7, length: 0.95, hits: 9, points: 8, speed: [0.4, 0.5], pack: [2, 3], spacing: 1, mass: 12, fromWave: 2, weight: 3, worlds: ['belt', 'hive'] },
+    hauler: { behaviour: 'straight', width: 0.62, length: 1, hits: 5, points: 5, speed: [1.2, 1.6], pack: [1, 2], spacing: 1.5, mass: 6, fromWave: 2, weight: 4, worlds: ['drift', 'rim'] },
+    arrowhead: { behaviour: 'straight', width: 0.6, length: 0.42, hits: 1, points: 1, speed: [0.7, 1], pack: [3, 4], spacing: 0.75, mass: 1, fromWave: 1, weight: 9, worlds: ['graveyard', 'hive'] },
+    mote: { behaviour: 'weaves', width: 0.26, length: 0.36, hits: 1, points: 1, speed: [0.8, 1], pack: [5, 7], spacing: 0.4, mass: 0.6, fromWave: 1, weight: 6, worlds: ['belt', 'nebula'] },
+    orbiter: { behaviour: 'hunts', width: 0.42, length: 0.85, hits: 4, points: 4, speed: [0.7, 0.9], pack: [1, 2], spacing: 1.4, mass: 3, fromWave: 1, weight: 4, worlds: ['nebula'] },
+    beacon: { behaviour: 'shoots', width: 0.42, length: 0.42, hits: 3, points: 5, speed: [0.2, 0.3], pack: [1, 2], spacing: 1, mass: 1, fromWave: 2, weight: 4, worlds: ['nebula', 'hive'] },
+    flanker: { behaviour: 'hunts', width: 0.34, length: 0.6, hits: 2, points: 3, speed: [0.8, 1], pack: [2, 3], spacing: 0.7, mass: 1.5, fromWave: 1, weight: 5, worlds: ['graveyard', 'rim'] },
+    aegis: { behaviour: 'straight', width: 0.62, length: 0.85, hits: 6, points: 7, speed: [0.45, 0.6], pack: [1, 2], spacing: 1.2, mass: 7, fromWave: 2, weight: 3, worlds: ['graveyard'] },
+    gunner: { behaviour: 'shoots', width: 0.38, length: 0.55, hits: 2, points: 4, speed: [0.25, 0.35], pack: [1, 2], spacing: 0.8, mass: 1.5, fromWave: 2, weight: 4, worlds: ['drift', 'belt', 'graveyard'] },
+    skipper: { behaviour: 'straight', width: 0.34, length: 0.34, hits: 1, points: 1, speed: [0.7, 0.9], pack: [3, 4], spacing: 0.55, mass: 0.8, fromWave: 1, weight: 7, worlds: ['belt', 'nebula'] },
+    twister: { behaviour: 'weaves', width: 0.44, length: 0.44, hits: 1, points: 2, speed: [0.9, 1.1], pack: [2, 4], spacing: 0.6, mass: 0.5, fromWave: 2, weight: 4, worlds: ['graveyard'] },
+    vane: { behaviour: 'weaves', width: 0.46, length: 0.4, hits: 1, points: 1, speed: [0.8, 1], pack: [3, 5], spacing: 0.5, mass: 0.8, fromWave: 1, weight: 8, worlds: ['graveyard', 'hive'] },
+    diver: { behaviour: 'hunts', width: 0.6, length: 0.42, hits: 3, points: 4, speed: [0.8, 1], pack: [1, 2], spacing: 1.2, mass: 1.5, fromWave: 1, weight: 4, worlds: ['graveyard'] },
+    wisp: { behaviour: 'hunts', width: 0.36, length: 0.28, hits: 1, points: 2, speed: [0.5, 0.7], pack: [3, 4], spacing: 0.45, mass: 0.5, fromWave: 2, weight: 5, worlds: ['belt', 'rim'] },
+    strafer: { behaviour: 'shoots', width: 0.55, length: 0.8, hits: 8, points: 10, speed: [0, 0], pack: [1, 1], spacing: 0, mass: 6, fromWave: 4, weight: 3, worlds: ['nebula', 'rim'] },
+    fang: { behaviour: 'hunts', width: 0.32, length: 0.56, hits: 2, points: 3, speed: [0.7, 0.9], pack: [2, 3], spacing: 0.7, mass: 1.2, fromWave: 1, weight: 5, worlds: ['belt', 'hive'] },
+    ram: { behaviour: 'straight', width: 0.42, length: 0.55, hits: 2, points: 2, speed: [0.6, 0.9], pack: [3, 3], spacing: 0.52, mass: 2.5, fromWave: 1, weight: 8, worlds: ['nebula', 'rim'] },
+    turret: { behaviour: 'shoots', width: 0.6, length: 0.8, hits: 7, points: 8, speed: [0.25, 0.35], pack: [1, 1], spacing: 1.3, mass: 9, fromWave: 3, weight: 3, worlds: ['hive', 'rim'] },
     geode: { behaviour: 'coins', width: 0.42, length: 0.46, hits: 2, points: 3, speed: [0.5, 0.7], pack: [1, 1], spacing: 0, mass: 1.5, fromWave: 1, weight: 0, worlds: [] },
-    courier: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 3, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
+    courier: { behaviour: 'weapon', width: 0.4, length: 0.62, hits: 2, points: 3, speed: [0.45, 0.6], pack: [1, 1], spacing: 0, mass: 2, fromWave: 1, weight: 0, worlds: [] },
   } satisfies Record<string, Crowd>,
   // Every boss hunts the player. Hits, sizes and turns are by feel.
   // Each world has one. What they do is in bosses.ts.
@@ -233,6 +241,7 @@ export const tuning = {
     coins: 10,
     attackWithin: 2.8, // by feel: no attack starts from off the screen
     laterRest: 0.7, // by feel: from the second round of the regions they rest this much less
+    hurtRest: 0.6, // by feel: and below half their hits
   },
   // What each boss does, in cells of travel. Shot speeds are "x". All by feel.
   attacks: {
@@ -293,7 +302,7 @@ export const tuning = {
     hulk: { width: 1.9, length: 0.32, hits: 7, mass: 16 }, // by feel
   },
   coins: { minPerWave: 2, maxPerWave: 14, perCarrier: 5 },
-  weaponChance: 0.5, // a wave without a weapon is always followed by one with
+  weaponChance: 0.2, // a wave without a weapon is always followed by one with
   // Shield, bomb and hourglass, adrift ahead.
   crates: { chance: 0.6, shieldBlast: 2.2, shieldSafeTravel: 1, bombBlast: 6.8, bossShare: 0.25 }, // by feel, per wave
   combo: { windowTravel: 1.2, killsPerTier: 10, maxMultiplier: 3 }, // by feel, one pitch per step in audio.ts

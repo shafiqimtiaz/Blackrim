@@ -10,7 +10,7 @@ import { type CharacterKind } from './lobby.ts'
 import { bossModels } from './models/bosses.ts'
 import { bulletModels, poseBullet, shotModel } from './models/bullets.ts'
 import { crowdModels } from './models/crowd.ts'
-import { guardModel, helperModel, padModels, pickupModels, type StandingPad, stands } from './models/items.ts'
+import { captainModel, guardModel, helperModel, padModels, pickupModels, type StandingPad, stands } from './models/items.ts'
 import { FLIGHT, type Model } from './models/model.ts'
 import { rockModels } from './models/rocks.ts'
 import { shipModels } from './models/ships.ts'
@@ -112,7 +112,7 @@ export class Actors {
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
@@ -144,6 +144,7 @@ export class Actors {
     this.rest = {
       guard: new Cast(scene, glows, guardModel(), COMPANIONS), helper: new Cast(scene, glows, helperModel(), COMPANIONS),
       shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
+      captain: new Cast(scene, glows, captainModel(), COMPANIONS),
     }
     this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
       Object.values<Cast>(casts).map(({ troop }) => troop))
@@ -335,6 +336,9 @@ export class Actors {
     if (push > 0.02) dummy.rotateOnWorldAxis(this.axis.set(pushZ / push, 0, -pushX / push), Math.min(0.55, push * 1.6))
     this.bodies[kind].add(dummy, shade, stride, 1 + windup, 1 + windup)
     if (frozen > 0) this.encase(enemy)
+    if (!enemy.captain) return
+    const { width, length } = enemyStats[kind]
+    this.rest.captain.add(this.stand(enemy, 0, 0, 1, Math.max(width, length) + 0.25), plain, stride)
   }
 
   /** A boss leans, crouches, shakes or spins up as its attack comes near, and glows with it. */
