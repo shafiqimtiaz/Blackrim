@@ -14,17 +14,26 @@ export class Pool<T> {
 
   /** Calls `keep` on each live item and frees those it returns false for. */
   filter(keep: (item: T) => boolean) {
-    for (let i = this.count - 1; i >= 0; i--) {
-      const item = this.items[i]
-      if (keep(item)) continue
-      this.count--
-      this.items[i] = this.items[this.count]
-      this.items[this.count] = item
-    }
+    for (let i = this.count - 1; i >= 0; i--) if (!keep(this.items[i])) this.free(i)
+  }
+
+  remove(item: T) {
+    const i = this.items.indexOf(item)
+    if (i >= 0 && i < this.count) this.free(i)
+  }
+
+  find(test: (item: T) => boolean): T | undefined {
+    for (let i = 0; i < this.count; i++) if (test(this.items[i])) return this.items[i]
   }
 
   some(test: (item: T) => boolean): boolean {
-    for (let i = 0; i < this.count; i++) if (test(this.items[i])) return true
-    return false
+    return this.find(test) !== undefined
+  }
+
+  private free(i: number) {
+    const item = this.items[i]
+    this.count--
+    this.items[i] = this.items[this.count]
+    this.items[this.count] = item
   }
 }

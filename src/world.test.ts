@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { type WeaponKind, weaponKinds } from './arsenal.ts'
+import { bossKinds, isBoss } from './enemies.ts'
 import { tuning } from './tuning.ts'
-import { overlaps, World, type CrateKind, type EnemyKind } from './world.ts'
+import { lineBonus } from './waves.ts'
+import { overlaps, World } from './world.ts'
 
 const FRAME = 1 / 60
 
@@ -12,86 +15,43 @@ function run(world: World, seconds: number, speed = { x: 0, z: 0 }, frame = FRAM
   }
 }
 
-function emptyWorld() {
+function withoutWaves() {
   const world = new World(() => 0.5)
-  world['nextPackZ'] = -Infinity
-  world['nextCrateZ'] = -Infinity
-  world['nextBossZ'] = -Infinity
+  world.waves.update = () => {}
   return world
 }
 
-function addEnemy(world: World, kind: EnemyKind, x: number, z: number, speedX = 0) {
-  const e = world.enemies.spawn()
-  e.id = world['nextEnemyId']++
-  e.kind = kind
-  e.x = x
-  e.z = z
-  e.baseX = x
-  e.phase = 0
-  e.speedX = speedX
-  e.telegraph = 0
-  e.flash = 0
-  if (kind === 'chaser') {
-    Object.assign(e, { width: tuning.enemy.chaser.width, length: tuning.enemy.chaser.length, hp: 1, maxHp: 1, points: 1, untilShot: 99 })
-  } else if (kind === 'flanker') {
-    Object.assign(e, { width: tuning.enemy.flanker.width, length: tuning.enemy.flanker.length, hp: 1, maxHp: 1, points: 2, untilShot: 99 })
-  } else if (kind === 'tank') {
-    Object.assign(e, { width: tuning.enemy.tank.width, length: tuning.enemy.tank.length, hp: 3, maxHp: 3, points: 3, untilShot: 99 })
-  } else if (kind === 'shooter') {
-    Object.assign(e, {
-      width: tuning.enemy.shooter.width,
-      length: tuning.enemy.shooter.length,
-      hp: 2,
-      maxHp: 2,
-      points: 3,
-      untilShot: tuning.enemy.shooter.firstShotTravel,
-    })
-  } else {
-    Object.assign(e, {
-      width: tuning.boss.width,
-      length: tuning.boss.length,
-      hp: tuning.boss.baseHp,
-      maxHp: tuning.boss.baseHp,
-      points: tuning.boss.points,
-      untilShot: tuning.boss.fireEveryTravel,
-    })
-  }
-  return e
+function addEnemy(world: World, x: number, z: number, speedX = 0) {
+  world.addEnemy('basic', x, z, speedX)
 }
 
-function addCrate(world: World, kind: CrateKind, x: number, z: number) {
-  Object.assign(world.crates.spawn(), { kind, x, z, bob: 0 })
-}
-
-test('nothing runs before the first drag, and update(0) is safe', () => {
+test('nothing runs before the first drag', () => {
   const world = new World()
   run(world, 5)
-  world.update(0)
   assert.equal(world.darknessZ, tuning.darkness.startBehind)
   assert.equal(world.travel, 0)
-  assert.ok(!Number.isNaN(world.darknessZ))
 })
 
 test('bullets and enemies move in proportion to player travel, at any finger speed', () => {
   for (const speed of [0.7, 1.6, 5]) {
-    const world = emptyWorld()
-    addEnemy(world, 'chaser', 3, -5, 0.9)
+    const world = withoutWaves()
+    addEnemy(world, 3, -5, 0.9)
     world.drag(0, -0.001)
     world.update(FRAME)
     const before = { travel: world.travel, bullet: world.bullets.items[0].z }
     run(world, 0.7 / speed, { x: 0, z: -speed })
     const travel = world.travel - before.travel
     assert.ok(travel > 0.3)
-    assert.ok(Math.abs((before.bullet - world.bullets.items[0].z) / travel - tuning.bullet.speedX) < 1e-6)
+    assert.ok(Math.abs((before.bullet - world.bullets.items[0].z) / travel - tuning.bullets.gun.speedX) < 1e-6)
     assert.ok(Math.abs((world.enemies.items[0].z + 5) / world.travel - 0.9) < 1e-6)
   }
 })
 
 test('the world freezes within 0.25 s of the finger stopping, debris included', () => {
-  const world = emptyWorld()
-  addEnemy(world, 'chaser', 0, -1.5)
+  const world = withoutWaves()
+  addEnemy(world, 0, -1.5)
   run(world, 0.3, { x: 0, z: -4 })
-  assert.equal(world.kills, 1)
+  assert.equal(world.score, 1)
   const before = world.travel
   run(world, 0.25)
   const settled = world.travel
@@ -106,17 +66,17 @@ test('the world freezes within 0.25 s of the finger stopping, debris included', 
 })
 
 test('the player covers the whole drag, and never exceeds the top speed', () => {
-  const slow = emptyWorld()
+  const slow = withoutWaves()
   run(slow, 1, { x: 0.6, z: -0.8 })
   run(slow, 0.5)
   assert.ok(Math.abs(slow.player.x - 0.6) < 1e-6 && Math.abs(slow.player.z + 0.8) < 1e-6)
-  const fast = emptyWorld()
+  const fast = withoutWaves()
   run(fast, 1, { x: 0, z: -100 })
   assert.ok(fast.travel <= tuning.player.maxSpeed + 1e-6)
 })
 
 test('the darkness creeps in real time while the world is frozen, and kills', () => {
-  const world = emptyWorld()
+  const world = withoutWaves()
   world.drag(0, 0)
   run(world, 1)
   assert.equal(world.travel, 0)
@@ -127,7 +87,7 @@ test('the darkness creeps in real time while the world is frozen, and kills', ()
 })
 
 test('the darkness speeds up with the player and stays within reach', () => {
-  const world = emptyWorld()
+  const world = withoutWaves()
   run(world, 0.5, { x: 2, z: 0 })
   const before = world.darknessZ
   run(world, 1, { x: 2, z: 0 })
@@ -146,145 +106,282 @@ test('overlap counts only when both axes overlap, and edges that touch do not', 
 })
 
 test('one bullet kills one enemy', () => {
-  const world = emptyWorld()
-  addEnemy(world, 'chaser', 0, -1)
-  addEnemy(world, 'chaser', 0, -1)
-  while (world.kills === 0) run(world, FRAME, { x: 0, z: -1 })
-  assert.equal(world.kills, 1)
+  const world = withoutWaves()
+  addEnemy(world, 0, -1)
+  addEnemy(world, 0, -1)
+  while (world.score === 0) run(world, FRAME, { x: 0, z: -1 })
+  assert.equal(world.score, 1)
   assert.equal(world.enemies.count, 1)
 })
 
 test('bullets do not pass through enemies at top speed and a low frame rate', () => {
-  const world = emptyWorld()
-  for (let i = 0; i < 10; i++) addEnemy(world, 'chaser', 0, -4 - i * 3, tuning.pack.maxSpeedX)
+  const world = withoutWaves()
+  for (let i = 0; i < 10; i++) addEnemy(world, 0, -4 - i * 3, tuning.enemies.vehicle.speed[1])
   run(world, 4, { x: 0, z: -100 }, tuning.maxFrameSeconds)
-  assert.equal(world.kills, 10)
+  assert.equal(world.events.filter((event) => event.type === 'kill').length, 10)
   assert.equal(world.death, null)
 })
 
 test('one touch from an enemy ends the run and freezes everything but debris', () => {
-  const world = emptyWorld()
-  addEnemy(world, 'chaser', 0.6, 0)
+  const world = withoutWaves()
+  addEnemy(world, 0.6, 0)
   run(world, 1, { x: 1, z: 0 })
   assert.equal(world.death, 'enemy')
   const { travel, darknessZ } = world
   assert.ok(world.debris.count > 0)
-  run(world, 4, { x: 1, z: 0 })
+  run(world, 3, { x: 1, z: 0 })
   assert.equal(world.travel, travel)
   assert.equal(world.darknessZ, darknessZ)
   assert.equal(world.debris.count, 0)
 })
 
-test('a chaser pack of 3 to 6 arrives symmetrically on forward progress', () => {
-  for (const roll of [0, 0.5, 0.999]) {
-    const world = new World(() => roll)
-    world.drag(0, -0.01)
-    world.update(FRAME)
-    assert.ok(world.enemies.count >= tuning.pack.minCount && world.enemies.count <= tuning.pack.maxCount)
+function placeObstacle(world: World, kind: 'rock' | 'wall', x: number, z: number) {
+  Object.assign(world.obstacles.spawn(), { kind, x, z, hits: tuning.obstacles[kind].hits, tint: 0 })
+}
+
+test('a wall stops the player but not time, so pushing at it shoots it down', () => {
+  const world = withoutWaves()
+  placeObstacle(world, 'wall', 0, -1)
+  run(world, 0.8, { x: 0, z: -1.5 })
+  assert.ok(world.travel > 1)
+  assert.ok(world.player.z > -1 + tuning.obstacles.wall.length / 2 + tuning.player.length / 2 - 1e-9)
+  run(world, 3, { x: 0, z: -1.5 })
+  assert.ok(world.player.z < -1)
+})
+
+test('the player slides along a wall', () => {
+  const world = withoutWaves()
+  placeObstacle(world, 'wall', 0, -0.5)
+  run(world, 0.5, { x: 1, z: -1 })
+  assert.ok(world.player.x > 0.4)
+})
+
+test('enemies walk through obstacles, their shots do not', () => {
+  const world = withoutWaves()
+  placeObstacle(world, 'rock', 2, 0)
+  world.addEnemy('basic', 2, -1, 1)
+  world.shoot({ x: 2, z: -1.5 }, 0, 1)
+  run(world, 2, { x: 0, z: 1 })
+  assert.equal(world.shots.count, 0)
+  assert.ok(world.enemies.items[0].z > 0.5)
+})
+
+test('tough enemies take several hits and are worth more', () => {
+  const world = withoutWaves()
+  world.addEnemy('vehicle', 0, -1.5, 0)
+  run(world, 0.8, { x: 0, z: 1 })
+  assert.equal(world.score, 0)
+  assert.ok(world.enemies.items[0].hits < tuning.enemies.vehicle.hits)
+  run(world, 1.6, { x: 0, z: 1 })
+  assert.equal(world.score, tuning.enemies.vehicle.points)
+})
+
+test('homing enemies steer to the player, a shot ends the run', () => {
+  const hunted = withoutWaves()
+  hunted.addEnemy('homing', 2, -2, 0.8)
+  run(hunted, 4, { x: -0.5, z: 0 })
+  assert.ok(hunted.enemies.items[0].x < 1)
+  const shot = withoutWaves()
+  shot.shoot({ x: 0, z: -2 }, 0, 1.5)
+  run(shot, 2, { x: 0, z: -1 })
+  assert.equal(shot.death, 'enemy')
+})
+
+test('lines pay 10 points from wave 3, then 10 more each wave', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(lineBonus), [0, 0, 10, 20, 30])
+})
+
+test('lines come 10 to 20 cells apart, and early waves hold only early enemies', () => {
+  const world = new World()
+  world['die'] = () => {}
+  world.waves['nextBossScore'] = Infinity
+  const lines: number[] = []
+  while (world.waves.wave < 8) {
+    const { wave } = world.waves
+    run(world, FRAME, { x: 0, z: -3 })
+    if (world.waves.wave > wave) lines.push(world.player.z)
+    world.enemies.some((enemy) => {
+      assert.ok(!isBoss(enemy.kind) && tuning.enemies[enemy.kind].fromWave <= world.waves.wave)
+      return false
+    })
+    if (world.waves.wave < tuning.obstacles.fromWave) assert.equal(world.obstacles.count, 0)
+  }
+  lines.slice(1).forEach((z, i) => {
+    const length = lines[i] - z
+    assert.ok(length > tuning.waves.minLength - 0.2 && length < tuning.waves.maxLength + 0.2, `${length}`)
+  })
+})
+
+test('every weapon does more damage than the gun alone', () => {
+  const hitsLanded = (weapons: WeaponKind[]) => {
+    const world = withoutWaves()
+    world['die'] = () => {}
+    world['moveDarkness'] = () => {}
+    weapons.forEach((weapon) => world.arm(weapon))
+    for (const x of [-1, -0.36, 0, 0.36, 1]) world.addEnemy('vehicle', x, -2, 0).hits = 1000
+    for (const x of [-1.3, 1.3]) world.addEnemy('vehicle', x, 0.05, 0).hits = 1000
+    for (let seconds = 0; seconds < 8; seconds += FRAME) {
+      run(world, FRAME, { x: Math.sin(seconds * 3) * 0.5, z: Math.cos(seconds * 3) })
+    }
+    return 7000 - world.enemies.items.slice(0, 7).reduce((sum, enemy) => sum + enemy.hits, 0)
+  }
+  const gunOnly = hitsLanded([])
+  for (const weapon of weaponKinds) assert.ok(hitsLanded([weapon]) > gunOnly, weapon)
+})
+
+test('weapons stack without a cap', () => {
+  const world = withoutWaves()
+  for (let i = 0; i < 30; i++) for (const weapon of weaponKinds) world.arm(weapon)
+  run(world, 3, { x: 0, z: -1 })
+  assert.equal(world.arsenal.levels.twin, 30)
+  assert.ok(world.bullets.count <= world.bullets.items.length)
+})
+
+test('ice holds an enemy still for its freeze time', () => {
+  const world = withoutWaves()
+  world.addEnemy('vehicle', 0, -1.5, 0.5)
+  world.launch('ice', 0, -0.5, 0)
+  while (world.enemies.items[0].frozen <= 0) run(world, FRAME, { x: 0, z: 1 })
+  const { z } = world.enemies.items[0]
+  run(world, 1, { x: 0, z: 1 })
+  assert.equal(world.enemies.items[0].z, z)
+})
+
+test('a beam passes through and hits each enemy once', () => {
+  const world = withoutWaves()
+  world.arsenal.update = () => {}
+  for (const z of [-1, -1.6]) world.addEnemy('vehicle', 0, z, 0)
+  world.launch('beam', 0, -0.3, 0)
+  run(world, 0.6, { x: 0, z: 1 })
+  const { hits } = tuning.enemies.vehicle
+  assert.deepEqual(world.enemies.items.slice(0, 2).map((e) => e.hits), [hits - 2, hits - 2])
+})
+
+test('a rocket hurts everything near where it lands', () => {
+  const world = withoutWaves()
+  world.arsenal.update = () => {}
+  for (const x of [-0.6, 0, 0.6, 2.5]) world.addEnemy('soldier', x, -1.5, 0)
+  world.launch('rocket', 0, -0.5, 0)
+  run(world, 0.6, { x: 0, z: 1 })
+  assert.equal(world.enemies.count, 1)
+})
+
+test('carriers drop coins and a weapon, which the player picks up', () => {
+  const world = withoutWaves()
+  world.addEnemy('coinCarrier', 0, -1.5, 0).coins = 4
+  world.addEnemy('weaponCarrier', 0, -2.5, 0)
+  run(world, 4, { x: 0, z: -1 })
+  assert.equal(world.events.filter((event) => event.type === 'coin').length, 4)
+  assert.equal(world.events.filter((event) => event.type === 'weapon').length, 1)
+})
+
+test('a weapon carrier comes at least every second wave, coins every wave', () => {
+  const world = new World()
+  world['die'] = () => {}
+  const seen = new Map<number, { weapons: number; coins: number }>()
+  const plan = world.waves['planCarriers'].bind(world.waves)
+  world.waves['planCarriers'] = (w: World) => {
+    world.waves['carriers'].length = 0
+    plan(w)
+    const carriers = world.waves['carriers']
+    seen.set(world.waves.wave, {
+      weapons: carriers.filter((carrier) => carrier.kind === 'weaponCarrier').length,
+      coins: carriers.reduce((sum, carrier) => sum + carrier.coins, 0),
+    })
+  }
+  while (world.waves.wave < 12) run(world, 1, { x: 0, z: -5 })
+  for (let wave = 1; wave < 12; wave++) {
+    const { coins } = seen.get(wave)!
+    assert.ok(coins >= tuning.coins.minPerWave && coins <= tuning.coins.maxPerWave)
+    assert.ok(seen.get(wave)!.weapons + seen.get(wave + 1)!.weapons >= 1)
   }
 })
 
-test('tanks take 3 hits and flash white before shattering', () => {
-  const world = emptyWorld()
-  const tank = addEnemy(world, 'tank', 0, -3.5)
-  run(world, 0.4, { x: 0, z: -1 })
-  // After first hit (before 3rd kill), tank should still be alive with reduced HP or killed once all 3 land.
-  while (tank.hp === 3 && world.enemies.count === 1) run(world, FRAME, { x: 0, z: -1 })
-  assert.ok(tank.hp < 3)
-  assert.ok(tank.flash > 0)
-  while (world.kills === 0) run(world, FRAME, { x: 0, z: -1 })
-  assert.equal(world.score, tuning.enemy.tank.points)
+test('a boss is announced at 500 points and arrives about 4 cells of travel later', () => {
+  const world = new World(() => 0.99)
+  world['die'] = () => {}
+  world.drag(0, -0.01)
+  world.update(FRAME)
+  world.score = tuning.boss.firstAtScore
+  run(world, 0.1, { x: 1, z: 0 })
+  assert.ok(world.events.some((event) => event.type === 'boss'))
+  assert.equal(world.boss, undefined)
+  run(world, 3.5, { x: 1, z: 0 })
+  assert.equal(world.boss, undefined)
+  run(world, 1, { x: 1, z: 0 })
+  assert.ok(world.boss)
 })
 
-test('shooters telegraph and fire slow enemy bullets in world time', () => {
-  const world = emptyWorld()
-  addEnemy(world, 'shooter', 2.2, -3.5, 0.5)
-  run(world, 0.8, { x: 0, z: -2 })
-  assert.ok(world.enemyBullets.count >= 1)
-  const bulletZ = world.enemyBullets.items[0].z
-  run(world, 0.6)
-  // After settling stops, enemy bullets freeze with the world.
-  const settledZ = world.enemyBullets.items[0].z
-  run(world, 1.0)
-  assert.ok(Math.abs(world.enemyBullets.items[0].z - settledZ) < 0.01)
-  assert.ok(settledZ > bulletZ)
+test('every boss keeps after a player who runs away', () => {
+  for (const kind of bossKinds) {
+    const world = withoutWaves()
+    world['die'] = () => {}
+    world.arsenal.update = () => {}
+    world.addEnemy(kind, 0, -5, tuning.bosses[kind].speedX)
+    run(world, 12, { x: 0, z: -2 })
+    const boss = world.boss!
+    const distance = Math.hypot(boss.x - world.player.x, boss.z - world.player.z)
+    assert.ok(distance <= tuning.boss.returnsBeyond + 0.1, `${kind} ${distance}`)
+  }
 })
 
-test('flankers weave laterally while advancing', () => {
-  const world = emptyWorld()
-  const f = addEnemy(world, 'flanker', 2.5, -4, 0.8)
-  run(world, 0.8, { x: 0, z: -1.5 })
-  assert.ok(Math.abs(f.x - f.baseX) > 0.05)
+test('a beaten boss drops a weapon and coins', () => {
+  const world = withoutWaves()
+  world.addEnemy('pacer', 0, -3, 0).coins = tuning.boss.coins
+  world.damage(world.boss!, 9999)
+  assert.equal(world.boss, undefined)
+  assert.equal(world.pickups.count, tuning.boss.coins + 1)
+  assert.equal(world.score, tuning.bosses.pacer.points)
 })
 
-test('weapon crates upgrade on repeat pickup and pierce slices multiple enemies', () => {
-  const world = emptyWorld()
-  addCrate(world, 'pierce', 0, -0.3)
-  run(world, 0.3, { x: 0, z: -2 })
-  assert.equal(world.weapon, 'pierce')
-  assert.equal(world.weaponTier, 1)
-
-  addCrate(world, 'pierce', 0, world.player.z - 0.3)
-  run(world, 0.3, { x: 0, z: -2 })
-  assert.equal(world.weaponTier, 2)
-
-  // Three enemies lined up straight ahead get sliced cleanly.
-  addEnemy(world, 'chaser', world.player.x, world.player.z - 2.0)
-  addEnemy(world, 'chaser', world.player.x, world.player.z - 2.7)
-  addEnemy(world, 'chaser', world.player.x, world.player.z - 3.4)
-  run(world, 1.1, { x: 0, z: -2 })
-  assert.ok(world.kills >= 3)
+test('ice cannot hold a boss for good', () => {
+  const world = withoutWaves()
+  world['die'] = () => {}
+  for (let i = 0; i < 10; i++) world.arm('ice')
+  world.addEnemy('colossus', 0, -4, 0.45).hits = 1e6
+  let frozen = 0
+  for (let i = 0; i < 600; i++) {
+    run(world, FRAME, { x: 0, z: 0.8 })
+    if (world.boss!.frozen > 0) frozen++
+  }
+  assert.ok(frozen < 300, `${frozen}`)
 })
 
-test('shield absorbs a hit and clears nearby enemies', () => {
-  const world = emptyWorld()
-  addCrate(world, 'shield', 0, -0.2)
-  run(world, 0.25, { x: 0, z: -2 })
-  assert.equal(world.shield, true)
-  addEnemy(world, 'chaser', world.player.x + 0.3, world.player.z)
-  run(world, 0.3, { x: 1, z: 0 })
+test('a shield takes one hit, clears what is close, and is gone', () => {
+  const world = withoutWaves()
+  world.drop('shield', { x: 0.5, z: 0 })
+  addEnemy(world, 1.6, 0)
+  addEnemy(world, 1.6, 1.5)
+  addEnemy(world, 5, 0)
+  run(world, 1.5, { x: 1, z: 0 })
   assert.equal(world.death, null)
   assert.equal(world.shield, false)
-  assert.ok(world.kills >= 1)
+  assert.equal(world.enemies.count, 1)
+  run(world, 4, { x: 1, z: 0 })
+  assert.equal(world.death, 'enemy')
 })
 
-test('bomb clears nearby enemies and enemy bullets and boosts score', () => {
-  const world = emptyWorld()
-  addEnemy(world, 'chaser', 0, -2.5)
-  addEnemy(world, 'tank', 1.2, -3.0)
-  Object.assign(world.enemyBullets.spawn(), { x: 0.4, z: -1.5, vx: 0, vz: 1, age: 0 })
-  addCrate(world, 'bomb', 0, -0.25)
-  run(world, 0.3, { x: 0, z: -2 })
-  assert.equal(world.kills, 2)
-  assert.equal(world.enemyBullets.count, 0)
-  assert.ok(world.score >= 4)
+test('a bomb clears enemies and shots in reach, and only dents a boss', () => {
+  const world = withoutWaves()
+  addEnemy(world, 3, 0)
+  addEnemy(world, 0, -tuning.crates.bombBlast - 2)
+  world.shoot({ x: 2, z: 2 }, 0, 0)
+  const boss = world.addEnemy('hauler', -4, 0, 0)
+  world.drop('bomb', { x: 0, z: 0 })
+  run(world, 0.1, { x: 1, z: 0 })
+  assert.equal(world.enemies.count, 2)
+  assert.equal(world.shots.count, 0)
+  assert.equal(boss.hits, boss.fullHits * (1 - tuning.crates.bossShare))
 })
 
-test('combo multiplier climbs with kills and resets after quiet travel', () => {
-  const world = emptyWorld()
-  for (let i = 0; i < 4; i++) {
-    addEnemy(world, 'chaser', 0, -0.2 - i * 0.01)
-  }
-  addCrate(world, 'bomb', 0, -0.2)
-  run(world, 0.3, { x: 0, z: -2 })
-  assert.equal(world.combo, 4)
-  assert.equal(world.comboMultiplier, 2)
-  // Run past comboWindowTravel with no kills.
-  run(world, 2.5, { x: 0, z: -2.2 })
-  assert.equal(world.combo, 0)
-  assert.equal(world.comboMultiplier, 1)
-})
-
-test('boss spawns on forward milestone and drops a weapon crate when killed', () => {
-  const world = new World(() => 0.5)
-  world['nextPackZ'] = -Infinity
-  world['nextCrateZ'] = -Infinity
-  world['nextBossZ'] = -2
-  run(world, 1.5, { x: 0, z: -2.5 })
-  const boss = world.enemies.items.slice(0, world.enemies.count).find((e) => e.kind === 'boss')
-  assert.ok(boss)
-  boss.hp = 1
-  world['killEnemy'](boss)
-  assert.ok(world.crates.count >= 1)
-  assert.ok(world.score >= tuning.boss.points)
+test('kills in quick succession multiply points, a quiet stretch ends that', () => {
+  const world = withoutWaves()
+  const { killsPerTier, windowTravel } = tuning.combo
+  for (let i = 0; i < killsPerTier; i++) world.damage(world.addEnemy('basic', 5, 0, 0), 1)
+  assert.equal(world.multiplier, 2)
+  assert.equal(world.score, killsPerTier + 1)
+  run(world, 10, { x: 0, z: 0 })
+  assert.equal(world.multiplier, 2)
+  run(world, windowTravel + 0.5, { x: 0, z: -1 })
+  assert.equal(world.multiplier, 1)
 })

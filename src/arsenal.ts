@@ -1,0 +1,169 @@
+import { type Enemy, enemyStats, turnTowards } from './enemies.ts'
+import { tuning } from './tuning.ts'
+import { overlaps, type Point, type World } from './world.ts'
+
+export type WeaponKind = keyof typeof tuning.weapons
+export const weaponKinds = Object.keys(tuning.weapons) as WeaponKind[]
+export type BulletKind = keyof typeof tuning.bullets
+export const bulletKinds = Object.keys(tuning.bullets) as BulletKind[]
+export type Bullet = Point & {
+  kind: BulletKind
+  dx: number
+  dz: number
+  life: number
+  /** Enemies a piercing shot has already gone through. */
+  struck: unknown[]
+}
+export type Helper = Point & { respawnIn: number }
+
+/** -1, 0, 1 for three; -0.5, 0.5 for two. */
+const spread = (index: number, count: number) => index - (count - 1) / 2
+
+export function moveBullet(world: World, bullet: Bullet, travel: number) {
+  const { speedX, turn } = tuning.bullets[bullet.kind]
+  let speed = speedX
+  if (turn) {
+    const sight = bullet.kind === 'mine' ? tuning.mineSight : tuning.bulletRange
+    const target = nearestEnemy(world, bullet, sight)
+    if (target) turnTowards(bullet, target.x - bullet.x, target.z - bullet.z, turn * travel)
+    else if (bullet.kind === 'mine') speed = 0
+  }
+  bullet.x += bullet.dx * speed * travel
+  bullet.z += bullet.dz * speed * travel
+  bullet.life -= travel
+  return bullet.life > 0 && Math.abs(bullet.z - world.player.z) < tuning.bulletRange
+}
+
+function nearestEnemy(world: World, from: Point, within: number) {
+  let nearest: Enemy | undefined
+  let best = within
+  world.enemies.some((enemy) => {
+    const distance = Math.hypot(enemy.x - from.x, enemy.z - from.z)
+    if (distance < best) {
+      best = distance
+      nearest = enemy
+    }
+    return false
+  })
+  return nearest
+}
+
+/** Everything the player has picked up this run. Levels stack without a cap. */
+export class Arsenal {
+  levels = Object.fromEntries(weaponKinds.map((kind) => [kind, 0])) as Record<WeaponKind, number>
+  guards: Point[] = []
+  helpers: Helper[] = []
+  private untilGun = 0
+  private wait = Object.fromEntries(weaponKinds.map((kind) => [kind, 0])) as Record<WeaponKind, number>
+  private spin = 0
+
+  add(kind: WeaponKind, player: Point) {
+    this.levels[kind]++
+    if (kind === 'guard') this.guards.push({ ...player })
+    if (kind === 'helper') this.helpers.push({ ...player, respawnIn: 0 })
+  }
+
+  update(world: World, travel: number) {
+    this.moveGuards(world, travel)
+    this.moveHelpers(world, travel)
+    this.untilGun -= travel
+    if (this.untilGun <= 0) {
+      this.untilGun += tuning.gunEvery
+      this.fireGun(world)
+    }
+    for (const kind of weaponKinds) {
+      const { every } = tuning.weapons[kind]
+      if (!every || !this.levels[kind]) continue
+      this.wait[kind] -= travel
+      if (this.wait[kind] > 0) continue
+      this.wait[kind] += every
+      this.fire(world, kind, this.levels[kind])
+    }
+  }
+
+  private fireGun(world: World) {
+    world.events.push({ type: 'shoot', bullet: 'gun' })
+    const barrels = 1 + this.levels.twin
+    for (let i = 0; i < barrels; i++) this.launch(world, 'gun', 0, spread(i, barrels) * 0.14)
+    for (let i = 1; i <= this.levels.extraLine; i++) {
+      for (const side of [-1, 1]) this.launch(world, 'gun', 0, side * i * 0.36)
+    }
+  }
+
+  private fire(world: World, kind: WeaponKind, level: number) {
+    if (kind === 'rocket' || kind === 'missile' || kind === 'beam' || kind === 'ice') {
+      world.events.push({ type: 'shoot', bullet: kind })
+    }
+    for (let i = 0; i < level; i++) {
+      const offset = spread(i, level)
+      switch (kind) {
+        case 'wide':
+          for (const side of [-1, 1]) this.launch(world, 'gun', side * (i + 1) * 0.24)
+          break
+        case 'side':
+          for (const side of [-1, 1]) this.launch(world, 'gun', side * (Math.PI / 2), 0, offset * 0.2)
+          break
+        case 'homing':
+          this.launch(world, 'homing', offset * 0.5)
+          break
+        case 'missile':
+          this.launch(world, 'missile', (i % 2 ? -1 : 1) * (0.9 + i * 0.15))
+          break
+        case 'rocket':
+        case 'ice':
+        case 'beam':
+          this.launch(world, kind, 0, offset * 0.24)
+          break
+        case 'mine':
+          this.launch(world, 'mine', 0, offset * 0.4, tuning.player.length)
+          break
+      }
+    }
+    if (kind === 'helper') {
+      for (const helper of this.helpers) {
+        if (helper.respawnIn <= 0) world.launch('gun', helper.x, helper.z, 0)
+      }
+    }
+    if (kind === 'guard') this.guardsStrike(world)
+  }
+
+  private launch(world: World, kind: BulletKind, angle: number, across = 0, back = 0) {
+    const { x, z } = world.player
+    world.launch(kind, x + across, z - tuning.player.length / 2 + back, angle)
+  }
+
+  private moveGuards({ player }: World, travel: number) {
+    const { orbit, spin } = tuning.guard
+    this.spin += spin * travel
+    this.guards.forEach((guard, i) => {
+      const angle = this.spin + (i / this.guards.length) * Math.PI * 2
+      guard.x = player.x + Math.sin(angle) * orbit
+      guard.z = player.z + Math.cos(angle) * orbit
+    })
+  }
+
+  private guardsStrike(world: World) {
+    for (const guard of this.guards) {
+      const enemy = world.enemies.find((e) => overlaps(guard, tuning.guard, e, enemyStats[e.kind]))
+      if (enemy) world.damage(enemy, tuning.guard.damage)
+    }
+  }
+
+  private moveHelpers(world: World, travel: number) {
+    const { helper: size } = tuning
+    this.helpers.forEach((helper, i) => {
+      const side = i % 2 ? -1 : 1
+      const follow = 1 - Math.exp(-travel * 6)
+      helper.x += (world.player.x + side * size.beside * (1 + Math.floor(i / 2) * 0.7) - helper.x) * follow
+      helper.z += (world.player.z + 0.15 - helper.z) * follow
+      helper.respawnIn -= travel
+      if (helper.respawnIn > 0) return
+      const hit =
+        world.enemies.some((enemy) => overlaps(helper, size, enemy, enemyStats[enemy.kind])) ||
+        world.shots.some((shot) => overlaps(helper, size, shot, tuning.shot))
+      if (!hit) return
+      helper.respawnIn = size.respawnTravel
+      world.burst(helper, 'player', tuning.debris.enemyMinPieces)
+    })
+  }
+}
