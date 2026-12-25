@@ -8,25 +8,32 @@ import type { GameEvent } from './world.ts'
 
 const run: Mood = { place: 'run', world: 'drift', pace: 0, danger: 0, multiplier: 1, boss: false, stopped: false }
 
-test('layers come in with pace and combo, and time slows the tape and muffles it', () => {
+test('time slows the tape by an octave and muffles it, and the combo brings in a layer', () => {
   const still = mixOf(run)
   const fast = mixOf({ ...run, pace: 1, multiplier: 3 })
-  assert.equal(still.rate, 0.35)
-  assert.equal(Math.round(still.cutoff), 400)
+  assert.equal(still.rate, 0.5)
+  assert.equal(Math.round(still.cutoff), 600)
   assert.equal(fast.rate, 1)
   assert.ok(fast.cutoff > 15000)
-  assert.deepEqual([still.layers.pulse, still.layers.drive, still.layers.lead], [0, 0, 0])
-  assert.deepEqual([fast.layers.pulse, fast.layers.drive, fast.layers.lead], [1, 1, 1])
+  assert.deepEqual([still.layers.pulse, still.layers.drive], [0, 0])
+  assert.ok(fast.layers.pulse > 0 && fast.layers.drive > 0)
 })
 
-test('bosses and the dark join, a full stop and death hush the tape, and the start area stays calm', () => {
-  assert.equal(mixOf({ ...run, boss: true, danger: 0.5 }).layers.boss, 1)
+test('the tune does not bend while the player moves at any real speed', () => {
+  assert.equal(mixOf({ ...run, pace: 0.1 }).rate, 1)
+  assert.deepEqual(mixOf({ ...run, pace: 0.1 }), mixOf({ ...run, pace: 1 }))
+})
+
+test('a boss takes the place of the melody, the dark joins, a full stop and death hush the tape, and the start area stays calm', () => {
+  const { layers } = mixOf({ ...run, pace: 1, multiplier: 3, boss: true })
+  assert.ok(layers.boss > 0)
+  assert.deepEqual([layers.lead, layers.drive, layers.pulse], [0, 0, 0])
   assert.equal(mixOf({ ...run, danger: 0.5 }).layers.dark, 0.5)
   assert.equal(mixOf({ ...run, stopped: true }).volume, 0)
   assert.equal(mixOf({ ...run, place: 'dead' }).volume, 0)
   assert.ok(mixOf({ ...run, place: 'dead' }).rate < 0.1)
   const lobby = mixOf({ ...run, place: 'lobby' })
-  assert.ok(lobby.rate >= 0.85)
+  assert.equal(lobby.rate, 1)
   assert.equal(lobby.layers.drive, 0)
 })
 

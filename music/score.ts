@@ -58,23 +58,23 @@ export const worldScores: Record<WorldKind, Region> = {
     figure: { with: 'star', pattern: '......o.....o...', octave: 2 },
   },
   belt: {
-    pad: { width: 0.25, cutoff: 1300, air: 0.15, top: 0.5 }, lead: 'whale', throb: 4, texture: 'rocks',
+    pad: { width: 0.25, cutoff: 1300, air: 0.15, top: 0.5 }, lead: 'whale', throb: 2, texture: 'rocks',
     figure: { with: 'sonar', pattern: '..o.......o.....', octave: 1 },
   },
   nebula: {
     pad: { width: 0, cutoff: 2700, air: 0.3, top: 0.9 }, lead: 'choir', throb: 1, texture: 'shimmer',
-    figure: { with: 'glass', pattern: 'o..o..o..o..o...', octave: 1 },
+    figure: { with: 'glass', pattern: 'o.....o.....o...', octave: 1 },
   },
   graveyard: {
     pad: { width: 0.5, cutoff: 1400, air: 0.8, top: 0.4 }, lead: 'sonar', throb: 1, texture: 'groans',
     figure: { with: 'star', pattern: '..........o.....', octave: 1 },
   },
   hive: {
-    pad: { width: 0.12, cutoff: 2000, air: 0.2, top: 0.6 }, lead: 'ghost', throb: 8, texture: 'chitter',
-    figure: { with: 'star', pattern: 'o.o...o.o.....o.', octave: 2 },
+    pad: { width: 0.12, cutoff: 2000, air: 0.2, top: 0.6 }, lead: 'ghost', throb: 4, texture: 'chitter',
+    figure: { with: 'star', pattern: 'o.........o.....', octave: 2 },
   },
   rim: {
-    pad: { width: 0, cutoff: 4000, air: 0.2, top: 0.8 }, lead: 'horns', throb: 8, texture: 'fire',
-    figure: { with: 'star', pattern: 'o.oo..o.oo..o.o.', octave: 1 },
+    pad: { width: 0, cutoff: 4000, air: 0.2, top: 0.8 }, lead: 'horns', throb: 4, texture: 'fire',
+    figure: { with: 'star', pattern: 'o.....o...o.....', octave: 1 },
   },
 }
