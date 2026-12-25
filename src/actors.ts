@@ -39,12 +39,12 @@ const markStopped = new Color(0x2f7fd0)
 const charging = new Color()
 /** How each boss gathers itself, at a full wind-up. A turn goes all the way round, so it ends where it began. */
 const POSES: Record<BossKind, { crouch?: number; bow?: number; swell?: number; shake?: number; turn?: number }> = {
-  maul: { crouch: 0.25, shake: 0.03 },
-  spear: { shake: 0.06 },
+  maul: { crouch: 0.3, swell: 0.08, shake: 0.03 },
+  spear: { shake: 0.035 },
   eye: { swell: 0.12 },
   ringkeeper: { turn: Math.PI * 2 },
   matriarch: { bow: 0.3 },
-  metronome: { bow: -0.25 },
+  metronome: { bow: -0.12 },
 }
 
 /** The past self: pale, broken up and striped, so it is never taken for the player. */
