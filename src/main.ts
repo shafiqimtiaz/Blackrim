@@ -28,7 +28,7 @@ mute.addEventListener('click', () => {
 
 let flight = new Flight(save)
 const view = new View(element('game') as HTMLCanvasElement, flight.world)
-const hud = new Hud(save, view)
+const hud = new Hud(save, view, (index) => flight.do((world) => world.choose(index)))
 
 const resize = () => view.resize(innerWidth, innerHeight)
 resize()

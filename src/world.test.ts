@@ -345,7 +345,10 @@ test('a weapon carrier comes at least every second wave, coins every wave', () =
       coins: carriers.reduce((sum, carrier) => sum + carrier.coins, 0),
     })
   }
-  while (world.waves.wave < 12) run(world, 1, { x: 0, z: -5 })
+  while (world.waves.wave < 12) {
+    run(world, 1, { x: 0, z: -5 })
+    world.choose(0)
+  }
   for (let wave = 1; wave < 12; wave++) {
     const { coins } = seen.get(wave)!
     assert.ok(coins >= tuning.coins.minPerWave && coins <= tuning.coins.maxPerWave)

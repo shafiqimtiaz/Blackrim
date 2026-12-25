@@ -67,13 +67,17 @@ export class Hud {
   private offers = element('offers')
   private banner = element('banner')
   private worldBanner = element('worldBanner')
+  private twists = element('twists')
+  private cards = [...this.twists.querySelectorAll('button')]
+  private shownChoice: World['choice'] = null
   private save: Save
   private view: View
   private shownScore = 0
   private stretch = -1
   private hinting = false
 
-  constructor(save: Save, view: View) {
+  constructor(save: Save, view: View, pick: (index: number) => void) {
+    this.cards.forEach((card, i) => card.addEventListener('click', () => pick(i)))
     this.save = save
     this.view = view
     write(this.title, appName)
@@ -152,7 +156,7 @@ export class Hud {
     this.stopped.hidden = !running || stopTravel <= 0
     if (!this.stopped.hidden) this.stopLeft.style.scale = `${stopTravel / tuning.stop.travel} 1`
     if (world.charge < 1) this.hinting = false
-    this.hint.hidden = !running || !this.hinting
+    this.hint.hidden = !running || !this.hinting || world.choice !== null
 
     this.start.hidden = death !== null || world.started
     if (!this.start.hidden) {
@@ -176,6 +180,25 @@ export class Hud {
     }
     this.showLabels(world)
     this.showOffers(world)
+    this.showTwists(world.choice)
+  }
+
+  /** The pick after a boss. Its cards are dead for a moment, so a finger still dragging can't press one. */
+  private showTwists(choice: World['choice']) {
+    if (choice === this.shownChoice) return
+    this.shownChoice = choice
+    this.twists.hidden = !choice
+    if (!choice) return
+    this.cards.forEach((card, i) => {
+      const twist = choice[i]
+      card.hidden = !twist
+      card.disabled = true
+      if (!twist) return
+      const [name, text] = card.children
+      write(name as HTMLElement, tuning.twists[twist].name)
+      write(text as HTMLElement, tuning.twists[twist].text)
+    })
+    setTimeout(() => this.cards.forEach((card) => (card.disabled = false)), tuning.twist.deadSeconds * 1000)
   }
 
   /** What each weapon adrift is, so that the two can be weighed up while time stands still. */

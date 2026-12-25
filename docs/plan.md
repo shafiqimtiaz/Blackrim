@@ -156,10 +156,28 @@ The Drift, Shatter Belt, Veil Nebula, Ship Graveyard, The Hive, Last Light. They
 dark, the gas far below, what drifts under the grid, the enemies, the boss and the music. What lies below stays
 dim and slow, so nothing down there is taken for a threat.
 
+## Twists
+
+Beat a region's boss and time stands still: pick one of three rule-benders, five at most a run. The cards are dead for
+a moment, so a dragging finger can't press one. A twist changes what is already on screen and never adds another steady
+stream of shots, and enemy shots stay the brightest thing.
+
+| Twist | What it bends |
+| --- | --- |
+| Overfed | Every tenth thing the hole swallows, its rim throws rocks back up, clear of you on both sides |
+| Mutiny | A broken captain's pack fights for you for 10 cells instead of dying |
+| Little one | A small black hole beside you draws things in and eats a shot or a light enemy a cell |
+| Turncoats | A Full Stop turns the enemy shots on screen into yours |
+| Last word | Your shots fly on for a second after you stop |
+| Close shave | Each near miss shrinks your ship, down to 60%, until a shield breaks |
+
+A pick is an input like a drag, so it goes through the flight and the replay takes the same one. The numbers are in
+`tuning.ts`, the rules in `twists.ts`.
+
 ## How it is built
 
 Rules (no three.js, tested in Node): `world.ts`, `physics.ts`, `arsenal.ts`, `enemies.ts`, `bosses.ts`, `waves.ts`,
-`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
+`worlds.ts`, `flight.ts`, `random.ts`, `lobby.ts`, `twists.ts`, `goals.ts`, `fingers.ts`, `save.ts`, `shards.ts`, `tuning.ts`.
 Picture: `view.ts` (camera), `actors.ts` (bodies and items), `effects.ts`, `glows.ts`, `scenery.ts` and `space.ts`,
 `rig.ts`, `shape.ts`, `palette.ts`, `models/`. Page: `index.html`, `main.ts`, `hud.ts`, `gameover.ts`, `share.ts`. Sound:
 `audio.ts`, `haptics.ts`, and `music/`, which renders the loops in `public/music/`.

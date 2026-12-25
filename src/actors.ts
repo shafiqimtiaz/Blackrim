@@ -30,6 +30,8 @@ const quiet = new Color(0.35, 0.35, 0.38)
 const bossStruck = new Color(1.25, 1.2, 1.15)
 const iced = new Color(0.5, 1.2, 2)
 const dim = new Color(0.4, 0.4, 0.4)
+/** An ally is painted over, pale like the player. */
+const turned = new Color(-0.95, -0.95, -1)
 /** Cold dark grey, so a dead hull is not taken for a live one. */
 const dead = new Color(0.12, 0.14, 0.18)
 const COMPANIONS = 40
@@ -114,7 +116,7 @@ export class Actors {
   private bullets: Record<BulletKind, Cast>
   private pickups: Record<Pickup['kind'], Cast>
   private pads: Record<StandingPad, Cast>
-  private rest: Record<'guard' | 'helper' | 'shot' | 'captain', Cast>
+  private rest: Record<'guard' | 'helper' | 'shot' | 'captain' | 'pup', Cast>
   private echo: { kind: CharacterKind; troop: Troop } | null = null
   /** Every cast's, emptied and filled each frame. */
   private troops: Troop[]
@@ -147,6 +149,7 @@ export class Actors {
       guard: new Cast(scene, glows, guardModel(), COMPANIONS), helper: new Cast(scene, glows, helperModel(), COMPANIONS),
       shot: new Cast(scene, glows, shotModel(), world.shots.items.length),
       captain: new Cast(scene, glows, captainModel(), COMPANIONS),
+      pup: new Cast(scene, glows, bulletModels.well(), 1),
     }
     this.troops = [this.bodies, this.bullets, this.pickups, this.pads, this.rest].flatMap((casts) =>
       Object.values<Cast>(casts).map(({ troop }) => troop))
@@ -234,14 +237,14 @@ export class Actors {
     return this.dummy
   }
 
-  private placePlayer({ player, velocity, character, stride }: World, step: number) {
+  private placePlayer({ player, velocity, character, stride, shave }: World, step: number) {
     // It settles with travel, not time, so a stopped ship hangs in the middle of its turn.
     const settling = stride ? Math.min(1, step * 4) : 1
     this.pace += (Math.hypot(velocity.x, velocity.z) - this.pace) * settling
     this.slip += (velocity.x - this.slip) * settling
     // Turning is small on purpose: the player always fires up the screen.
     const yaw = Math.atan2(clamp(this.slip * 0.12, 0.45), -1)
-    const dummy = this.carry(character, { x: player.x, z: player.z + this.kickBack }, yaw, stride)
+    const dummy = this.carry(character, { x: player.x, z: player.z + this.kickBack }, yaw, stride, shave)
     dummy.rotation.x -= clamp(this.pace * 0.03, 0.15)
     dummy.rotation.z += clamp(this.slip * 0.13, 0.6)
     const burn = clamp(this.pace * 0.2, 1)
@@ -266,25 +269,23 @@ export class Actors {
     this.echo.troop.add(this.dummy.matrix, plain, stride)
   }
 
-  private placeShield({ player, character, shield, safeTravel, safeSeconds, stride }: World, hidden: boolean) {
+  private placeShield({ player, size, shield, safeTravel, safeSeconds, stride }: World, hidden: boolean) {
     const safe = Math.max(safeTravel / tuning.crates.shieldSafeTravel, safeSeconds / tuning.revive.safeSeconds)
     const full = hidden ? 0 : shield ? 1 : Math.max(0, Math.min(1, safe))
-    const { width, length } = tuning.characters[character]
-    const radius = (Math.max(width, length) / 2 + 0.2) * full
+    const radius = (Math.max(size.width, size.length) / 2 + 0.2) * full
     this.shield.visible = full > 0
     this.shield.scale.set(radius, radius * 0.75, radius)
     this.shield.position.set(player.x, FLIGHT, player.z)
     this.shield.rotation.y = stride * 1.5
   }
 
-  private placeClock({ player, character, charge, stopTravel, stride }: World, seconds: number, hidden: boolean) {
+  private placeClock({ player, size, charge, stopTravel, stride }: World, seconds: number, hidden: boolean) {
     this.flash = Math.max(0, this.flash - seconds * 2.5)
     const stopped = stopTravel > 0
     const filled = (stopped ? stopTravel / tuning.stop.travel : charge) * MARKS
     this.marks.visible = filled > 0 && !hidden
     if (!this.marks.visible) return
-    const { width, length } = tuning.characters[character]
-    const radius = Math.max(width, length) / 2 + 0.12
+    const radius = Math.max(size.width, size.length) / 2 + 0.12
     const ready = charge >= 1 && !stopped
     const swell = 1 + this.flash * 0.35 + (ready ? Math.sin(stride * 9) * 0.04 : 0)
     for (let i = 0; i < MARKS; i++) {
@@ -390,6 +391,11 @@ export class Actors {
       this.dummy.rotation.y = travel * 2.5 + pickup.x * 9
       this.pickups[pickup.kind].add(this.dummy, plain, travel)
     })
+    world.allies.each((ally) => {
+      // Without its lights: those say what an enemy does.
+      this.bodies[ally.kind].add(this.carry(ally.kind, ally, Math.atan2(ally.dx, ally.dz), travel), turned, travel, 1, 0)
+    })
+    if (world.pup) this.rest.pup.add(this.stand(world.pup), plain, travel)
     for (const guard of arsenal.guards) this.rest.guard.add(this.stand(guard), plain, travel)
     for (const helper of arsenal.helpers) {
       if (helper.respawnIn <= 0) this.rest.helper.add(this.stand(helper, 0, 0, -1), plain, travel)

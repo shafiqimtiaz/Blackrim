@@ -1,5 +1,5 @@
 // Plays the phone loop with real touch input, or measures what a busy fight costs to draw.
-//   node tools/playtest.ts touch <output folder>
+//   node tools/playtest.ts touch <output folder> [sizes such as 360x640, or all of them]
 //   node tools/playtest.ts cost <output folder>
 // Touch goes through the browser's own input (Input.dispatchTouchEvent), so the page gets real pointer events.
 // The cost mode runs in software rendering, so its times say nothing about a phone's GPU.
@@ -9,7 +9,7 @@ import { tuning } from '../src/tuning.ts'
 import { worldKinds } from '../src/worlds.ts'
 import { type Stage, startStage } from './stage.ts'
 
-const [mode, out = 'shots'] = process.argv.slice(2)
+const [mode, out = 'shots', ...sizes] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
 
 const phones = [
@@ -64,6 +64,47 @@ const settle = (page: any) =>
       }),
   )
 
+/** Beats a boss and checks that only a tap picks a twist. */
+async function pickTwist(page: any, scope: string, { touch, down, up, tap, drag, shot }: any) {
+  // Through the flight, as everything in a run goes, and safe so that nothing else ends it meanwhile.
+  await page.evaluate(() => {
+    const { flight } = window as any
+    flight.do((world: any) => (world.die = () => {}))
+    flight.do((world: any) => world.damage(world.addEnemy('maul', world.player.x + 3, world.player.z - 3, 0), Infinity))
+  })
+  const state = () => page.evaluate(() => {
+    const { world } = window as any
+    return { open: world.choice !== null, held: world.twists.size, z: world.player.z }
+  })
+  const card = page.locator('#twists button').first()
+  // Steer until the cards are up, then slide the same finger onto one and lift.
+  await down()
+  for (let y = 0; y < 100 && !(await state()).open; y++) {
+    await touch('touchMove', [{ x: 100, y: 500 - y * 4 }])
+    await nextFrame(page)
+  }
+  await card.waitFor()
+  const box = (await card.boundingBox())!
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await touch('touchMove', [middle])
+  await page.waitForFunction(() => !document.querySelector('#twists button:disabled'))
+  await up()
+  await nextFrame(page)
+  check(scope, 'a held finger does not press a twist', (await state()).held === 0 && (await state()).open)
+  await shot('twists')
+  await tap(middle)
+  await nextFrame(page)
+  const picked = await state()
+  check(scope, 'a tap picks one twist', picked.held === 1 && !picked.open)
+  await drag(0, -60)
+  check(scope, 'the run goes on', (await state()).z < picked.z)
+  // The hole came closer meanwhile, so it is sent back.
+  await page.evaluate(() => (window as any).flight.do((world: any) => {
+    world.horizonZ = world.player.z + 6
+    delete world.die
+  }))
+}
+
 /** A button by its accessible name, when the page has it. The buttons are still being added, so none is required. */
 async function optionalButton(page: any, name: RegExp) {
   const button = page.getByRole('button', { name })
@@ -99,8 +140,8 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
     }
     await up()
   }
-  const tap = async () => {
-    await down()
+  const tap = async (spot = at) => {
+    await touch('touchStart', [spot])
     await up()
   }
 
@@ -156,6 +197,7 @@ async function touchLoop(stage: Stage, phone: { width: number; height: number })
   await drag(0, -(toLine.z + 2.9) * toLine.cellPixels)
   check(scope, 'driving over the start line starts the run', !(await read(page)).lobby)
   await shot('crossed')
+  await pickTwist(page, scope, { touch, down, up, tap, drag, shot })
 
   // Run for a few seconds, dragging up the screen.
   const runStart = await read(page)
@@ -324,7 +366,8 @@ async function costTable(stage: Stage) {
 
 const stage = await startStage()
 if (mode === 'touch') {
-  await Promise.all(phones.map((phone) => touchLoop(stage, phone)))
+  const asked = phones.filter(({ width, height }) => !sizes.length || sizes.includes(`${width}x${height}`))
+  await Promise.all(asked.map((phone) => touchLoop(stage, phone)))
 } else if (mode === 'cost') {
   await costTable(stage)
 } else {

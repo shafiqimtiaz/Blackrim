@@ -75,7 +75,7 @@ export function ricochet(world: World, bullet: Bullet, hit: unknown) {
   return true
 }
 
-function nearestEnemy(world: World, from: Point, within: number, except: unknown[] = []) {
+export function nearestEnemy(world: World, from: Point, within: number, except: unknown[] = []) {
   let nearest: Enemy | undefined
   let best = within
   world.enemies.some((enemy) => {
@@ -94,7 +94,7 @@ type Shoot = (kind: BulletKind, angle?: number, across?: number, back?: number) 
 
 const ring = 8
 /** Each character's volley. `turn` swaps between -1 and 1. It returns one of its main bullets. */
-const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number) => Bullet> = {
+const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number, half: number) => Bullet> = {
   // Twin barrels line up with the needle's own gun, the others get them beside their attack.
   needle: (shoot, _, twins) =>
     Array.from({ length: twins + 1 }, (_, i) => shoot('gun', 0, spread(i, twins + 1) * 0.14))[0],
@@ -103,9 +103,8 @@ const attacks: Record<CharacterKind, (shoot: Shoot, turn: number, twins: number)
     shoot('ice', -0.06, -0.1)
     return shoot('ice', 0.06, 0.1)
   },
-  pulsar: (shoot) =>
-    Array.from({ length: ring }, (_, i) =>
-      shoot('pulse', (i / ring) * Math.PI * 2, 0, tuning.characters.pulsar.length / 2))[0],
+  pulsar: (shoot, _, __, half) =>
+    Array.from({ length: ring }, (_, i) => shoot('pulse', (i / ring) * Math.PI * 2, 0, half))[0],
   fantail: (shoot) => {
     for (const angle of [-0.61, -0.305, 0.305, 0.61]) shoot('blade', angle)
     return shoot('blade')
@@ -201,7 +200,7 @@ export class Arsenal {
     const shoot: Shoot = (kind, angle = 0, across = 0, back = 0) =>
       this.launch(world, kind, angle, across, back, from)
     const twins = this.levels.twin
-    const main = attacks[world.character](shoot, this.volleys % 2 ? -1 : 1, twins)
+    const main = attacks[world.character](shoot, this.volleys % 2 ? -1 : 1, twins, world.size.length / 2)
     world.events.push({ type: 'shoot', bullet: main.kind })
     if (world.character !== 'needle') {
       for (let i = 0; i < twins; i++) shoot('gun', 0, (i % 2 ? -1 : 1) * (0.18 + Math.floor(i / 2) * 0.14))
@@ -239,7 +238,7 @@ export class Arsenal {
           this.launch(world, 'well', offset * 0.7)
           break
         case 'mine':
-          this.launch(world, 'mine', 0, offset * 0.4, tuning.characters[world.character].length)
+          this.launch(world, 'mine', 0, offset * 0.4, world.size.length)
           break
       }
     }
@@ -252,7 +251,7 @@ export class Arsenal {
   }
 
   private launch(world: World, kind: BulletKind, angle: number, across = 0, back = 0, from: Point = world.player) {
-    return world.launch(kind, from.x + across, from.z - tuning.characters[world.character].length / 2 + back, angle)
+    return world.launch(kind, from.x + across, from.z - world.size.length / 2 + back, angle)
   }
 
   private moveGuards({ player }: World, travel: number) {

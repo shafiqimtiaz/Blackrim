@@ -19,6 +19,7 @@ function strengthOf(event: GameEvent, chained: boolean): Strength | null {
     case 'shield':
     case 'shieldBreak':
     case 'weapon':
+    case 'twist':
       return 'medium'
     case 'blast':
       // Every rocket makes a small blast. Only the big ones are felt.
