@@ -4,6 +4,7 @@ import { type CharacterKind, type Pad } from './lobby.ts'
 import { regions } from './palette.ts'
 import { bestOf, hardOpen, type Save } from './save.ts'
 import { tuning } from './tuning.ts'
+import { twistPool } from './twists.ts'
 import type { View } from './view.ts'
 import type { Point, World } from './world.ts'
 
@@ -68,7 +69,11 @@ export class Hud {
   private banner = element('banner')
   private worldBanner = element('worldBanner')
   private twists = element('twists')
-  private cards = [...this.twists.querySelectorAll('button')]
+  private cards = [...this.twists.querySelectorAll('button')].filter((button) => button.id !== 'swap')
+  private swapButton = element('swap') as HTMLButtonElement
+  private ring = element('ring')
+  private ringFill = element('ringFill')
+  private shownMarks = 0
   private shownChoice: World['choice'] = null
   private save: Save
   private view: View
@@ -76,8 +81,10 @@ export class Hud {
   private stretch = -1
   private hinting = false
 
-  constructor(save: Save, view: View, pick: (index: number) => void) {
+  constructor(save: Save, view: View, pick: (index: number) => void, swap: () => void) {
     this.cards.forEach((card, i) => card.addEventListener('click', () => pick(i)))
+    this.swapButton.addEventListener('click', swap)
+    write(this.swapButton, `Swap for ${tuning.twist.swap} coins`)
     this.save = save
     this.view = view
     write(this.title, appName)
@@ -87,6 +94,7 @@ export class Hud {
 
   reset() {
     this.shownScore = 0
+    this.shownMarks = 0
     this.stretch = -1
     this.hinting = false
     this.popups.replaceChildren()
@@ -125,6 +133,11 @@ export class Hud {
       kick(this.score, 1.1)
     }
     writeNumber(this.score, this.shownScore)
+    this.ring.style.display = lobby || !twistPool(world).length ? 'none' : ''
+    this.ringFill.style.strokeDashoffset = String(1 - world.pickShare)
+    // It has just filled.
+    if (world.marks > this.shownMarks) kick(this.ring, 1.6)
+    this.shownMarks = world.marks
     const tier = `×${multiplier}`
     this.combo.hidden = multiplier === 1 || !running
     if (this.combo.textContent !== tier) {
@@ -183,14 +196,16 @@ export class Hud {
     this.showLabels(world)
     this.showOffers(world)
     this.showTwists(world.choice)
+    this.swapButton.hidden = !world.canSwap || save.coins < tuning.twist.swap
   }
 
-  /** The pick after a boss. Its cards are dead for a moment, so a finger still dragging can't press one. */
+  /** A pick of twists. Its cards are dead for a moment, so a finger still dragging can't press one. */
   private showTwists(choice: World['choice']) {
     if (choice === this.shownChoice) return
     this.shownChoice = choice
     this.twists.hidden = !choice
     if (!choice) return
+    this.swapButton.disabled = true
     this.cards.forEach((card, i) => {
       const twist = choice[i]
       card.hidden = !twist
@@ -200,7 +215,9 @@ export class Hud {
       write(name as HTMLElement, tuning.twists[twist].name)
       write(text as HTMLElement, tuning.twists[twist].text)
     })
-    setTimeout(() => this.cards.forEach((card) => (card.disabled = false)), tuning.twist.deadSeconds * 1000)
+    setTimeout(() => {
+      for (const button of [...this.cards, this.swapButton]) button.disabled = false
+    }, tuning.twist.deadSeconds * 1000)
   }
 
   /** What each weapon adrift is, so that the two can be weighed up while time stands still. */

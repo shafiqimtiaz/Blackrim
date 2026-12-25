@@ -72,6 +72,10 @@ function steer(world: World, random: () => number) {
     sideways = crate ? Math.max(-DODGE, Math.min(DODGE, (crate.x - player.x) * 4)) : -player.x * 0.8
   }
   if (!threat && Math.abs(player.x) > 2) sideways = -Math.sign(player.x) * DODGE
+  // A circle now and then, for the lasso.
+  if (!threat && world.stride % 12 < 4) {
+    return { x: Math.cos(world.stride * 1.6) * DODGE, z: Math.sin(world.stride * 1.6) * DODGE }
+  }
   return { x: sideways, z: -SPEED }
 }
 
@@ -125,6 +129,9 @@ function play(kind: CharacterKind, seed: number) {
   const world = new World(random)
   world['die'] = () => {}
   world.character = kind
+  // Every twist is open, and the first pick waits as at the line.
+  world.won = [...characterKinds]
+  world.picks = 1
   // Arm about half the weapons, so the bullets of every kind get fired over a group of runs.
   for (const weapon of weaponKinds) if (random() < 0.5) world.arm(weapon)
 
@@ -167,7 +174,7 @@ test('over the whole soak every enemy, boss, world, power and bullet was met', (
   const missing = [
     ...[...crowdKinds, ...bossKinds].filter((kind) => !coverage.enemies.has(kind)),
     ...worldKinds.filter((kind) => !coverage.worlds.has(kind)),
-    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist'].filter((event) => !coverage.events.has(event)),
+    ...['shield', 'bomb', 'hourglass', 'stop', 'charged', 'boss', 'twist', 'bait', 'lasso'].filter((event) => !coverage.events.has(event)),
     ...bulletKinds.filter((kind) => !coverage.bullets.has(kind)),
   ]
   assert.deepEqual(missing, [])
